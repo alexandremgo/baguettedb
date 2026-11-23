@@ -28,9 +28,10 @@
 
 ## Dependencies
 
-- After any dependency change, regenerate the lockfile from scratch (`rm -rf node_modules
-  package-lock.json && npm install`) and verify `npm ci` passes in a linux container matching CI's
-  node major (`node:24-alpine`) - a macOS `npm ci` skips other platforms' optional deps and can pass
+- After any dependency change, run `make web-lock` from the repo root: it regenerates the lockfile
+  from scratch (`rm -rf node_modules package-lock.json && npm install`) and verifies that `npm ci`
+  passes in a linux container matching CI's node major (`node:24-alpine`); `make web-lock-check`
+  runs that verification alone. A macOS `npm ci` skips other platforms' optional deps and can pass
   on a lockfile CI rejects. Then run `make notices` from the repo root and commit the regenerated
   `THIRD_PARTY_LICENSES`.
 
