@@ -5,7 +5,7 @@
  * single-row actions, delete), and owns the param/confirm dialog those paths open.
  */
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { Column, Value } from "../../api/databases";
 import type { Formula } from "../../api/formulas";
 import { Button } from "../Button";
@@ -13,6 +13,7 @@ import { Dialog } from "../Dialog";
 import type { MenuItem } from "../Menu";
 import { useToast } from "../Toast";
 import { useRevertChangeBatch, useRunFormula } from "../../hooks/useFormulas";
+import { clearDraft, readDraft, writeDraft } from "../../utils/drafts";
 import { isDestructive, promptParamsOf } from "./actions";
 import { formulaTitle } from "./selectors";
 import { FormulaParamForm } from "./FormulaParamForm";
@@ -24,6 +25,22 @@ import {
   type ParamFieldValue,
 } from "./params";
 import styles from "./slotInteractions.module.css";
+
+/** Draft bookkeeping of a dialog holding long text: where its unsaved input is kept, the values the dialog opened
+ *  with (what "unchanged" means), and whether it opened on a draft left by an earlier session. */
+interface DialogDraft {
+  key: string;
+  seeded: Record<string, ParamFieldValue>;
+  baseline: string;
+  restored: boolean;
+  /** The row's values differ from the ones the restored draft was written against. */
+  stale: boolean;
+}
+
+interface StoredDraft {
+  baseline: string;
+  fields: Record<string, ParamFieldValue>;
+}
 
 interface SlotInteractionsArgs {
   bdbId: string;
@@ -76,8 +93,25 @@ export function useSlotInteractions({
     rowId: number | null;
     destructive: boolean;
     seededSelects: Set<string>;
+    /** Set for a dialog with a multiline text param: its input is drafted locally and guarded on close. */
+    draft: DialogDraft | null;
   } | null>(null);
   const [fields, setFields] = useState<Record<string, ParamFieldValue>>({});
+  const [confirmingClose, setConfirmingClose] = useState(false);
+
+  const draft = dialog?.draft ?? null;
+  const dirty = draft !== null && JSON.stringify(fields) !== draft.baseline;
+
+  // Mirrors unsaved long-text input into the local draft, and drops the draft once the input is back to what the
+  // dialog opened with.
+  useEffect(() => {
+    if (!draft) return;
+    if (dirty) {
+      writeDraft(draft.key, { baseline: draft.baseline, fields } satisfies StoredDraft);
+    } else {
+      clearDraft(draft.key);
+    }
+  }, [draft, dirty, fields]);
 
   function rowValues(row: Value[]): Record<string, unknown> {
     return Object.fromEntries(
@@ -144,7 +178,26 @@ export function useSlotInteractions({
     const seeded = seed
       ? { ...defaultFields(prompt), ...seedFieldsFromRow(prompt, seed) }
       : defaultFields(prompt);
-    setFields(seeded);
+    // A dialog holding long text reopens on the draft an earlier session left for the same action and row.
+    let dialogDraft: DialogDraft | null = null;
+    let initial = seeded;
+    if (prompt.some((p) => p.type === "text" && p.multiline)) {
+      const key = [bdbId, action.id, rowId ?? "new", parentRowId ?? ""].join(":");
+      const baseline = JSON.stringify(seeded);
+      const stored = readDraft<StoredDraft>(key);
+      if (stored) {
+        initial = stored.fields;
+      }
+      dialogDraft = {
+        key,
+        seeded,
+        baseline,
+        restored: stored !== null,
+        stale: stored !== null && stored.baseline !== baseline,
+      };
+    }
+    setFields(initial);
+    setConfirmingClose(false);
     // A select pre-filled with a valid option drops its blank entry: the blank could only mean
     // "unchanged" (seeded) or "the default" (defaulted) — both already expressed by the selected
     // value. Un-pre-filled selects keep it, their blank carrying real meaning (any).
@@ -163,7 +216,34 @@ export function useSlotInteractions({
     // on slot placement, not the SQL — an edit could be authored to genuinely delete; the delete slot
     // and delete-verb row actions are where that intent belongs, and they keep the warning.
     const destructive = action.id !== editAction?.id && isDestructive(action);
-    setDialog({ action, rowId, destructive, seededSelects });
+    setDialog({ action, rowId, destructive, seededSelects, draft: dialogDraft });
+  }
+
+  function closeDialog() {
+    setDialog(null);
+    setConfirmingClose(false);
+  }
+
+  /** Closes the dialog, or asks first while it holds unsaved long text. Returns whether it closed. */
+  function requestClose(): boolean {
+    if (dirty) {
+      setConfirmingClose(true);
+      return false;
+    }
+    closeDialog();
+    return true;
+  }
+
+  function discardAndClose() {
+    if (draft) clearDraft(draft.key);
+    closeDialog();
+  }
+
+  /** Drops a restored draft and returns the form to the row's current values. */
+  function discardRestoredDraft() {
+    if (!dialog || !draft) return;
+    setFields(draft.seeded);
+    setDialog({ ...dialog, draft: { ...draft, restored: false, stale: false } });
   }
 
   // The selection an add run binds: inside a detail modal, the parent row as :parent_rowid (the
@@ -180,7 +260,12 @@ export function useSlotInteractions({
     };
     run.mutate(
       { ref: dialog.action.id, data: { params } },
-      { onSuccess: () => setDialog(null) },
+      {
+        onSuccess: () => {
+          if (dialog.draft) clearDraft(dialog.draft.key);
+          closeDialog();
+        },
+      },
     );
   }
 
@@ -267,11 +352,35 @@ export function useSlotInteractions({
   const dialogNode: ReactNode = (
     <Dialog
       open={dialog !== null}
-      onClose={() => setDialog(null)}
+      onClose={closeDialog}
+      canClose={() => {
+        if (!dirty) return true;
+        setConfirmingClose(true);
+        return false;
+      }}
       title={dialog ? formulaTitle(dialog.action) : ""}
+      className={draft ? styles.longTextDialog : undefined}
     >
       {dialog && (
-        <>
+        <div
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+              e.preventDefault();
+              runDialog();
+            }
+          }}
+        >
+          {draft?.restored && (
+            <div className={styles.draftNotice} role="status">
+              <span>
+                Restored your unsaved draft.
+                {draft.stale && " The row has changed since you wrote it."}
+              </span>
+              <Button size="sm" variant="ghost" onClick={discardRestoredDraft}>
+                Discard draft
+              </Button>
+            </div>
+          )}
           {dialogParams.length > 0 && (
             <FormulaParamForm
               bdbId={bdbId}
@@ -291,13 +400,21 @@ export function useSlotInteractions({
           )}
           {errorMessage && <div className={styles.error}>{errorMessage}</div>}
           <div className={styles.dialogActions}>
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => setDialog(null)}
-            >
-              Cancel
-            </Button>
+            {confirmingClose ? (
+              <>
+                <span className={styles.unsavedText}>You have unsaved changes.</span>
+                <Button size="sm" variant="ghost" onClick={() => setConfirmingClose(false)}>
+                  Keep editing
+                </Button>
+                <Button size="sm" variant="secondary" onClick={discardAndClose}>
+                  Discard
+                </Button>
+              </>
+            ) : (
+              <Button size="sm" variant="secondary" onClick={requestClose}>
+                Cancel
+              </Button>
+            )}
             <Button
               size="sm"
               variant={dialog.destructive ? "destructive" : "primary"}
@@ -308,7 +425,7 @@ export function useSlotInteractions({
               {dialog.rowId != null ? "Save" : "Add"}
             </Button>
           </div>
-        </>
+        </div>
       )}
     </Dialog>
   );

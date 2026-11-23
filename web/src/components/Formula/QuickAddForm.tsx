@@ -178,6 +178,7 @@ export function QuickAddForm({ bdbId, action, params, selection, run, onOpenDial
             hideBlankOption={param.default != null && param.options != null}
             scopeValues={scopeRawValues(param, allParams, fields)}
             rows={3}
+            plainMultiline
             fullWidthLookup
             onChange={(raw) =>
               setFields((f) => ({ ...f, [param.name]: { ...(f[param.name] ?? emptyParamField), raw } }))

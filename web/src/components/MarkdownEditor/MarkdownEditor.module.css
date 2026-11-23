@@ -1,0 +1,124 @@
+/* The Input look, grown into an editing surface. Hosts size it through --md-editor-min-height and
+   --md-editor-max-height; past the max the editor scrolls inside its frame. */
+.editor {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  overflow: hidden;
+  transition: border-color var(--duration-fast),
+    box-shadow var(--duration-fast);
+}
+
+.editor:focus-within {
+  border-color: var(--color-primary);
+  box-shadow: var(--ring);
+}
+
+.loading {
+  min-height: var(--md-editor-min-height, 12rem);
+}
+
+.editor :global(.cm-editor) {
+  min-height: var(--md-editor-min-height, 12rem);
+  max-height: var(--md-editor-max-height, 60vh);
+  background-color: transparent;
+  color: var(--color-text);
+  font-size: var(--text-sm);
+}
+
+.editor :global(.cm-editor.cm-focused) {
+  outline: none;
+}
+
+.editor :global(.cm-scroller) {
+  overflow: auto;
+  font-family: inherit;
+  line-height: var(--leading-relaxed);
+  scrollbar-color: var(--color-border) transparent;
+}
+
+.editor :global(.cm-content) {
+  padding: var(--space-3) 0;
+  caret-color: var(--color-text);
+}
+
+.editor :global(.cm-line) {
+  padding: 0 var(--space-4);
+}
+
+.editor :global(.cm-placeholder) {
+  color: var(--color-text-tertiary);
+}
+
+.editor :global(.cm-md-h) {
+  font-family: var(--font-display);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
+}
+
+.editor :global(.cm-md-h1) {
+  padding-top: var(--space-1);
+  font-size: var(--text-xl);
+}
+
+.editor :global(.cm-md-h2) {
+  padding-top: var(--space-1);
+  font-size: var(--text-lg);
+}
+
+.editor :global(.cm-md-h3) {
+  font-size: var(--text-base);
+}
+
+.editor :global(.cm-md-strong) {
+  font-weight: var(--weight-bold);
+}
+
+.editor :global(.cm-md-em) {
+  font-style: italic;
+}
+
+.editor :global(.cm-md-strike) {
+  color: var(--color-text-secondary);
+  text-decoration: line-through;
+}
+
+.editor :global(.cm-md-code) {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface-hover);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+
+.editor :global(.cm-md-link) {
+  color: var(--color-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* The quote bar is painted as a background so the line keeps the height CodeMirror measures. */
+.editor :global(.cm-md-quote) {
+  padding-left: calc(var(--space-4) + var(--space-3));
+  background: linear-gradient(var(--color-border-strong), var(--color-border-strong)) no-repeat var(--space-4) 0 /
+    2px 100%;
+  color: var(--color-text-secondary);
+}
+
+.editor :global(.cm-md-codeblock),
+.editor :global(.cm-md-table) {
+  background-color: var(--color-surface-sunken);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+
+.editor :global(.cm-md-bullet) {
+  color: var(--color-text-tertiary);
+}
+
+.editor :global(.cm-md-task) {
+  margin: 0 var(--space-2) 0 0;
+  vertical-align: -2px;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+}
