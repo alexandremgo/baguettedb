@@ -13,9 +13,12 @@
     background-color var(--duration-fast);
 }
 
-.display:hover {
-  border-color: var(--color-border-strong);
-  background-color: var(--color-surface);
+/* Only where a pointer can hover: on a touch screen the state would stick to the last cell tapped. */
+@media (hover: hover) {
+  .display:hover {
+    border-color: var(--color-border-strong);
+    background-color: var(--color-surface);
+  }
 }
 
 .display:focus-visible {
