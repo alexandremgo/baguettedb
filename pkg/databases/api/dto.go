@@ -473,12 +473,14 @@ type formulaDisplayWindowDTO struct {
 	Days      int    `json:"days,omitempty"`
 }
 
-// formulaDisplayColumnDTO assigns one result column a rendering role (title / body / check) and/or
-// a value format (markdown), or marks it hidden (dropped from the grid, kept in the row data).
+// formulaDisplayColumnDTO assigns one result column a rendering role (title / body / check), a value format
+// (markdown / date / number / boolean) and/or a label shown in place of its name, or marks it hidden (dropped from
+// the grid, kept in the row data).
 type formulaDisplayColumnDTO struct {
 	Column string `json:"column"`
 	Role   string `json:"role,omitempty"`
 	Format string `json:"format,omitempty"`
+	Label  string `json:"label,omitempty"`
 	Hidden bool   `json:"hidden,omitempty"`
 }
 
@@ -528,6 +530,7 @@ type formulaParamResponse struct {
 	Lookup    *formulaLookupConfig `json:"lookup,omitempty"`
 	Hint      string               `json:"hint,omitempty"`
 	Multiline bool                 `json:"multiline,omitempty"`
+	Format    string               `json:"format,omitempty"`
 	Inline    bool                 `json:"inline,omitempty"`
 	Multiple  bool                 `json:"multiple,omitempty"`
 	Options   []formulaParamOption `json:"options,omitempty"`
@@ -583,6 +586,7 @@ func toParamResponse(p domain.FormulaParam) formulaParamResponse {
 		Lookup:    toLookupConfigResponse(p.Lookup),
 		Hint:      p.Hint,
 		Multiline: p.Multiline,
+		Format:    string(p.Format),
 		Inline:    p.Inline,
 		Multiple:  p.Multiple,
 		Options:   toOptionsResponse(p.Options),
@@ -623,7 +627,7 @@ func toDisplayResponse(d *domain.FormulaDisplay) *formulaDisplayDTO {
 	out := &formulaDisplayDTO{Mode: string(d.Mode)}
 	for _, c := range d.Columns {
 		out.Columns = append(out.Columns, formulaDisplayColumnDTO{
-			Column: c.Column, Role: string(c.Role), Format: string(c.Format), Hidden: c.Hidden,
+			Column: c.Column, Role: string(c.Role), Format: string(c.Format), Label: c.Label, Hidden: c.Hidden,
 		})
 	}
 	if !d.Slots.IsEmpty() {

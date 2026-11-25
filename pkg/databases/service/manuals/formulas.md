@@ -35,8 +35,8 @@ Each `params` entry declares:
 - `type`: `text`, `integer`, `float`, `boolean`, `date`, `datetime`, `time`, or `group`.
 - `source`: `prompt`, `selection-single`, `selection-bulk`, `pagination`, `lookup`, `reorder`, or `window`
   (each described below).
-- `optional`, `default`, `defaults`, `options`, `hint`, `multiline`, `inline`, `multiple`, `when`, `lookup`,
-  `fields`: described below.
+- `optional`, `default`, `defaults`, `options`, `hint`, `multiline`, `format`, `inline`, `multiple`, `when`,
+  `lookup`, `fields`: described below.
 
 ### Required, optional, default
 
@@ -83,8 +83,12 @@ panel over the vocabulary, binding an array (see Multi-selects).
 
 - `hint`: placeholder for the app's input (e.g. "matches title or tags"). It never affects binding — a
   fallback value belongs in `default`, not here.
-- `multiline: true` renders the app's input as a multi-line textarea — use for note bodies and long
-  descriptions. Only valid on a prompt text parameter.
+- `multiline: true` renders the app's input as a multi-line textarea — use for long plain text: a list
+  pasted as is, or a snippet that must match the stored text exactly. Only valid on a prompt text
+  parameter.
+- `format: 'markdown'` says the value is markdown: the app edits it in its markdown editor, rendered in
+  place — use for note bodies and long descriptions. Only valid on a prompt text parameter. It never
+  affects binding: the value bound is the markdown source as typed.
 - `inline: true` places the parameter in the quick-add form: when an action fills a view's add slot, its
   inline params render as an always-visible form above the rows instead of behind the + Add dialog. Mark
   every required param (an unmarked required param sends the add back to the dialog); unmarked optional
@@ -240,17 +244,25 @@ appointments).
 
 ### Columns
 
-`display.columns` assigns roles, formats, and hidden flags, one entry per result column:
-`{column, role: 'title'|'body'|'check'|'group'|'day', format: 'markdown', hidden: true}` — each entry
-needs a role and/or a format, and `column` must be a result column of the view's SELECT.
+`display.columns` assigns roles, formats, labels, and hidden flags, one entry per result column:
+`{column, role: 'title'|'body'|'check'|'group'|'day', format: 'markdown'|'date'|'number'|'boolean',
+label: 'Paid by', hidden: true}` — each entry needs a role, a format and/or a label, and `column` must be
+a result column of the view's SELECT.
 
 - Roles are checklist/cards/board/calendar-only (a table renders all columns): title everywhere, body
   on cards/board/calendar, check on a checklist, group on a board, day on a calendar.
-- `format: 'markdown'` renders the column's text as simple markdown in any mode, including a detail
-  view's record card.
+- `format` changes how a value is shown, in any mode, including a detail view's record card; what a run
+  returns stays as stored. `'markdown'` renders the text as simple markdown. `'date'` shows a
+  `YYYY-MM-DD` text (or `YYYY-MM-DD HH:MM:SS`, with its time) the way the reader's locale writes a date.
+  `'number'` shows a number with the reader's locale separators. `'boolean'` shows a 0/1 value as a
+  yes/no mark.
+- `label` is the text shown where the column's name would show — a table header, a field name in a
+  record card: `{column: 'total_amount', label: 'Total'}`. At most 60 characters, on one line. Without
+  it the app shows the column name, so prefer a label to a quoted alias in the SELECT: other formulas'
+  params keep matching the column by its name.
 - `hidden: true` drops a column from the table grid but keeps it in the row data — use it for a
   machine-shaped column (e.g. a JSON array of `{member, amount}` objects) that seeds an edit slot's
-  group param without showing raw JSON in the grid. `hidden` is exclusive with role/format.
+  group param without showing raw JSON in the grid. `hidden` is exclusive with role, format and label.
 
 ### Slots
 

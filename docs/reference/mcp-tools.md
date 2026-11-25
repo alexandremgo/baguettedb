@@ -180,10 +180,11 @@ Creates a formula: a named, parameterized SQL artifact members run from the app 
 
 `display` fields:
 
-- `columns` (array of object): Per-column presentation, one entry per result column: a role and/or format, or hidden.
+- `columns` (array of object): Per-column presentation, one entry per result column: a role, a format and/or a label, or hidden.
   - `column` (string, required)
-  - `format` (string, one of `markdown`)
+  - `format` (string, one of `markdown`, `date`, `number`, `boolean`)
   - `hidden` (boolean)
+  - `label` (string): Shown in place of the column's name (a table header, a record's field name).
   - `role` (string, one of `title`, `body`, `check`, `group`, `day`)
 - `mode` (string, one of `table`, `checklist`, `cards`, `board`, `calendar`)
 - `slots` (object): Interaction slots, each naming a formula ATTACHED to this view (name or UUID).
@@ -210,6 +211,7 @@ Creates a formula: a named, parameterized SQL artifact members run from the app 
 - `default` (string): Value an omitted optional param binds, in string form, coerced to the type; on a multi-select only the literal 'all'.
 - `defaults` (array): A multi-select's declared subset — the values an omitted param binds.
 - `fields` (array of object): Group-only: the per-row schema — scalar prompt/lookup entries, no nested groups.
+- `format` (string, one of `markdown`): Display-only: the value is markdown, edited in the app's markdown editor (prompt text params only).
 - `hint` (string): Display-only input placeholder; never affects binding.
 - `inline` (boolean): Display-only: places the param in the add slot's quick-add form.
 - `lookup` (object): Required for source 'lookup': a picker over `table` — label_column shown, value_column bound.

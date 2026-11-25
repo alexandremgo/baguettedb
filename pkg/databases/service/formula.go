@@ -1108,6 +1108,7 @@ type storedParam struct {
 	Lookup    *storedLookup  `json:"lookup,omitempty"`
 	Hint      string         `json:"hint,omitempty"`
 	Multiline bool           `json:"multiline,omitempty"`
+	Format    string         `json:"format,omitempty"`
 	Inline    bool           `json:"inline,omitempty"`
 	Multiple  bool           `json:"multiple,omitempty"`
 	Options   []storedOption `json:"options,omitempty"`
@@ -1194,8 +1195,8 @@ func toStoredParam(p domain.FormulaParam) storedParam {
 	}
 	sp := storedParam{
 		Name: p.Name, Type: p.Type, Source: string(p.Source), Optional: p.Optional, Lookup: lookup, Hint: p.Hint,
-		Multiline: p.Multiline, Inline: p.Inline, Multiple: p.Multiple, Options: toStoredOptions(p.Options),
-		Default: p.Default, Defaults: p.Defaults, When: when,
+		Multiline: p.Multiline, Format: string(p.Format), Inline: p.Inline, Multiple: p.Multiple,
+		Options: toStoredOptions(p.Options), Default: p.Default, Defaults: p.Defaults, When: when,
 	}
 	for _, field := range p.Fields {
 		sp.Fields = append(sp.Fields, toStoredParam(field))
@@ -1230,6 +1231,7 @@ type storedDisplayColumn struct {
 	Column string `json:"column"`
 	Role   string `json:"role,omitempty"`
 	Format string `json:"format,omitempty"`
+	Label  string `json:"label,omitempty"`
 	Hidden bool   `json:"hidden,omitempty"`
 }
 
@@ -1255,7 +1257,7 @@ func marshalDisplayArg(d *domain.FormulaDisplay) (domain.TypedValue, error) {
 	sd := storedDisplay{Mode: string(d.Mode)}
 	for _, c := range d.Columns {
 		sd.Columns = append(sd.Columns, storedDisplayColumn{
-			Column: c.Column, Role: string(c.Role), Format: string(c.Format), Hidden: c.Hidden,
+			Column: c.Column, Role: string(c.Role), Format: string(c.Format), Label: c.Label, Hidden: c.Hidden,
 		})
 	}
 	if !d.Slots.IsEmpty() {
@@ -1293,7 +1295,7 @@ func unmarshalDisplay(s string) (*domain.FormulaDisplay, error) {
 	for _, c := range sd.Columns {
 		d.Columns = append(d.Columns, domain.FormulaDisplayColumn{
 			Column: c.Column, Role: domain.DisplayColumnRole(c.Role),
-			Format: domain.DisplayColumnFormat(c.Format), Hidden: c.Hidden,
+			Format: domain.DisplayColumnFormat(c.Format), Label: c.Label, Hidden: c.Hidden,
 		})
 	}
 	// Configs stored before per-column entries carried flat role fields; normalize them on read so
@@ -1371,8 +1373,9 @@ func fromStoredParam(p storedParam) domain.FormulaParam {
 	}
 	fp := domain.FormulaParam{
 		Name: p.Name, Type: p.Type, Source: domain.ParamSource(p.Source), Optional: p.Optional, Lookup: lookup,
-		Hint: p.Hint, Multiline: p.Multiline, Inline: p.Inline, Multiple: p.Multiple,
-		Options: fromStoredOptions(p.Options), Default: p.Default, Defaults: p.Defaults, When: when,
+		Hint: p.Hint, Multiline: p.Multiline, Format: domain.ParamFormat(p.Format), Inline: p.Inline,
+		Multiple: p.Multiple, Options: fromStoredOptions(p.Options), Default: p.Default, Defaults: p.Defaults,
+		When: when,
 	}
 	for _, field := range p.Fields {
 		fp.Fields = append(fp.Fields, fromStoredParam(field))

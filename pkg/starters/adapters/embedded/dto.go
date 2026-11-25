@@ -62,6 +62,7 @@ type displayColumnDTO struct {
 	Column string `json:"column"`
 	Role   string `json:"role,omitempty"`
 	Format string `json:"format,omitempty"`
+	Label  string `json:"label,omitempty"`
 	Hidden bool   `json:"hidden,omitempty"`
 }
 
@@ -85,6 +86,7 @@ type paramDTO struct {
 	Lookup    *lookupDTO  `json:"lookup,omitempty"`
 	Hint      string      `json:"hint,omitempty"`
 	Multiline bool        `json:"multiline,omitempty"`
+	Format    string      `json:"format,omitempty"`
 	Inline    bool        `json:"inline,omitempty"`
 	Multiple  bool        `json:"multiple,omitempty"`
 	Options   []optionDTO `json:"options,omitempty"`
@@ -277,6 +279,7 @@ func (d paramDTO) toDomain() domain.StarterFormulaParam {
 		Optional:  d.Optional,
 		Hint:      d.Hint,
 		Multiline: d.Multiline,
+		Format:    d.Format,
 		Inline:    d.Inline,
 		Multiple:  d.Multiple,
 		Default:   d.Default,

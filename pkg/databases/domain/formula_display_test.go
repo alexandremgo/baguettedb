@@ -3,6 +3,7 @@ package domain
 import (
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -70,6 +71,61 @@ func TestValidateFormulaDisplay(t *testing.T) {
 				Columns: []FormulaDisplayColumn{
 					{Column: "item", Role: DisplayRoleTitle, Format: "html"},
 				},
+			},
+			cols:    cols,
+			wantErr: true,
+		},
+		{
+			name: "label-only column in table mode",
+			display: FormulaDisplay{
+				Mode:    DisplayModeTable,
+				Columns: []FormulaDisplayColumn{{Column: "bought", Label: "In the basket"}},
+			},
+			cols: cols,
+		},
+		{
+			name: "date, number and boolean formats",
+			display: FormulaDisplay{
+				Mode: DisplayModeTable,
+				Columns: []FormulaDisplayColumn{
+					{Column: "item", Format: DisplayFormatDate},
+					{Column: "notes", Format: DisplayFormatNumber},
+					{Column: "bought", Format: DisplayFormatBoolean, Label: "Bought"},
+				},
+			},
+			cols: cols,
+		},
+		{
+			name: "label of 60 accented characters",
+			display: FormulaDisplay{
+				Mode:    DisplayModeTable,
+				Columns: []FormulaDisplayColumn{{Column: "item", Label: strings.Repeat("é", FormulaLabelMaxLen)}},
+			},
+			cols: cols,
+		},
+		{
+			name: "label over the length cap",
+			display: FormulaDisplay{
+				Mode:    DisplayModeTable,
+				Columns: []FormulaDisplayColumn{{Column: "item", Label: strings.Repeat("é", FormulaLabelMaxLen+1)}},
+			},
+			cols:    cols,
+			wantErr: true,
+		},
+		{
+			name: "label holding a line break",
+			display: FormulaDisplay{
+				Mode:    DisplayModeTable,
+				Columns: []FormulaDisplayColumn{{Column: "item", Label: "Item\nname"}},
+			},
+			cols:    cols,
+			wantErr: true,
+		},
+		{
+			name: "label on a hidden column",
+			display: FormulaDisplay{
+				Mode:    DisplayModeTable,
+				Columns: []FormulaDisplayColumn{{Column: "item", Hidden: true, Label: "Item"}},
 			},
 			cols:    cols,
 			wantErr: true,

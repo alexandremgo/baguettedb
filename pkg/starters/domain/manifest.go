@@ -96,12 +96,14 @@ type StarterDisplayWindow struct {
 	Days      int
 }
 
-// StarterDisplayColumn assigns one result column a rendering role (title / body / check) and/or a
-// value format (markdown), or marks it hidden (dropped from the grid, kept in the row data).
+// StarterDisplayColumn assigns one result column a rendering role (title / body / check), a value format (markdown /
+// date / number / boolean) and/or a label shown in place of its name, or marks it hidden (dropped from the grid,
+// kept in the row data).
 type StarterDisplayColumn struct {
 	Column string
 	Role   string
 	Format string
+	Label  string
 	Hidden bool
 }
 
@@ -156,6 +158,9 @@ type StarterFormulaParam struct {
 	Hint string
 	// Multiline marks a prompt text parameter for the app's textarea input. Display-only.
 	Multiline bool
+	// Format names how the app edits a prompt text parameter's value ("markdown", or "" for plain text).
+	// Display-only.
+	Format string
 	// Inline places the parameter in the app's quick-add form when its action fills an add slot. Display-only.
 	Inline bool
 	// Multiple marks a lookup or options parameter multi-select: the run value is an array of picked values

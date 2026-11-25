@@ -679,6 +679,31 @@ func TestParamSchema_Validate(t *testing.T) {
 			ErrFormulaParamInvalid,
 		},
 		{
+			"valid markdown prompt text",
+			ParamSchema{{Name: "body", Type: ParamTypeText, Source: ParamSourcePrompt, Format: ParamFormatMarkdown}},
+			nil,
+		},
+		{
+			"markdown field of a group",
+			ParamSchema{{
+				Name: "steps", Type: ParamTypeGroup, Source: ParamSourcePrompt,
+				Fields: []FormulaParam{
+					{Name: "note", Type: ParamTypeText, Source: ParamSourcePrompt, Format: ParamFormatMarkdown},
+				},
+			}},
+			nil,
+		},
+		{
+			"unknown format",
+			ParamSchema{{Name: "body", Type: ParamTypeText, Source: ParamSourcePrompt, Format: "html"}},
+			ErrFormulaParamInvalid,
+		},
+		{
+			"format on a non-text param",
+			ParamSchema{{Name: "qty", Type: ParamTypeInteger, Source: ParamSourcePrompt, Format: ParamFormatMarkdown}},
+			ErrFormulaParamInvalid,
+		},
+		{
 			"empty name",
 			ParamSchema{{Name: "", Type: ParamTypeText, Source: ParamSourcePrompt}},
 			ErrFormulaParamInvalid,

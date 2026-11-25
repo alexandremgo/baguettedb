@@ -258,6 +258,7 @@ type formulaParam struct {
 	Lookup    *formulaLookupConfig `json:"lookup,omitempty"`
 	Hint      string               `json:"hint,omitempty"`
 	Multiline bool                 `json:"multiline,omitempty"`
+	Format    string               `json:"format,omitempty"`
 	Inline    bool                 `json:"inline,omitempty"`
 	Multiple  bool                 `json:"multiple,omitempty"`
 	Options   []formulaParamOption `json:"options,omitempty"`
@@ -329,6 +330,7 @@ func toFormulaParam(p domain.FormulaParam) formulaParam {
 	out := formulaParam{
 		Name: p.Name, Type: p.Type, Source: string(p.Source), Optional: p.Optional, Lookup: lookup, Hint: p.Hint,
 		Multiline: p.Multiline,
+		Format:    string(p.Format),
 		Inline:    p.Inline,
 		Multiple:  p.Multiple,
 		Options:   options,
@@ -400,6 +402,7 @@ type formulaDisplayColumnDetail struct {
 	Column string `json:"column"`
 	Role   string `json:"role,omitempty"`
 	Format string `json:"format,omitempty"`
+	Label  string `json:"label,omitempty"`
 	Hidden bool   `json:"hidden,omitempty"`
 }
 
@@ -425,7 +428,7 @@ func toFormulaDisplayDetail(d *domain.FormulaDisplay) *formulaDisplayDetail {
 	out := &formulaDisplayDetail{Mode: string(d.Mode)}
 	for _, c := range d.Columns {
 		out.Columns = append(out.Columns, formulaDisplayColumnDetail{
-			Column: c.Column, Role: string(c.Role), Format: string(c.Format), Hidden: c.Hidden,
+			Column: c.Column, Role: string(c.Role), Format: string(c.Format), Label: c.Label, Hidden: c.Hidden,
 		})
 	}
 	if !d.Slots.IsEmpty() {

@@ -3,6 +3,8 @@ package mcp
 import (
 	"reflect"
 	"testing"
+
+	"github.com/alexandremgo/baguettedb/pkg/databases/domain"
 )
 
 // TestBuildFormulaRunInput checks that the raw run_formula arguments map is mapped onto a
@@ -35,5 +37,23 @@ func TestBuildFormulaRunInput(t *testing.T) {
 				t.Errorf("Params = %#v, want %#v", got.Params, tt.wantParams)
 			}
 		})
+	}
+}
+
+// TestEnumOf checks that string-backed values of any type come out as plain strings, in order: a JSON-schema enum
+// is compared and serialized as strings, so a value left in its named type would not equal the string it prints as.
+func TestEnumOf(t *testing.T) {
+	formats := enumOf(domain.DisplayColumnFormats)
+	if want := []any{"markdown", "date", "number", "boolean"}; !reflect.DeepEqual(formats, want) {
+		t.Errorf("enumOf(formats) = %#v, want %#v", formats, want)
+	}
+
+	weekend := enumOf([]domain.DisplayWeekday{domain.DisplayWeekdaySaturday, domain.DisplayWeekdaySunday})
+	if want := []any{"saturday", "sunday"}; !reflect.DeepEqual(weekend, want) {
+		t.Errorf("enumOf(weekdays) = %#v, want %#v", weekend, want)
+	}
+
+	if empty := enumOf([]domain.DisplayColumnFormat{}); len(empty) != 0 {
+		t.Errorf("enumOf(no values) = %#v, want an empty list", empty)
 	}
 }
