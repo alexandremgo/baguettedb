@@ -155,22 +155,6 @@
   font-size: 0.9em;
 }
 
-/* A deferred field: the textarea and, once loaded, the editor that replaces it. */
-.deferred {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-}
-
-/* While the editor takes over, the textarea stays in the page, out of sight and out of the layout: it still holds
-   the focus the editor is about to take. */
-.handingOver {
-  position: absolute;
-  inset: 0 0 auto;
-  opacity: 0;
-  pointer-events: none;
-}
-
 /* An editor in a compact form: a few lines tall, growing with its text up to a part of the screen. */
 .compact {
   --md-editor-min-height: 5rem;

@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { Combobox } from "../Combobox";
 import { Input } from "../Input";
-import { DeferredMarkdownEditor, MarkdownEditor } from "../MarkdownEditor";
+import { MarkdownEditor } from "../MarkdownEditor";
 import { MultiSelect } from "../MultiSelect";
 import { Select } from "../Select";
 import { Switch } from "../Switch";
@@ -180,9 +180,8 @@ interface FieldControlProps {
   /** Height of a multiline text param's textarea; dialogs keep the roomy default, compact
    *  always-visible forms pass a smaller one. */
   rows?: number;
-  /** Shows a markdown param as a plain textarea until it is first focused, and only then loads the markdown
-   *  editor — for compact always-visible forms, which stay light while unused. */
-  deferMarkdownEditor?: boolean;
+  /** Shows a markdown param's editor a few lines tall — for compact always-visible forms. */
+  compactMarkdownEditor?: boolean;
   /** Switch rendering for boolean params (filter-bar modes); checkbox is the default. */
   booleanControl?: "checkbox" | "switch";
   /** Lets a lookup combobox fill its container instead of stopping at the 360px comfort cap — for
@@ -219,7 +218,7 @@ export function FieldControl({
   selectionRowId,
   scopeValues,
   rows = 8,
-  deferMarkdownEditor,
+  compactMarkdownEditor,
   booleanControl,
   fullWidthLookup,
   onChange,
@@ -341,15 +340,14 @@ export function FieldControl({
     );
   }
   if (isMarkdownParam(param)) {
-    const Editor = deferMarkdownEditor ? DeferredMarkdownEditor : MarkdownEditor;
     return (
-      <Editor
+      <MarkdownEditor
         id={id}
         value={value}
         ariaLabel={param.name}
         placeholder={`${param.name}${param.optional ? " (optional)" : ""}`}
+        compact={compactMarkdownEditor}
         onChange={onChange}
-        {...(deferMarkdownEditor ? { rows, textareaClassName: styles.textarea } : {})}
       />
     );
   }

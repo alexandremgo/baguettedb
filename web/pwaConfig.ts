@@ -45,7 +45,7 @@ export function pwaOptions(branding: PwaBranding = {}): Partial<VitePWAOptions> 
     workbox: {
       // config.json carries the per-distribution OAuth client_id/redirect_uri and is injected at
       // deploy time — never precache it; revalidate so a stale copy can't silently break login.
-      // The markdown editor is a large chunk only people who edit long text need: it is left out of the precache
+      // The markdown editor is a large chunk only a page with a markdown field needs: it is left out of the precache
       // and cached the first time it is fetched (see runtimeCaching), so an install does not download it unasked.
       globIgnores: ["**/config.json", "**/MarkdownEditorImpl-*.js"],
       navigateFallback: "/index.html",

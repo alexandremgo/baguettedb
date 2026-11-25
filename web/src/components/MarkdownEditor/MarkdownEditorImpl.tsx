@@ -9,46 +9,23 @@ import { EditorView, keymap, placeholder as placeholderExtension } from "@codemi
 import { livePreview, markdownShortcuts, openLinkOnModClick } from "./livePreview";
 import { tablePreview } from "./tablePreview";
 
-/** What an editor inherits from a control that held the text before it. */
-export interface Handover {
-  /** The control had the focus: the editor takes it. */
-  focus: boolean;
-  anchor: number;
-  head: number;
-}
-
-export interface MarkdownEditorProps {
+export interface MarkdownEditorImplProps {
   id?: string;
   value: string;
   placeholder?: string;
   ariaLabel: string;
   onChange: (value: string) => void;
-  /** Asked once, as the editor mounts in place of another control, for that control's focus and selection. */
-  takeOver?: () => Handover | null;
-  /** Called once the editor is in the page, having taken over what it was asked to. */
-  onReady?: () => void;
 }
 
 // Mod-Enter is left unbound so the surrounding form can use it to submit.
 const editingKeymap = defaultKeymap.filter((binding) => binding.key !== "Mod-Enter");
 
-export default function MarkdownEditorImpl({
-  id,
-  value,
-  placeholder,
-  ariaLabel,
-  onChange,
-  takeOver,
-  onReady,
-}: MarkdownEditorProps) {
+export default function MarkdownEditorImpl({ id, value, placeholder, ariaLabel, onChange }: MarkdownEditorImplProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const onChangeRef = useRef(onChange);
   const lastEmittedRef = useRef(value);
-  const initialRef = useRef({ id, value, placeholder, ariaLabel, takeOver, onReady });
-  // Asked once and kept: a second mount of the same editor (a development re-run of the effect) would find the
-  // other control's focus already gone.
-  const handoverRef = useRef<Handover | null | undefined>(undefined);
+  const initialRef = useRef({ id, value, placeholder, ariaLabel });
 
   useEffect(() => {
     onChangeRef.current = onChange;
@@ -56,16 +33,10 @@ export default function MarkdownEditorImpl({
 
   useEffect(() => {
     const initial = initialRef.current;
-    if (handoverRef.current === undefined) {
-      handoverRef.current = initial.takeOver?.() ?? null;
-    }
-    const handover = handoverRef.current;
-    const end = initial.value.length;
     const view = new EditorView({
       parent: hostRef.current!,
       state: EditorState.create({
         doc: initial.value,
-        selection: handover ? { anchor: Math.min(handover.anchor, end), head: Math.min(handover.head, end) } : undefined,
         extensions: [
           history(),
           keymap.of([...markdownShortcuts, ...editingKeymap, ...historyKeymap]),
@@ -96,10 +67,6 @@ export default function MarkdownEditorImpl({
       }),
     });
     viewRef.current = view;
-    if (handover?.focus) {
-      view.focus();
-    }
-    initial.onReady?.();
     return () => {
       view.destroy();
       viewRef.current = null;
