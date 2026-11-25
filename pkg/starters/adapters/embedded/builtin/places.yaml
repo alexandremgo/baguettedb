@@ -150,6 +150,10 @@ formulas:
         - {column: notes, format: markdown}
         - {column: link, format: markdown}
         - {column: maps, format: markdown}
+        - {column: visited_at, format: date}
+        - {column: created_at, format: date}
+        - {column: lat, label: "Latitude"}
+        - {column: lng, label: "Longitude"}
     params:
       - name: rowid
         type: integer
@@ -199,6 +203,7 @@ formulas:
         source: prompt
         optional: true
         multiline: true
+        format: markdown
       - name: rating
         type: integer
         source: prompt
@@ -279,6 +284,7 @@ formulas:
         source: prompt
         optional: true
         multiline: true
+        format: markdown
       - name: rating
         type: integer
         source: prompt

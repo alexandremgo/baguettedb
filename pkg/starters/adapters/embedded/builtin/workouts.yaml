@@ -553,6 +553,8 @@ formulas:
         source: selection-single
     display:
       mode: table
+      columns:
+        - {column: day, format: date}
     attached_to: exercise-list
 
   # Program actions. The whole plan lives behind the Programs tab: a program card opens its planned

@@ -865,3 +865,118 @@ func TestSharedExpensesShareAmong(t *testing.T) {
 		t.Errorf("Nobody expenses = %v, want the rejected run to have written nothing", v)
 	}
 }
+
+// touchedTables returns the tables a run changed rows of, each with how many rows, read from the rows the run
+// reports as affected.
+func touchedTables(t *testing.T, run *dbservice.FormulaRunResult) map[string]int {
+	t.Helper()
+	if run.Result.AffectedRowsTruncated {
+		t.Fatalf("affected rows are truncated: the per-table counts would be partial")
+	}
+	tables := map[string]int{}
+	for _, row := range run.Result.AffectedRows {
+		tables[row.TableName]++
+	}
+	return tables
+}
+
+// TestSharedExpensesEditLeavesUnchangedSplitAlone checks that edit-expense writes payer and share rows only when
+// they differ from the stored ones: an edit that hands the split back as it is changes the expense row alone, and
+// an edit that changes the shares rewrites the shares and leaves the payers.
+func TestSharedExpensesEditLeavesUnchangedSplitAlone(t *testing.T) {
+	deps, userID, bdbID := applySharedExpenses(t)
+
+	runFormula(t, deps, userID, bdbID, "add-member", map[string]any{"name": "Alice"})
+	runFormula(t, deps, userID, bdbID, "add-member", map[string]any{"name": "Bob"})
+	payers := []any{
+		map[string]any{"member": 1.0, "amount": 25.0},
+		map[string]any{"member": 2.0, "amount": 7.18},
+	}
+	runFormula(t, deps, userID, bdbID, "add-expense", map[string]any{
+		"description": "Flour", "amount": 32.18, "paid_by": 1.0, "custom_split": true,
+		"payers": payers,
+		"shares": []any{
+			map[string]any{"member": 1.0, "amount": 11.83},
+			map[string]any{"member": 2.0, "amount": 20.35},
+		},
+	})
+
+	// The split comes back in another order than it was stored in: the comparison must not depend on it.
+	renamed := runFormula(t, deps, userID, bdbID, "edit-expense", map[string]any{
+		"rowid": float64(1), "description": "Flour for the week",
+		"payers": []any{payers[1], payers[0]},
+		"shares": []any{
+			map[string]any{"member": 2.0, "amount": 20.35},
+			map[string]any{"member": 1.0, "amount": 11.83},
+		},
+	})
+	if got := touchedTables(t, renamed); len(got) != 1 || got["expenses"] != 1 {
+		t.Errorf("an edit with the split unchanged touched %v, want the expense row alone", got)
+	}
+
+	resplit := runFormula(t, deps, userID, bdbID, "edit-expense", map[string]any{
+		"rowid": float64(1), "description": "Flour for the week",
+		"payers": payers,
+		"shares": []any{
+			map[string]any{"member": 1.0, "amount": 16.09},
+			map[string]any{"member": 2.0, "amount": 16.09},
+		},
+	})
+	got := touchedTables(t, resplit)
+	if got["expense_payers"] != 0 {
+		t.Errorf("an edit of the shares alone touched %d payer rows, want none", got["expense_payers"])
+	}
+	// Two share rows deleted, two inserted.
+	if got["expense_shares"] != 4 {
+		t.Errorf("an edit of the shares touched %d share rows, want 4", got["expense_shares"])
+	}
+
+	stored := execSQL(t, deps, userID, bdbID, `
+		SELECT e.total_amount,
+		       (SELECT SUM(amount_paid) FROM expense_payers WHERE expense_id = e.id) AS paid,
+		       (SELECT SUM(share_amount) FROM expense_shares WHERE expense_id = e.id) AS owed,
+		       (SELECT share_amount FROM expense_shares WHERE expense_id = e.id AND member_id = 1) AS alice_share
+		FROM expenses e`, dbdomain.IntentQuery)
+	if total, paid, owed := cell(t, stored, 0, "total_amount"), cell(t, stored, 0, "paid"),
+		cell(t, stored, 0, "owed"); total != 32.18 || paid != 32.18 || owed != 32.18 {
+		t.Errorf("total/paid/owed = %v/%v/%v, want 32.18 each", total, paid, owed)
+	}
+	if v := cell(t, stored, 0, "alice_share"); v != 16.09 {
+		t.Errorf("Alice's share = %v, want the edited 16.09", v)
+	}
+}
+
+// TestSharedExpensesEditRecurringLeavesUnchangedSplitAlone checks the same rule on a recurring bill: an edit that
+// hands the payer and share templates back as they are changes the bill's row alone.
+func TestSharedExpensesEditRecurringLeavesUnchangedSplitAlone(t *testing.T) {
+	deps, userID, bdbID := applySharedExpenses(t)
+
+	runFormula(t, deps, userID, bdbID, "add-member", map[string]any{"name": "Alice"})
+	runFormula(t, deps, userID, bdbID, "add-member", map[string]any{"name": "Bob"})
+	payers := []any{map[string]any{"member": 1.0, "amount": 60.0}}
+	shares := []any{
+		map[string]any{"member": 1.0, "amount": 30.0},
+		map[string]any{"member": 2.0, "amount": 30.0},
+	}
+	runFormula(t, deps, userID, bdbID, "add-recurring", map[string]any{
+		"description": "Oven lease", "total_amount": 60.0, "frequency": "monthly", "start_date": "2026-03-01",
+		"payers": payers, "shares": shares,
+	})
+
+	renamed := runFormula(t, deps, userID, bdbID, "edit-recurring", map[string]any{
+		"rowid": float64(1), "description": "Deck oven lease", "payers": payers, "shares": shares,
+	})
+	if got := touchedTables(t, renamed); len(got) != 1 || got["recurring_expenses"] != 1 {
+		t.Errorf("an edit with the templates unchanged touched %v, want the bill's row alone", got)
+	}
+
+	repaid := runFormula(t, deps, userID, bdbID, "edit-recurring", map[string]any{
+		"rowid": float64(1), "description": "Deck oven lease",
+		"payers": []any{map[string]any{"member": 2.0, "amount": 60.0}}, "shares": shares,
+	})
+	got := touchedTables(t, repaid)
+	// One payer row deleted, one inserted.
+	if got["recurring_payers"] != 2 || got["recurring_shares"] != 0 {
+		t.Errorf("an edit of the payer touched %v, want 2 payer rows and no share row", got)
+	}
+}

@@ -242,6 +242,7 @@ formulas:
       mode: table
       columns:
         - {column: review, format: markdown}
+        - {column: logged_on, format: date}
     params:
       - name: rowid
         type: integer
@@ -384,6 +385,7 @@ formulas:
         source: prompt
         optional: true
         multiline: true
+        format: markdown
       - name: liked
         type: boolean
         source: prompt
@@ -426,6 +428,7 @@ formulas:
         source: prompt
         optional: true
         multiline: true
+        format: markdown
       - name: logged_on
         type: date
         source: prompt
@@ -630,6 +633,7 @@ formulas:
         source: prompt
         optional: true
         multiline: true
+        format: markdown
     attached_to: lists
 
   - name: edit-list
@@ -648,6 +652,7 @@ formulas:
         source: prompt
         optional: true
         multiline: true
+        format: markdown
     attached_to: lists
 
   - name: delete-list
@@ -729,6 +734,10 @@ formulas:
       - name: rowid
         type: integer
         source: selection-single
+    display:
+      mode: table
+      columns:
+        - {column: last_logged, format: date}
     attached_to: list-detail
 
   - name: log-from-list
@@ -763,6 +772,7 @@ formulas:
         source: prompt
         optional: true
         multiline: true
+        format: markdown
       - name: logged_on
         type: date
         source: prompt
