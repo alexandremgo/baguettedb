@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { User } from "../api/auth";
 import { getMe, logout as apiLogout, signIn } from "../api/auth";
 import { isTokenMode } from "../config";
+import { clearAllDrafts } from "../utils/drafts";
 import { startLogin, exchangeCode } from "./oauth2";
 import { AuthContext } from "./AuthContext";
 
@@ -54,6 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     await apiLogout();
+    clearAllDrafts();
     setUser(null);
     window.location.href = "/";
   }, []);

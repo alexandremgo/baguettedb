@@ -20,6 +20,18 @@ export function writeDraft(key: string, draft: unknown): void {
   }
 }
 
+/** Removes every draft this browser holds, e.g. when its user signs out: unsaved text is theirs alone. */
+export function clearAllDrafts(): void {
+  try {
+    const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i));
+    for (const key of keys) {
+      if (key?.startsWith(prefix)) localStorage.removeItem(key);
+    }
+  } catch {
+    // Nothing to clear when storage is unavailable.
+  }
+}
+
 export function clearDraft(key: string): void {
   try {
     localStorage.removeItem(prefix + key);

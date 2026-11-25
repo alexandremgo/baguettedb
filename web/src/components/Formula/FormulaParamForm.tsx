@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { Combobox } from "../Combobox";
 import { Input } from "../Input";
-import { MarkdownEditor } from "../MarkdownEditor";
+import { DeferredMarkdownEditor, MarkdownEditor } from "../MarkdownEditor";
 import { MultiSelect } from "../MultiSelect";
 import { Select } from "../Select";
 import { Switch } from "../Switch";
@@ -14,6 +14,8 @@ import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { useLookupOptions } from "../../hooks/useFormulas";
 import {
   emptyParamField,
+  isLongTextParam,
+  isMarkdownParam,
   multiDefaultValues,
   scopeRawValues,
   visibleParams,
@@ -178,9 +180,9 @@ interface FieldControlProps {
   /** Height of a multiline text param's textarea; dialogs keep the roomy default, compact
    *  always-visible forms pass a smaller one. */
   rows?: number;
-  /** Keeps a multiline text param a plain textarea instead of the markdown editor — for compact always-visible
-   *  forms, which stay light and never load the editor. */
-  plainMultiline?: boolean;
+  /** Shows a markdown param as a plain textarea until it is first focused, and only then loads the markdown
+   *  editor — for compact always-visible forms, which stay light while unused. */
+  deferMarkdownEditor?: boolean;
   /** Switch rendering for boolean params (filter-bar modes); checkbox is the default. */
   booleanControl?: "checkbox" | "switch";
   /** Lets a lookup combobox fill its container instead of stopping at the 360px comfort cap — for
@@ -217,7 +219,7 @@ export function FieldControl({
   selectionRowId,
   scopeValues,
   rows = 8,
-  plainMultiline,
+  deferMarkdownEditor,
   booleanControl,
   fullWidthLookup,
   onChange,
@@ -338,18 +340,20 @@ export function FieldControl({
       />
     );
   }
-  if (param.type === "text" && param.multiline && !plainMultiline) {
+  if (isMarkdownParam(param)) {
+    const Editor = deferMarkdownEditor ? DeferredMarkdownEditor : MarkdownEditor;
     return (
-      <MarkdownEditor
+      <Editor
         id={id}
         value={value}
         ariaLabel={param.name}
         placeholder={`${param.name}${param.optional ? " (optional)" : ""}`}
         onChange={onChange}
+        {...(deferMarkdownEditor ? { rows, textareaClassName: styles.textarea } : {})}
       />
     );
   }
-  if (param.type === "text" && param.multiline) {
+  if (isLongTextParam(param)) {
     return (
       <textarea
         id={id}

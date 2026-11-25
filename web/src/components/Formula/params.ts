@@ -15,6 +15,17 @@ export interface ParamFieldValue {
 
 export const emptyParamField: ParamFieldValue = { raw: "" };
 
+/** Whether a param's value is markdown, edited in the markdown editor. */
+export function isMarkdownParam(param: FormulaParam): boolean {
+  return param.type === "text" && param.format === "markdown";
+}
+
+/** Whether a param holds long text, markdown or plain. A form with one keeps its unsaved input as a draft and
+ *  asks before dropping it. */
+export function isLongTextParam(param: FormulaParam): boolean {
+  return param.type === "text" && (param.multiline === true || param.format === "markdown");
+}
+
 /** The params an add action's quick-add form renders, or null when the form cannot render — no
  *  param is marked inline, or a required param is unmarked, so the form could never submit and the
  *  add falls back to the + Add dialog. A when-gated required param hidden under the untouched

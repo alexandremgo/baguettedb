@@ -5,42 +5,33 @@
  * single-row actions, delete), and owns the param/confirm dialog those paths open.
  */
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import type { Column, Value } from "../../api/databases";
-import type { Formula } from "../../api/formulas";
+import type { Formula, FormulaRunResult } from "../../api/formulas";
 import { Button } from "../Button";
 import { Dialog } from "../Dialog";
 import type { MenuItem } from "../Menu";
 import { useToast } from "../Toast";
 import { useRevertChangeBatch, useRunFormula } from "../../hooks/useFormulas";
-import { clearDraft, readDraft, writeDraft } from "../../utils/drafts";
+import { clearDraft } from "../../utils/drafts";
 import { isDestructive, promptParamsOf } from "./actions";
+import { DraftNotice } from "./DraftNotice";
+import {
+  longTextOf,
+  openFormDraft,
+  rebaseFormDraft,
+  useFormDraftSync,
+  type FormDraft,
+  type FormFields,
+} from "./formDraft";
 import { formulaTitle } from "./selectors";
 import { FormulaParamForm } from "./FormulaParamForm";
-import {
-  buildRunParams,
-  defaultFields,
-  missingVisibleRequired,
-  seedFieldsFromRow,
-  type ParamFieldValue,
-} from "./params";
+import { buildRunParams, defaultFields, isLongTextParam, missingVisibleRequired, seedFieldsFromRow } from "./params";
 import styles from "./slotInteractions.module.css";
 
-/** Draft bookkeeping of a dialog holding long text: where its unsaved input is kept, the values the dialog opened
- *  with (what "unchanged" means), and whether it opened on a draft left by an earlier session. */
-interface DialogDraft {
-  key: string;
-  seeded: Record<string, ParamFieldValue>;
-  baseline: string;
-  restored: boolean;
-  /** The row's values differ from the ones the restored draft was written against. */
-  stale: boolean;
-}
-
-interface StoredDraft {
-  baseline: string;
-  fields: Record<string, ParamFieldValue>;
-}
+/** A view's cached run: one result, or the pages of a paginated one. */
+type CachedRun = FormulaRunResult | { pages: FormulaRunResult[] };
 
 interface SlotInteractionsArgs {
   bdbId: string;
@@ -70,6 +61,7 @@ export function useSlotInteractions({
 }: SlotInteractionsArgs) {
   const run = useRunFormula(bdbId);
   const revert = useRevertChangeBatch(bdbId);
+  const queryClient = useQueryClient();
   const { toast } = useToast();
 
   const slots = formula.display?.slots ?? {};
@@ -93,25 +85,23 @@ export function useSlotInteractions({
     rowId: number | null;
     destructive: boolean;
     seededSelects: Set<string>;
-    /** Set for a dialog with a multiline text param: its input is drafted locally and guarded on close. */
-    draft: DialogDraft | null;
+    /** Set for a dialog with a long-text param: its input is drafted locally and guarded on close. */
+    draft: FormDraft | null;
   } | null>(null);
-  const [fields, setFields] = useState<Record<string, ParamFieldValue>>({});
+  const [fields, setFields] = useState<FormFields>({});
   const [confirmingClose, setConfirmingClose] = useState(false);
+  // What the dialog would be seeded with now, set when a save finds the row changed since the dialog opened: the
+  // save then waits for a choice between the two versions.
+  const [conflict, setConflict] = useState<FormFields | null>(null);
+  const [checking, setChecking] = useState(false);
+  // Long text given up for the row's current version, kept so it can still be copied.
+  const [setAside, setSetAside] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  // Counts the dialogs opened and closed, so a check that outlives its dialog can tell.
+  const dialogGeneration = useRef(0);
 
   const draft = dialog?.draft ?? null;
-  const dirty = draft !== null && JSON.stringify(fields) !== draft.baseline;
-
-  // Mirrors unsaved long-text input into the local draft, and drops the draft once the input is back to what the
-  // dialog opened with.
-  useEffect(() => {
-    if (!draft) return;
-    if (dirty) {
-      writeDraft(draft.key, { baseline: draft.baseline, fields } satisfies StoredDraft);
-    } else {
-      clearDraft(draft.key);
-    }
-  }, [draft, dirty, fields]);
+  const dirty = useFormDraftSync(draft, fields);
 
   function rowValues(row: Value[]): Record<string, unknown> {
     return Object.fromEntries(
@@ -179,25 +169,14 @@ export function useSlotInteractions({
       ? { ...defaultFields(prompt), ...seedFieldsFromRow(prompt, seed) }
       : defaultFields(prompt);
     // A dialog holding long text reopens on the draft an earlier session left for the same action and row.
-    let dialogDraft: DialogDraft | null = null;
+    let dialogDraft: FormDraft | null = null;
     let initial = seeded;
-    if (prompt.some((p) => p.type === "text" && p.multiline)) {
+    if (prompt.some(isLongTextParam)) {
       const key = [bdbId, action.id, rowId ?? "new", parentRowId ?? ""].join(":");
-      const baseline = JSON.stringify(seeded);
-      const stored = readDraft<StoredDraft>(key);
-      if (stored) {
-        initial = stored.fields;
-      }
-      dialogDraft = {
-        key,
-        seeded,
-        baseline,
-        restored: stored !== null,
-        stale: stored !== null && stored.baseline !== baseline,
-      };
+      ({ draft: dialogDraft, initial } = openFormDraft(key, seeded));
     }
     setFields(initial);
-    setConfirmingClose(false);
+    resetDialogPrompts();
     // A select pre-filled with a valid option drops its blank entry: the blank could only mean
     // "unchanged" (seeded) or "the default" (defaulted) — both already expressed by the selected
     // value. Un-pre-filled selects keep it, their blank carrying real meaning (any).
@@ -219,9 +198,18 @@ export function useSlotInteractions({
     setDialog({ action, rowId, destructive, seededSelects, draft: dialogDraft });
   }
 
+  function resetDialogPrompts() {
+    dialogGeneration.current += 1;
+    setConfirmingClose(false);
+    setConflict(null);
+    setChecking(false);
+    setSetAside(null);
+    setCopied(false);
+  }
+
   function closeDialog() {
     setDialog(null);
-    setConfirmingClose(false);
+    resetDialogPrompts();
   }
 
   /** Closes the dialog, or asks first while it holds unsaved long text. Returns whether it closed. */
@@ -239,11 +227,45 @@ export function useSlotInteractions({
     closeDialog();
   }
 
-  /** Drops a restored draft and returns the form to the row's current values. */
-  function discardRestoredDraft() {
+  /** Returns the form to `current` and counts it as unchanged from there. With keepMine, the long text given up
+   *  stays one tap away to copy. */
+  function takeCurrentVersion(current: FormFields, keepMine: boolean) {
     if (!dialog || !draft) return;
-    setFields(draft.seeded);
+    setSetAside(keepMine ? longTextOf(promptParamsOf(dialog.action), fields) : null);
+    setCopied(false);
+    setFields(current);
+    setDialog({ ...dialog, draft: rebaseFormDraft(draft, current) });
+    setConflict(null);
+  }
+
+  /** Keeps a restored draft as the form's input, and stops asking about it. */
+  function keepRestoredDraft() {
+    if (!dialog || !draft) return;
     setDialog({ ...dialog, draft: { ...draft, restored: false, stale: false } });
+  }
+
+  /** The values the dialog would be seeded with now, read from the view's rows once refetched. Null when the row
+   *  is not among them (deleted, or on a page not loaded): there is then nothing to compare with. */
+  async function currentSeed(action: Formula, rowId: number): Promise<FormFields | null> {
+    const queryKeys = [
+      ["formula-run", bdbId, formula.id],
+      ["formula-detail", bdbId, formula.id],
+    ];
+    await Promise.all(queryKeys.map((queryKey) => queryClient.refetchQueries({ queryKey, type: "active" })));
+    for (const queryKey of queryKeys) {
+      for (const [, cached] of queryClient.getQueriesData<CachedRun>({ queryKey })) {
+        const pages = !cached ? [] : "pages" in cached ? cached.pages : [cached];
+        for (const page of pages) {
+          const rowIdIndex = page.columns.findIndex((c) => c.name === "rowid");
+          const row = page.rows.find((r) => r[rowIdIndex]?.value === rowId);
+          if (!row) continue;
+          const values = Object.fromEntries(page.columns.map((c, i) => [c.name, row[i]?.value ?? null]));
+          const prompt = promptParamsOf(action);
+          return { ...defaultFields(prompt), ...seedFieldsFromRow(prompt, values) };
+        }
+      }
+    }
+    return null;
   }
 
   // The selection an add run binds: inside a detail modal, the parent row as :parent_rowid (the
@@ -252,8 +274,21 @@ export function useSlotInteractions({
     ? selectionFor(addAction, null)
     : {};
 
-  function runDialog() {
-    if (!dialog || missingDialogRequired) return;
+  /** Runs the dialog's action. A long-text edit of a row first checks the row is still as the dialog found it,
+   *  and holds the save for a choice when it is not; overwrite skips that check, the choice being made. */
+  async function runDialog(overwrite = false) {
+    if (!dialog || missingDialogRequired || checking) return;
+    if (!overwrite && dialog.draft && dialog.rowId != null) {
+      const generation = dialogGeneration.current;
+      setChecking(true);
+      const current = await currentSeed(dialog.action, dialog.rowId);
+      if (generation !== dialogGeneration.current) return;
+      setChecking(false);
+      if (current && JSON.stringify(current) !== dialog.draft.baseline) {
+        setConflict(current);
+        return;
+      }
+    }
     const params = {
       ...selectionFor(dialog.action, dialog.rowId),
       ...buildRunParams(promptParamsOf(dialog.action), fields),
@@ -366,20 +401,57 @@ export function useSlotInteractions({
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
               e.preventDefault();
-              runDialog();
+              void runDialog(conflict !== null);
             }
           }}
         >
-          {draft?.restored && (
-            <div className={styles.draftNotice} role="status">
-              <span>
-                Restored your unsaved draft.
-                {draft.stale && " The row has changed since you wrote it."}
-              </span>
-              <Button size="sm" variant="ghost" onClick={discardRestoredDraft}>
-                Discard draft
-              </Button>
-            </div>
+          {draft?.restored && !draft.stale && (
+            <DraftNotice
+              actions={
+                <Button size="sm" variant="ghost" onClick={() => takeCurrentVersion(draft.seeded, false)}>
+                  Discard draft
+                </Button>
+              }
+            >
+              Restored your unsaved draft.
+            </DraftNotice>
+          )}
+          {draft?.restored && draft.stale && (
+            <DraftNotice
+              actions={
+                <>
+                  <Button size="sm" variant="ghost" onClick={() => takeCurrentVersion(draft.seeded, true)}>
+                    Use the current version
+                  </Button>
+                  <Button size="sm" variant="secondary" onClick={keepRestoredDraft}>
+                    Keep my draft
+                  </Button>
+                </>
+              }
+            >
+              This is your unsaved draft. The row has changed since you wrote it.
+            </DraftNotice>
+          )}
+          {setAside !== null && setAside !== "" && (
+            <DraftNotice
+              actions={
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  // The answer shows on the button itself: a toast would sit behind the dialog.
+                  onClick={() =>
+                    navigator.clipboard
+                      .writeText(setAside)
+                      .then(() => setCopied(true))
+                      .catch(() => toast("Couldn't copy", "error"))
+                  }
+                >
+                  {copied ? "Copied" : "Copy my text"}
+                </Button>
+              }
+            >
+              Your text was set aside.
+            </DraftNotice>
           )}
           {dialogParams.length > 0 && (
             <FormulaParamForm
@@ -400,7 +472,17 @@ export function useSlotInteractions({
           )}
           {errorMessage && <div className={styles.error}>{errorMessage}</div>}
           <div className={styles.dialogActions}>
-            {confirmingClose ? (
+            {conflict ? (
+              <>
+                <span className={styles.unsavedText}>This row changed while you were editing.</span>
+                <Button size="sm" variant="ghost" onClick={() => setConflict(null)}>
+                  Keep editing
+                </Button>
+                <Button size="sm" variant="secondary" onClick={() => takeCurrentVersion(conflict, true)}>
+                  Use the current version
+                </Button>
+              </>
+            ) : confirmingClose ? (
               <>
                 <span className={styles.unsavedText}>You have unsaved changes.</span>
                 <Button size="sm" variant="ghost" onClick={() => setConfirmingClose(false)}>
@@ -418,11 +500,11 @@ export function useSlotInteractions({
             <Button
               size="sm"
               variant={dialog.destructive ? "destructive" : "primary"}
-              loading={run.isPending}
+              loading={run.isPending || checking}
               disabled={missingDialogRequired}
-              onClick={runDialog}
+              onClick={() => void runDialog(conflict !== null)}
             >
-              {dialog.rowId != null ? "Save" : "Add"}
+              {conflict ? "Save mine" : dialog.rowId != null ? "Save" : "Add"}
             </Button>
           </div>
         </div>

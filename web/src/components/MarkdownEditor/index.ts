@@ -1,1 +1,1 @@
-export { MarkdownEditor } from "./MarkdownEditor";
+export { DeferredMarkdownEditor, MarkdownEditor } from "./MarkdownEditor";

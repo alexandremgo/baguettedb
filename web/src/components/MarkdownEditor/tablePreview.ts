@@ -10,6 +10,7 @@
 import { syntaxTree } from "@codemirror/language";
 import { type EditorState, type Extension, Prec, type Range, StateEffect, StateField } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, keymap, WidgetType } from "@codemirror/view";
+import { alignmentOf, inlineParts, splitRow } from "./tableSource";
 
 const setFocused = StateEffect.define<boolean>();
 
@@ -24,59 +25,20 @@ const focusedField = StateField.define<boolean>({
   },
 });
 
-interface SourceCell {
-  text: string;
-  /** Where the cell's text starts, counted from the start of the table's source. */
-  offset: number;
-}
+const partTags = { strong: "strong", em: "em", code: "code", link: "span" } as const;
 
-type Alignment = "left" | "center" | "right" | null;
-
-/** Splits one table row into its cells. A pipe written `\|` belongs to its cell. */
-function splitRow(line: string, lineOffset: number): SourceCell[] {
-  const cells: SourceCell[] = [];
-  let start = 0;
-  while (start < line.length && line[start] === " ") start++;
-  if (line[start] === "|") start++;
-  let cellStart = start;
-  for (let i = start; i <= line.length; i++) {
-    const atEnd = i === line.length;
-    if (!atEnd && !(line[i] === "|" && line[i - 1] !== "\\")) continue;
-    const raw = line.slice(cellStart, i);
-    // What follows the closing pipe of a row is not a cell.
-    if (!(atEnd && raw.trim() === "")) {
-      cells.push({
-        text: raw.trim().replace(/\\\|/g, "|"),
-        offset: lineOffset + cellStart + (raw.length - raw.trimStart().length),
-      });
-    }
-    cellStart = i + 1;
-  }
-  return cells;
-}
-
-function alignmentOf(delimiter: string): Alignment {
-  const left = delimiter.startsWith(":");
-  const right = delimiter.endsWith(":");
-  if (left && right) return "center";
-  if (right) return "right";
-  return left ? "left" : null;
-}
-
-/** Fills a cell with its text, rendering the inline marks a table most often carries: bold and code. */
+/** Fills a cell with its text, its inline marks rendered. A link shows as its text, styled and not clickable: a
+ *  click on a cell is how the table is entered. */
 function fillCell(cell: HTMLElement, text: string) {
-  for (const part of text.split(/(\*\*[^*]+\*\*|`[^`]+`)/)) {
-    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
-      const strong = document.createElement("strong");
-      strong.textContent = part.slice(2, -2);
-      cell.append(strong);
-    } else if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
-      const code = document.createElement("code");
-      code.textContent = part.slice(1, -1);
-      cell.append(code);
-    } else if (part !== "") {
-      cell.append(part);
+  for (const part of inlineParts(text)) {
+    if (part.kind === "text") {
+      cell.append(part.text);
+      continue;
     }
+    const element = document.createElement(partTags[part.kind]);
+    if (part.kind === "link") element.className = "cm-md-link";
+    element.textContent = part.text;
+    cell.append(element);
   }
 }
 

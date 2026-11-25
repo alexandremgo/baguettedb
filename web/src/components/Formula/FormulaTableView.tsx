@@ -16,7 +16,14 @@ import { QueryResultTable, type RowSelection } from "../QueryResultTable";
 import { useToast } from "../Toast";
 import { promptParamsOf } from "./actions";
 import { InlineCell } from "./InlineCell";
-import { buildRunParams, defaultFields, missingVisibleRequired, quickAddParams, seedFieldsFromRow } from "./params";
+import {
+  buildRunParams,
+  defaultFields,
+  isLongTextParam,
+  missingVisibleRequired,
+  quickAddParams,
+  seedFieldsFromRow,
+} from "./params";
 import { QuickAddForm } from "./QuickAddForm";
 import { useSlotInteractions } from "./slotInteractions";
 import styles from "./FormulaTableView.module.css";
@@ -39,7 +46,7 @@ interface FormulaTableViewProps {
 
 /** Whether a param edits in a cell: one scalar value. A group, a multi-select and long text need the dialog. */
 function editsInCell(param: FormulaParam): boolean {
-  return param.type !== "group" && !param.multiple && !(param.type === "text" && param.multiline);
+  return param.type !== "group" && !param.multiple && !isLongTextParam(param);
 }
 
 export function FormulaTableView({

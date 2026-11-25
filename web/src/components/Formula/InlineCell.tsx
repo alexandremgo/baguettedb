@@ -134,8 +134,6 @@ export function InlineCell({ bdbId, param, value, rowId, pendingRaw, onCommit }:
         hideBlankOption={stored !== "" && (param.options?.some((o) => o.value === stored) ?? false)}
         selectionRowId={rowId}
         fullWidthLookup
-        plainMultiline
-        rows={3}
         onChange={(raw) => {
           setDraft(raw);
           if (immediate) finish(raw);

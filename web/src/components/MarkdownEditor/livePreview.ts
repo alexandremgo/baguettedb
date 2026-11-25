@@ -4,17 +4,21 @@
  * look, bullets and task markers become widgets. The unfocused editor shows every construct rendered.
  */
 
+import { indentLess, indentMore } from "@codemirror/commands";
 import { syntaxTree } from "@codemirror/language";
-import { EditorSelection, type Range } from "@codemirror/state";
+import { type EditorState, type Range, type TransactionSpec } from "@codemirror/state";
 import {
   Decoration,
   type DecorationSet,
-  type EditorView,
+  EditorView,
   type KeyBinding,
   ViewPlugin,
   type ViewUpdate,
   WidgetType,
 } from "@codemirror/view";
+import { insertLink, isOpenableLink, toggleWrap } from "./markdownCommands";
+
+type SyntaxNode = ReturnType<typeof syntaxTree>["topNode"];
 
 const hidden = Decoration.replace({});
 
@@ -197,56 +201,54 @@ export const livePreview = ViewPlugin.fromClass(
   { decorations: (plugin) => plugin.decorations },
 );
 
-/** Wraps each selection range in `mark`, or unwraps a range already surrounded by it. */
-function toggleWrap(mark: string) {
-  return (view: EditorView): boolean => {
-    const { state } = view;
-    const size = mark.length;
-    const transaction = state.changeByRange((range) => {
-      const wrapped =
-        state.sliceDoc(range.from - size, range.from) === mark && state.sliceDoc(range.to, range.to + size) === mark;
-      if (wrapped) {
-        return {
-          changes: [
-            { from: range.from - size, to: range.from },
-            { from: range.to, to: range.to + size },
-          ],
-          range: EditorSelection.range(range.from - size, range.to - size),
-        };
+/** Whether the caret sits in a list item, the one place where Tab changes the text. */
+function inListItem(state: EditorState): boolean {
+  for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(state.selection.main.head, -1); node; ) {
+    if (node.name === "ListItem") return true;
+    node = node.parent;
+  }
+  return false;
+}
+
+/** The address of the link holding a position, if any: a markdown link's, or a bare one's. */
+function linkAt(state: EditorState, pos: number): string | null {
+  for (const side of [1, -1] as const) {
+    for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, side); node; node = node.parent) {
+      if (node.name === "URL") return state.sliceDoc(node.from, node.to);
+      if (node.name === "Link") {
+        const url = node.getChild("URL");
+        return url ? state.sliceDoc(url.from, url.to) : null;
       }
-      return {
-        changes: [
-          { from: range.from, insert: mark },
-          { from: range.to, insert: mark },
-        ],
-        range: EditorSelection.range(range.from + size, range.to + size),
-      };
-    });
-    view.dispatch(state.update(transaction, { scrollIntoView: true, userEvent: "input" }));
+    }
+  }
+  return null;
+}
+
+/** Opens a link in a new tab on a click with the platform's modifier held. A plain click places the caret, which
+ *  is how a link's text is edited. */
+export const openLinkOnModClick = EditorView.domEventHandlers({
+  mousedown(event, view) {
+    if (event.button !== 0 || !(event.metaKey || event.ctrlKey)) return false;
+    const pos = view.posAtCoords({ x: event.clientX, y: event.clientY });
+    const href = pos === null ? null : linkAt(view.state, pos);
+    if (!href || !isOpenableLink(href)) return false;
+    window.open(href, "_blank", "noopener,noreferrer");
+    event.preventDefault();
     return true;
-  };
-}
+  },
+});
 
-/** Turns the selection into a link's text and leaves the placeholder address selected for typing over. */
-function insertLink(view: EditorView): boolean {
-  const { state } = view;
-  const address = "https://";
-  const transaction = state.changeByRange((range) => {
-    const addressFrom = range.to + 3;
-    return {
-      changes: [
-        { from: range.from, insert: "[" },
-        { from: range.to, insert: `](${address})` },
-      ],
-      range: EditorSelection.range(addressFrom, addressFrom + address.length),
-    };
-  });
-  view.dispatch(state.update(transaction, { scrollIntoView: true, userEvent: "input" }));
+const dispatch = (view: EditorView, spec: TransactionSpec): boolean => {
+  view.dispatch(view.state.update(spec, { scrollIntoView: true, userEvent: "input" }));
   return true;
-}
+};
 
+/** Formatting shortcuts, and Tab bound to list items only: there it indents and outdents, anywhere else it is
+ *  left to the browser, which moves the focus on, so the editor never traps a keyboard user. */
 export const markdownShortcuts: KeyBinding[] = [
-  { key: "Mod-b", run: toggleWrap("**") },
-  { key: "Mod-i", run: toggleWrap("*") },
-  { key: "Mod-k", run: insertLink },
+  { key: "Mod-b", run: (view) => dispatch(view, toggleWrap(view.state, "**")) },
+  { key: "Mod-i", run: (view) => dispatch(view, toggleWrap(view.state, "*")) },
+  { key: "Mod-k", run: (view) => dispatch(view, insertLink(view.state)) },
+  { key: "Tab", run: (view) => inListItem(view.state) && indentMore(view) },
+  { key: "Shift-Tab", run: (view) => inListItem(view.state) && indentLess(view) },
 ];

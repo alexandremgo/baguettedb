@@ -15,6 +15,7 @@ import {
   buildRunParams,
   defaultFields,
   emptyParamField,
+  isLongTextParam,
   missingVisibleRequired,
   scopeRawValues,
   visibleParams,
@@ -50,7 +51,7 @@ export function QuickAddForm({ bdbId, action, params, selection, run, onOpenDial
 
   // A textarea can't share a row: the form stacks, the entry takes the full width, and the buttons
   // drop to their own line beneath it.
-  const hasMultiline = shown.some((p) => p.type === "text" && p.multiline);
+  const hasMultiline = shown.some(isLongTextParam);
 
   const missingRequired = missingVisibleRequired(allParams, fields);
 
@@ -178,7 +179,7 @@ export function QuickAddForm({ bdbId, action, params, selection, run, onOpenDial
             hideBlankOption={param.default != null && param.options != null}
             scopeValues={scopeRawValues(param, allParams, fields)}
             rows={3}
-            plainMultiline
+            deferMarkdownEditor
             fullWidthLookup
             onChange={(raw) =>
               setFields((f) => ({ ...f, [param.name]: { ...(f[param.name] ?? emptyParamField), raw } }))
