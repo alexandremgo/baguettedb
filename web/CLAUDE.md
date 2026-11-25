@@ -37,5 +37,7 @@
 
 ## Verifying
 
-- Run `npm run lint` and `npm run build` (`tsc -b && vite build`), as CI does. A bare `tsc --noEmit`
-  is not enough: it can pass where the project build fails.
+- Run `npm run lint`, `npm test` and `npm run build` (`tsc -b && vite build`), as CI does. A bare
+  `tsc --noEmit` is not enough: it can pass where the project build fails.
+- Unit tests are vitest files next to the code they check (`*.test.ts`), for logic that runs without a
+  browser: text in, data out. They run in node, with no DOM; a test that needs `localStorage` stubs it.

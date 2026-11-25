@@ -1,4 +1,4 @@
-.PHONY: docs-reference notices vulncheck build build-ui build-cli build-cli-ui release-cli webui-sync build-auth build-bdbs build-databases build-mcp-gateway run run-auth run-bdbs run-databases run-mcp-gateway test test-fresh test-integration test-integration-fresh test-all-postgres test-all-sqlite test-all test-all-fresh lint dev-up dev-down dev-clean web-setup web-dev web-pwa-dev web-build web-lock web-lock-check
+.PHONY: docs-reference notices vulncheck build build-ui build-cli build-cli-ui release-cli webui-sync build-auth build-bdbs build-databases build-mcp-gateway run run-auth run-bdbs run-databases run-mcp-gateway test test-fresh test-integration test-integration-fresh test-all-postgres test-all-sqlite test-all test-all-fresh lint dev-up dev-down dev-clean web-setup web-dev web-pwa-dev web-build web-test web-lock web-lock-check
 
 build:
 	go build -o bin/baguettedb ./cmd/monolith
@@ -134,6 +134,10 @@ web-pwa-dev:
 
 web-build:
 	cd web && npm run build
+
+# web-test runs the web app's unit tests.
+web-test:
+	cd web && npm test
 
 # web-lock regenerates the web app's lockfile from scratch (an incremental install can leave transitive entries half
 # reconciled), then verifies it with web-lock-check. Run after any dependency change in web/package.json. It removes
