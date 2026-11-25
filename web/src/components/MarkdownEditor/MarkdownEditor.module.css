@@ -122,3 +122,35 @@
   accent-color: var(--color-primary);
   cursor: pointer;
 }
+
+/* A rendered table, standing in for its source lines. Padding, not margin, spaces it: CodeMirror measures a
+   block's height from its box. A table wider than the editor scrolls inside its own block. */
+.editor :global(.cm-md-table-widget) {
+  padding: var(--space-1) var(--space-4);
+  overflow-x: auto;
+  cursor: text;
+}
+
+.editor :global(.cm-md-table-widget table) {
+  border-collapse: collapse;
+}
+
+.editor :global(.cm-md-table-widget th),
+.editor :global(.cm-md-table-widget td) {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.editor :global(.cm-md-table-widget th) {
+  font-weight: var(--weight-semibold);
+}
+
+.editor :global(.cm-md-table-widget code) {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface-hover);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}

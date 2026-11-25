@@ -6,6 +6,7 @@ import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { EditorState } from "@codemirror/state";
 import { EditorView, keymap, placeholder as placeholderExtension } from "@codemirror/view";
 import { livePreview, markdownShortcuts } from "./livePreview";
+import { tablePreview } from "./tablePreview";
 
 export interface MarkdownEditorProps {
   id?: string;
@@ -46,6 +47,7 @@ export default function MarkdownEditorImpl({ id, value, placeholder, ariaLabel, 
           }),
           ...(initial.placeholder ? [placeholderExtension(initial.placeholder)] : []),
           livePreview,
+          tablePreview,
           EditorView.updateListener.of((update) => {
             if (update.docChanged) {
               const text = update.state.doc.toString();
