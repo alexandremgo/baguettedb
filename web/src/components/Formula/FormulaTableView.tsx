@@ -7,12 +7,16 @@
  * through.
  */
 
+import { useState } from "react";
 import type { Column, Value } from "../../api/databases";
-import { hiddenColumns, type Formula } from "../../api/formulas";
+import { hiddenColumns, type Formula, type FormulaParam } from "../../api/formulas";
+import { useRevertChangeBatch } from "../../hooks/useFormulas";
 import { Button } from "../Button";
 import { QueryResultTable, type RowSelection } from "../QueryResultTable";
+import { useToast } from "../Toast";
 import { promptParamsOf } from "./actions";
-import { quickAddParams } from "./params";
+import { InlineCell } from "./InlineCell";
+import { buildRunParams, defaultFields, missingVisibleRequired, quickAddParams, seedFieldsFromRow } from "./params";
 import { QuickAddForm } from "./QuickAddForm";
 import { useSlotInteractions } from "./slotInteractions";
 import styles from "./FormulaTableView.module.css";
@@ -31,6 +35,11 @@ interface FormulaTableViewProps {
   onOpenDetail: (rowId: number) => void;
   /** Bulk-selection wiring from the parent's toolbar, when the display declares a bulk list. */
   selection?: RowSelection;
+}
+
+/** Whether a param edits in a cell: one scalar value. A group, a multi-select and long text need the dialog. */
+function editsInCell(param: FormulaParam): boolean {
+  return param.type !== "group" && !param.multiple && !(param.type === "text" && param.multiline);
 }
 
 export function FormulaTableView({
@@ -56,6 +65,58 @@ export function FormulaTableView({
   });
 
   const quickAdd = slot.addAction ? quickAddParams(promptParamsOf(slot.addAction)) : null;
+
+  // A column edits in place when the edit action has a same-named param holding one scalar value: the cell
+  // then writes through that param, with every other param seeded from the row as the edit dialog seeds them.
+  const { toast } = useToast();
+  const revert = useRevertChangeBatch(bdbId);
+  const editAction = slot.editAction;
+  const editParams = editAction ? promptParamsOf(editAction) : [];
+  const cellParams = new Map(editParams.filter(editsInCell).map((p) => [p.name, p]));
+  const [pending, setPending] = useState<{ rowId: number; column: string; raw: string } | null>(null);
+  // The refetched rows carry the written value (possibly normalized by the action), so the pending one retires.
+  const [seenRows, setSeenRows] = useState(rows);
+  if (rows !== seenRows) {
+    setSeenRows(rows);
+    setPending(null);
+  }
+
+  function commitCell(rowId: number, row: Value[], param: FormulaParam, raw: string) {
+    if (!editAction) return;
+    const rowValues = Object.fromEntries(columns.map((c, i) => [c.name, row[i]?.value ?? null]));
+    const fields = {
+      ...defaultFields(editParams),
+      ...seedFieldsFromRow(editParams, rowValues),
+      [param.name]: { raw },
+    };
+    if (missingVisibleRequired(editParams, fields)) {
+      toast(`${param.name} can't be empty`, "error");
+      return;
+    }
+    setPending({ rowId, column: param.name, raw });
+    slot.run.mutate(
+      {
+        ref: editAction.id,
+        data: { params: { ...slot.selectionFor(editAction, rowId), ...buildRunParams(editParams, fields) } },
+      },
+      {
+        onSuccess: (res) => {
+          const batchId = res.batch_id;
+          toast("Saved", "default", 6000, {
+            label: "Undo",
+            onClick: () => {
+              if (batchId) {
+                revert.mutate(batchId, {
+                  onError: (err) => toast(err instanceof Error ? err.message : "Undo failed", "error"),
+                });
+              }
+            },
+          });
+        },
+        onError: () => setPending(null),
+      },
+    );
+  }
 
   return (
     <div className={styles.wrap}>
@@ -87,6 +148,27 @@ export function FormulaTableView({
         hideRowIdColumn
         hiddenColumnNames={hiddenColumns(formula.display)}
         selection={selection}
+        cellOverride={
+          rowIdColumn >= 0 && cellParams.size > 0
+            ? (row, colIndex, columnName) => {
+                const param = cellParams.get(columnName);
+                const rowId = row[rowIdColumn]?.value;
+                if (!param || typeof rowId !== "number") return undefined;
+                return (
+                  <InlineCell
+                    bdbId={bdbId}
+                    param={param}
+                    value={row[colIndex]?.value ?? null}
+                    rowId={rowId}
+                    pendingRaw={
+                      pending && pending.rowId === rowId && pending.column === columnName ? pending.raw : undefined
+                    }
+                    onCommit={(raw) => commitCell(rowId, row, param, raw)}
+                  />
+                );
+              }
+            : undefined
+        }
         rowClick={
           hasDetail && rowIdColumn >= 0 ? { rowIdColumn, onOpen: onOpenDetail } : undefined
         }

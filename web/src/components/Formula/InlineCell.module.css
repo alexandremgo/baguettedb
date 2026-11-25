@@ -1,0 +1,47 @@
+/* The resting state of an editable cell: the value, with a frame on hover and focus that tells it apart from a
+   read-only cell. The negative margin lets the frame sit in the cell's padding without moving the text. */
+.display {
+  max-width: 40ch;
+  margin: calc(var(--space-1) * -1) calc(var(--space-2) * -1);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: text;
+  transition: border-color var(--duration-fast),
+    background-color var(--duration-fast);
+}
+
+.display:hover {
+  border-color: var(--color-border-strong);
+  background-color: var(--color-surface);
+}
+
+.display:focus-visible {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: var(--ring);
+}
+
+.pending {
+  color: var(--color-text-secondary);
+}
+
+.blank {
+  color: var(--color-text-tertiary);
+}
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  min-width: 14rem;
+  margin: calc(var(--space-1) * -1) calc(var(--space-2) * -1);
+  text-align: left;
+  white-space: normal;
+}
+
+.checkboxCell {
+  display: inline-flex;
+  align-items: center;
+}

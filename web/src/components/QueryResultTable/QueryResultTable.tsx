@@ -2,6 +2,7 @@
  *  optional leading checkbox column for selecting rows by their rowid, and an optional trailing
  *  per-row ⋯ menu column. */
 
+import type { ReactNode } from "react";
 import type { QueryResult, Value } from "../../api/databases";
 import { formatCellValue, isNullValue, parseStructuredValue } from "../../utils/cellValue";
 import { Menu, type MenuItem } from "../Menu";
@@ -45,6 +46,8 @@ interface QueryResultTableProps {
    *  hideRowIdColumn, but driven by a view's display config (e.g. a machine column seeding an edit
    *  slot's group param). Cells are skipped by name; indices stay intact. */
   hiddenColumnNames?: Set<string>;
+  /** Renders a cell in place of the default value rendering; returning undefined keeps the default. */
+  cellOverride?: (row: Value[], colIndex: number, columnName: string) => ReactNode | undefined;
 }
 
 /** A rowid is a whole number; anything else (NULL, text) can't be selected. */
@@ -75,6 +78,7 @@ export function QueryResultTable({
   rowMenu,
   hideRowIdColumn,
   hiddenColumnNames,
+  cellOverride,
 }: QueryResultTableProps) {
   // Renders each row straight from its positional Value[] so duplicate column names
   // (e.g. a joined query) don't collide the way a name-keyed object would.
@@ -87,6 +91,10 @@ export function QueryResultTable({
       header: col.name,
       align: isNumericColumn(col.decl_type, result.rows, colIndex) ? ("right" as const) : undefined,
       render: (row: Value[]) => {
+        const override = cellOverride?.(row, colIndex, col.name);
+        if (override !== undefined) {
+          return override;
+        }
         const cell = row[colIndex];
         if (!cell || isNullValue(cell.value)) {
           return <span className={styles.null}>NULL</span>;
