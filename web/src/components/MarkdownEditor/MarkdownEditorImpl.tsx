@@ -27,6 +27,8 @@ export interface MarkdownEditorImplProps {
   value: string;
   placeholder?: string;
   ariaLabel: string;
+  /** Takes the focus as it appears. */
+  autoFocus?: boolean;
   onChange: (value: string) => void;
 }
 
@@ -43,7 +45,14 @@ const toolbarCommands: Record<ToolbarCommand, (view: EditorView) => void> = {
   bold: (view) => view.dispatch(toggleWrap(view.state, "**")),
 };
 
-export default function MarkdownEditorImpl({ id, value, placeholder, ariaLabel, onChange }: MarkdownEditorImplProps) {
+export default function MarkdownEditorImpl({
+  id,
+  value,
+  placeholder,
+  ariaLabel,
+  autoFocus,
+  onChange,
+}: MarkdownEditorImplProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const onChangeRef = useRef(onChange);
@@ -51,7 +60,7 @@ export default function MarkdownEditorImpl({ id, value, placeholder, ariaLabel, 
   const pendingEchoesRef = useRef<string[]>([]);
   // Set while a text from outside is being written in: that change is not an edit to hand back up.
   const applyingOutsideRef = useRef(false);
-  const initialRef = useRef({ id, value, placeholder, ariaLabel });
+  const initialRef = useRef({ id, value, placeholder, ariaLabel, autoFocus });
   const [toolbar, setToolbar] = useState<ToolbarState>({
     canUndo: false,
     canRedo: false,
@@ -109,6 +118,7 @@ export default function MarkdownEditorImpl({ id, value, placeholder, ariaLabel, 
       }),
     });
     viewRef.current = view;
+    if (initial.autoFocus) view.focus();
     return () => {
       view.destroy();
       viewRef.current = null;

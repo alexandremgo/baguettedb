@@ -204,6 +204,8 @@ interface FieldControlProps {
   enterKeyHint?: "done" | "next";
   /** Passed to a typed value's input: "off" keeps the browser's suggestions away from a value that is data. */
   autoComplete?: string;
+  /** Gives a long-text control the focus as it appears. */
+  autoFocus?: boolean;
   /** The current values of the lookup's scope siblings (sibling param name → normalized raw), from
    *  scopeRawValues; each entry narrows the options query, and changing one re-fetches the page. */
   scopeValues?: Record<string, string>;
@@ -241,6 +243,7 @@ export function FieldControl({
   fullWidthLookup,
   enterKeyHint,
   autoComplete,
+  autoFocus,
   onChange,
   onValuesChange,
   onFill,
@@ -367,6 +370,7 @@ export function FieldControl({
         ariaLabel={label}
         placeholder={`${label}${param.optional ? " (optional)" : ""}`}
         compact={compactMarkdownEditor}
+        autoFocus={autoFocus}
         onChange={onChange}
       />
     );
@@ -378,6 +382,7 @@ export function FieldControl({
         className={styles.textarea}
         rows={rows}
         value={value}
+        autoFocus={autoFocus}
         aria-label={label}
         placeholder={`${label}${param.optional ? " (optional)" : ""}`}
         onChange={(e) => onChange(e.target.value)}

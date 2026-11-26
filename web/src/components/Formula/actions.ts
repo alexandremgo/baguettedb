@@ -44,3 +44,18 @@ export function runSuccessMessage(result: FormulaRunResult): { text: string; det
     detail: `${rows} across ${result.statement_count} statements — one undo step`,
   };
 }
+
+/** The selection params a run on a row binds: the row as :rowid, plus the row the view is opened on as
+ *  :parent_rowid when the action declares it. A run rejects params its action does not declare, so :parent_rowid
+ *  goes only to the actions that ask for it. */
+export function selectionParams(
+  action: Formula,
+  rowId: number | null,
+  parentRowId?: number | null,
+): Record<string, unknown> {
+  const selection: Record<string, unknown> = rowId != null ? { rowid: rowId } : {};
+  if (parentRowId != null && action.params.some((p) => p.name === "parent_rowid")) {
+    selection.parent_rowid = parentRowId;
+  }
+  return selection;
+}

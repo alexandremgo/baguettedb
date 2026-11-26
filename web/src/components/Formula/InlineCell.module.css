@@ -57,6 +57,19 @@
   white-space: normal;
 }
 
+/* An editor in the flow, taking the place of the value it edits. */
+.flowEditor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-width: 24rem;
+}
+
+.flowEditor .failure {
+  position: static;
+  margin-top: 0;
+}
+
 /* Why a commit was refused, hanging under the control. */
 .failure {
   position: absolute;

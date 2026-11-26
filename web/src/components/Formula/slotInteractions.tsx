@@ -8,7 +8,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Column, Value } from "../../api/databases";
-import type { Formula, FormulaRunResult } from "../../api/formulas";
+import type { Formula } from "../../api/formulas";
 import { Button } from "../Button";
 import { Dialog } from "../Dialog";
 import type { MenuItem } from "../Menu";
@@ -16,7 +16,7 @@ import { useToast } from "../Toast";
 import { useRevertChangeBatch, useRunFormula } from "../../hooks/useFormulas";
 import { columnPresentation } from "../../utils/columnDisplay";
 import { clearDraft } from "../../utils/drafts";
-import { isDestructive, promptParamsOf } from "./actions";
+import { isDestructive, promptParamsOf, selectionParams } from "./actions";
 import { DraftNotice } from "./DraftNotice";
 import {
   longTextOf,
@@ -26,13 +26,11 @@ import {
   type FormDraft,
   type FormFields,
 } from "./formDraft";
+import { freshRowValues } from "./rowCache";
 import { formulaTitle } from "./selectors";
 import { FormulaParamForm } from "./FormulaParamForm";
 import { buildRunParams, defaultFields, isLongTextParam, missingVisibleRequired, seedFieldsFromRow } from "./params";
 import styles from "./slotInteractions.module.css";
-
-/** A view's cached run: one result, or the pages of a paginated one. */
-type CachedRun = FormulaRunResult | { pages: FormulaRunResult[] };
 
 interface SlotInteractionsArgs {
   bdbId: string;
@@ -112,22 +110,9 @@ export function useSlotInteractions({
     );
   }
 
-  /** Selection params an action run binds: the tapped row as :rowid, plus — inside a detail
-   *  modal — the parent row as :parent_rowid when the action declares it. The run engine rejects
-   *  undeclared params, so :parent_rowid is only sent to actions that ask for it. */
-  function selectionFor(
-    action: Formula,
-    rowId: number | null,
-  ): Record<string, unknown> {
-    const selection: Record<string, unknown> =
-      rowId != null ? { rowid: rowId } : {};
-    if (
-      parentRowId != null &&
-      action.params.some((p) => p.name === "parent_rowid")
-    ) {
-      selection.parent_rowid = parentRowId;
-    }
-    return selection;
+  /** The selection params an action run binds, the row this view is opened on being its parent row. */
+  function selectionFor(action: Formula, rowId: number | null): Record<string, unknown> {
+    return selectionParams(action, rowId, parentRowId);
   }
 
   function runDelete(rowId: number) {
@@ -247,28 +232,13 @@ export function useSlotInteractions({
     setDialog({ ...dialog, draft: { ...draft, restored: false, stale: false } });
   }
 
-  /** The values the dialog would be seeded with now, read from the view's rows once refetched. Null when the row
-   *  is not among them (deleted, or on a page not loaded): there is then nothing to compare with. */
+  /** The values the dialog would be seeded with now, read from the view's rows once loaded again. Null when the
+   *  row is not among them (deleted, or on a page not loaded): there is then nothing to compare with. */
   async function currentSeed(action: Formula, rowId: number): Promise<FormFields | null> {
-    const queryKeys = [
-      ["formula-run", bdbId, formula.id],
-      ["formula-detail", bdbId, formula.id],
-    ];
-    await Promise.all(queryKeys.map((queryKey) => queryClient.refetchQueries({ queryKey, type: "active" })));
-    for (const queryKey of queryKeys) {
-      for (const [, cached] of queryClient.getQueriesData<CachedRun>({ queryKey })) {
-        const pages = !cached ? [] : "pages" in cached ? cached.pages : [cached];
-        for (const page of pages) {
-          const rowIdIndex = page.columns.findIndex((c) => c.name === "rowid");
-          const row = page.rows.find((r) => r[rowIdIndex]?.value === rowId);
-          if (!row) continue;
-          const values = Object.fromEntries(page.columns.map((c, i) => [c.name, row[i]?.value ?? null]));
-          const prompt = promptParamsOf(action);
-          return { ...defaultFields(prompt), ...seedFieldsFromRow(prompt, values) };
-        }
-      }
-    }
-    return null;
+    const values = await freshRowValues(queryClient, bdbId, formula.id, rowId);
+    if (!values) return null;
+    const prompt = promptParamsOf(action);
+    return { ...defaultFields(prompt), ...seedFieldsFromRow(prompt, values) };
   }
 
   // The selection an add run binds: inside a detail modal, the parent row as :parent_rowid (the

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { FormulaParam } from "../../api/formulas";
-import { cellKey, cellRun, editsInCell, hasPicker, isPick, neighbour } from "./cells";
+import type { Formula, FormulaParam } from "../../api/formulas";
+import { cellKey, cellRun, editsInCell, hasPicker, isPick, neighbour, recordEditParams } from "./cells";
 
 /** A prompt param of the given name and type, with any other key set through `extra`. */
 function param(name: string, type: FormulaParam["type"], extra: Partial<FormulaParam> = {}): FormulaParam {
@@ -120,5 +120,25 @@ describe("cellKey and neighbour", () => {
     expect(neighbour(cells, "category", false)).toBeNull();
     expect(neighbour(cells, "date", true)).toBeNull();
     expect(neighbour(cells, "total", false)).toBeNull();
+  });
+});
+
+describe("recordEditParams", () => {
+  const params = [description, bakedOn, notes, shares];
+  const action = { id: "edit-loaf", params } as unknown as Formula;
+
+  it("keeps the single values and the long texts the opening row has a value for", () => {
+    const edit = { viewId: "loaves", action, rowValues: { description: "Rye loaf", notes: "Proof overnight." } };
+    expect([...recordEditParams(edit, params).keys()]).toEqual(["description", "notes"]);
+  });
+
+  it("leaves out a group, even when the row carries it", () => {
+    const edit = { viewId: "loaves", action, rowValues: { description: "Rye loaf", shares: "[]" } };
+    expect([...recordEditParams(edit, params).keys()]).toEqual(["description"]);
+  });
+
+  it("edits nothing without the opening row, or without an edit action", () => {
+    expect(recordEditParams({ viewId: "loaves", action, rowValues: null }, params).size).toBe(0);
+    expect(recordEditParams(undefined, params).size).toBe(0);
   });
 });

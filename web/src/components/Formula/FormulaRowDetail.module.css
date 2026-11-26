@@ -13,38 +13,21 @@
   font-size: var(--text-sm);
 }
 
-.record {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  margin: 0;
+/* The dialog of a record with a long text to edit in place: wide enough for prose, the editor growing with its
+   text and the dialog scrolling; on a phone, the whole screen. */
+dialog.writingRoom {
+  max-width: min(920px, 92vw);
+  --md-editor-min-height: 8rem;
+  --md-editor-max-height: none;
 }
 
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.label {
-  color: var(--color-text-secondary);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-medium);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.value {
-  margin: 0;
-  color: var(--color-text-primary);
-  font-size: var(--text-sm);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.null {
-  margin: 0;
-  color: var(--color-text-tertiary);
-  font-style: italic;
-  font-size: var(--text-xs);
+@media (max-width: 640px) {
+  dialog.writingRoom {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    border-radius: 0;
+  }
 }

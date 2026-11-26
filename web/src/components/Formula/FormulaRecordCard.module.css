@@ -1,0 +1,43 @@
+.record {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+}
+
+/* The gap leaves room for the frame an editable value shows on hover, clear of the name above it. */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.label {
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* The mark of a field edited where it stands, after its name. */
+.editableMark {
+  display: inline-block;
+  margin-left: var(--space-1);
+  color: var(--color-text-tertiary);
+  vertical-align: -1px;
+}
+
+.value {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.null {
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+}

@@ -28,6 +28,7 @@ import { FormulaCardsView } from "./FormulaCardsView";
 import { FormulaChecklistView } from "./FormulaChecklistView";
 import { FormulaTableView } from "./FormulaTableView";
 import { FormulaParamForm } from "./FormulaParamForm";
+import type { RecordEdit } from "./cells";
 import { FormulaRowDetail } from "./FormulaRowDetail";
 import { FormulaSelectionActions } from "./FormulaSelectionActions";
 import { useBdb } from "../../hooks/useBdb";
@@ -179,6 +180,20 @@ export function FormulaView({
     query.error instanceof Error ? query.error.message : null;
 
   const rowIdColumn = columns.findIndex((c) => c.name === "rowid");
+
+  // The opened row's record is edited through this view's edit action, from the row as loaded here.
+  const editAction = canWrite === true ? attached.find((f) => f.id === formula.display?.slots?.edit) : undefined;
+  const detailRow = rows.find((row) => row[rowIdColumn]?.value === detailRowId);
+  const detailEdit: RecordEdit | undefined =
+    editAction && detailRowId !== null
+      ? {
+          viewId: formula.id,
+          action: editAction,
+          rowValues: detailRow
+            ? Object.fromEntries(columns.map((c, i) => [c.name, detailRow[i]?.value ?? null]))
+            : null,
+        }
+      : undefined;
 
   // A styled rendering (checklist / cards) activates when the display config's columns are still
   // present in the result; a drifted config (e.g. the SQL lost the title column) degrades to the
@@ -534,6 +549,7 @@ export function FormulaView({
                   rowId={detailRowId}
                   onClose={() => setDetailRowId(null)}
                   canWrite={canWrite}
+                  edit={detailEdit}
                 />
               )}
 

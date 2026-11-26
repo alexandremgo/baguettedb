@@ -8,26 +8,25 @@
  * component recursively — each drill level stacks its dialog in the browser top layer.
  */
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Formula } from "../../api/formulas";
-import { markdownColumns, roleColumn, runFormula } from "../../api/formulas";
-import { Markdown } from "../Markdown";
-import { isNullValue, parseStructuredValue } from "../../utils/cellValue";
-import { columnPresentation, showValue } from "../../utils/columnDisplay";
+import { roleColumn, runFormula } from "../../api/formulas";
+import { columnPresentation } from "../../utils/columnDisplay";
 import { Dialog } from "../Dialog";
 import { QueryResultTable } from "../QueryResultTable";
 import { SkeletonRows } from "../Skeleton";
-import { StructuredCell } from "../StructuredCell";
-import { YesNoMark } from "../YesNoMark";
 import { useFormulas } from "../../hooks/useFormulas";
 import { useLaneLayout } from "../../hooks/useLaneLayout";
+import { promptParamsOf } from "./actions";
 import { formulaTitle } from "./selectors";
 import { FormulaBoardView } from "./FormulaBoardView";
 import { FormulaCalendarView } from "./FormulaCalendarView";
 import { FormulaCardsView } from "./FormulaCardsView";
 import { FormulaChecklistView } from "./FormulaChecklistView";
-import { windowRunParams } from "./params";
+import { type RecordEdit, recordEditParams } from "./cells";
+import { FormulaRecordCard, type RecordCardHandle } from "./FormulaRecordCard";
+import { isLongTextParam, windowRunParams } from "./params";
 import { initialWindowOf, type DayWindow } from "../../utils/calendar";
 import styles from "./FormulaRowDetail.module.css";
 
@@ -38,9 +37,11 @@ interface FormulaRowDetailProps {
   onClose: () => void;
   /** Whether the member can run the detail's slotted mutations; null while the bdb loads. */
   canWrite: boolean | null;
+  /** Lets a single row's fields be edited in place, through the opening view's edit action. */
+  edit?: RecordEdit;
 }
 
-export function FormulaRowDetail({ bdbId, formula, rowId, onClose, canWrite }: FormulaRowDetailProps) {
+export function FormulaRowDetail({ bdbId, formula, rowId, onClose, canWrite, edit }: FormulaRowDetailProps) {
   // A calendar detail's visible days, bound to its window pair like a top-level calendar's.
   const [calendarWindow, setCalendarWindow] = useState<DayWindow>(() =>
     initialWindowOf(formula.display?.window, new Date()),
@@ -82,17 +83,44 @@ export function FormulaRowDetail({ bdbId, formula, rowId, onClose, canWrite }: F
   const activeMode = result && modeColumnsOk ? styledMode : null;
   const attached = allFormulas.filter((f) => f.attached_to_formula_id === formula.id);
   const rowIdColumn = columns.findIndex((c) => c.name === "rowid");
-  const markdown = markdownColumns(formula.display);
   const presentation = columnPresentation(formula.display);
+  const recordRef = useRef<RecordCardHandle>(null);
+  const isRecord = result != null && activeMode == null && result.rows.length === 1;
+  // A record with a long text to edit in place gets the room to write in.
+  const editsLongText =
+    isRecord &&
+    edit != null &&
+    [...recordEditParams(edit, promptParamsOf(edit.action)).values()].some(
+      (p) => isLongTextParam(p) && columns.some((c) => c.name === p.name),
+    );
 
   const childRef = display?.slots?.detail;
   const childView = childRef ? (attached.find((f) => f.id === childRef) ?? null) : null;
   const [childRowId, setChildRowId] = useState<number | null>(null);
   // The component stays mounted while closed, so a stale child drill would flash on reopen.
   if (rowId === null && childRowId !== null) setChildRowId(null);
+  // A child's record is edited through this detail's own edit action, from the child's row here.
+  const childEditAction = canWrite === true ? attached.find((f) => f.id === display?.slots?.edit) : undefined;
+  const childRow = result?.rows.find((row) => row[rowIdColumn]?.value === childRowId);
+  const childEdit: RecordEdit | undefined =
+    childEditAction && childRowId !== null
+      ? {
+          viewId: formula.id,
+          action: childEditAction,
+          rowValues: childRow ? Object.fromEntries(columns.map((c, i) => [c.name, childRow[i]?.value ?? null])) : null,
+          parentRowId: rowId,
+        }
+      : undefined;
 
   return (
-    <Dialog open={rowId !== null} onClose={onClose} title={formulaTitle(formula)}>
+    <Dialog
+      open={rowId !== null}
+      onClose={onClose}
+      title={formulaTitle(formula)}
+      className={editsLongText ? styles.writingRoom : undefined}
+      // An edit in progress is saved first; the dialog closes once it is.
+      canClose={() => recordRef.current?.leave(onClose) ?? true}
+    >
       {query.isLoading && <SkeletonRows count={2} />}
       {errorMessage && <div className={styles.error}>{errorMessage}</div>}
 
@@ -160,35 +188,17 @@ export function FormulaRowDetail({ bdbId, formula, rowId, onClose, canWrite }: F
       {result && activeMode == null && result.rows.length === 0 && (
         <p className={styles.status}>No detail for this row.</p>
       )}
-      {result && activeMode == null && result.rows.length === 1 && (
-        <dl className={styles.record}>
-          {result.columns.map((col, colIndex) => {
-            const cell = result.rows[0][colIndex];
-            const isNull = !cell || isNullValue(cell.value);
-            const asMarkdown = !isNull && markdown.has(col.name);
-            const structured = isNull || asMarkdown ? null : parseStructuredValue(cell.value);
-            const plain = !isNull && !asMarkdown && !structured;
-            const shown = plain ? showValue(cell.value, presentation.format(col.name)) : null;
-            return (
-              <div key={`${col.name}-${colIndex}`} className={styles.field}>
-                <dt className={styles.label}>{presentation.label(col.name)}</dt>
-                <dd className={isNull ? styles.null : styles.value}>
-                  {isNull ? (
-                    "—"
-                  ) : asMarkdown ? (
-                    <Markdown text={String(cell.value ?? "")} />
-                  ) : structured ? (
-                    <StructuredCell value={structured} wrap />
-                  ) : shown?.kind === "mark" ? (
-                    <YesNoMark yes={shown.yes} />
-                  ) : (
-                    shown?.text
-                  )}
-                </dd>
-              </div>
-            );
-          })}
-        </dl>
+      {isRecord && rowId !== null && (
+        <FormulaRecordCard
+          ref={recordRef}
+          bdbId={bdbId}
+          formula={formula}
+          columns={result.columns}
+          row={result.rows[0]}
+          rowId={rowId}
+          loadedAt={query.dataUpdatedAt}
+          edit={edit}
+        />
       )}
       {result && activeMode == null && result.rows.length > 1 && (
         <QueryResultTable result={result} emptyMessage="No rows." hideRowIdColumn presentation={presentation} />
@@ -201,6 +211,7 @@ export function FormulaRowDetail({ bdbId, formula, rowId, onClose, canWrite }: F
           rowId={childRowId}
           onClose={() => setChildRowId(null)}
           canWrite={canWrite}
+          edit={childEdit}
         />
       )}
     </Dialog>

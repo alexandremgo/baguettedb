@@ -9,18 +9,17 @@
 
 import { useEffect, useState } from "react";
 import type { Column, Value } from "../../api/databases";
-import { hiddenColumns, type Formula, type FormulaParam } from "../../api/formulas";
+import { hiddenColumns, type Formula } from "../../api/formulas";
 import { columnPresentation } from "../../utils/columnDisplay";
-import { useRevertChangeBatch } from "../../hooks/useFormulas";
 import { Button } from "../Button";
 import { QueryResultTable, type RowSelection } from "../QueryResultTable";
-import { useToast } from "../Toast";
 import { promptParamsOf } from "./actions";
-import { cellKey, cellRun, editsInCell } from "./cells";
-import { type CellFailure, InlineCell } from "./InlineCell";
+import { editsInCell } from "./cells";
+import { InlineCell } from "./InlineCell";
 import { quickAddParams } from "./params";
 import { QuickAddForm } from "./QuickAddForm";
 import { useSlotInteractions } from "./slotInteractions";
+import { useCellWrites } from "./useCellWrites";
 import styles from "./FormulaTableView.module.css";
 
 interface FormulaTableViewProps {
@@ -41,20 +40,8 @@ interface FormulaTableViewProps {
   selection?: RowSelection;
 }
 
-/** A cell's write on its way: what was entered, and whether the server has answered. Once it has, the entry stays
- *  until the rows are loaded again, so the cell never falls back on the old value in between. */
-interface PendingWrite {
-  raw: string;
-  settled: boolean;
-}
-
 /** How long a row that an edit moved stays highlighted. */
 const highlightMs = 2500;
-
-/** `record` without the entry under `key`. */
-function without<T>(record: Record<string, T>, key: string): Record<string, T> {
-  return Object.fromEntries(Object.entries(record).filter(([entry]) => entry !== key));
-}
 
 export function FormulaTableView({
   bdbId,
@@ -82,27 +69,32 @@ export function FormulaTableView({
   const quickAdd = slot.addAction ? quickAddParams(promptParamsOf(slot.addAction)) : null;
   const presentation = columnPresentation(formula.display);
 
-  // A column edits in place when the edit action has a same-named param holding one scalar value: the cell
-  // then writes through that param, with every other param seeded from the row as the edit dialog seeds them.
-  const { toast } = useToast();
-  const revert = useRevertChangeBatch(bdbId);
-  const editAction = slot.editAction;
-  const editParams = editAction ? promptParamsOf(editAction) : [];
-  const cellParams = new Map(editParams.filter(editsInCell).map((p) => [p.name, p]));
-  const [pending, setPending] = useState<Record<string, PendingWrite>>({});
-  const [failures, setFailures] = useState<Record<string, CellFailure>>({});
   // The row of the last save and where it stood, to tell whether the save moved it once the server has answered.
   const [watched, setWatched] = useState<{ rowId: number; index: number; settled: boolean } | null>(null);
   const [movedRowId, setMovedRowId] = useState<number | null>(null);
 
   const indexOfRow = (list: Value[][], rowId: number) => list.findIndex((row) => row[rowIdColumn]?.value === rowId);
 
-  // A save makes the view load again. The rows of that load carry the written values (possibly normalized by the
-  // action), so the answered writes retire; and a saved row found at another place gets pointed out.
+  // A column edits in place when the edit action has a same-named param holding one scalar value: the cell
+  // then writes through that param, with every other param seeded from the row as the edit dialog seeds them.
+  const editAction = slot.editAction;
+  const writes = useCellWrites({
+    bdbId,
+    run: slot.run,
+    editAction,
+    selection: (rowId) => (editAction ? slot.selectionFor(editAction, rowId) : {}),
+    labelFor: presentation.label,
+    loadedAt,
+    onSent: (rowId) => setWatched({ rowId, index: indexOfRow(rows, rowId), settled: false }),
+    onSaved: (rowId) => setWatched((row) => (row?.rowId === rowId ? { ...row, settled: true } : row)),
+    onRefused: () => setWatched(null),
+  });
+  const cellParams = new Map(writes.editParams.filter(editsInCell).map((p) => [p.name, p]));
+
+  // A save makes the view load again; a saved row found at another place in that load gets pointed out.
   const [seenLoadedAt, setSeenLoadedAt] = useState(loadedAt);
   if (loadedAt !== seenLoadedAt) {
     setSeenLoadedAt(loadedAt);
-    setPending((writes) => Object.fromEntries(Object.entries(writes).filter(([, write]) => !write.settled)));
     if (watched?.settled) {
       const index = indexOfRow(rows, watched.rowId);
       if (index !== -1 && index !== watched.index) setMovedRowId(watched.rowId);
@@ -116,46 +108,7 @@ export function FormulaTableView({
     return () => window.clearTimeout(done);
   }, [movedRowId]);
 
-  function commitCell(rowId: number, row: Value[], param: FormulaParam, raw: string) {
-    if (!editAction) return;
-    const key = cellKey(rowId, param.name);
-    const rowValues = Object.fromEntries(columns.map((c, i) => [c.name, row[i]?.value ?? null]));
-    const run = cellRun(editParams, rowValues, param, raw);
-    if (run.missing) {
-      setFailures((all) => ({ ...all, [key]: { raw, message: `${presentation.label(param.name)} can't be empty` } }));
-      return;
-    }
-    setFailures((all) => without(all, key));
-    setPending((writes) => ({ ...writes, [key]: { raw, settled: false } }));
-    setWatched({ rowId, index: indexOfRow(rows, rowId), settled: false });
-    // A promise per save, where the mutation's own callbacks would only answer the latest of several in flight.
-    const params = { ...slot.selectionFor(editAction, rowId), ...run.params };
-    slot.run.mutateAsync({ ref: editAction.id, data: { params } }).then(
-      (res) => {
-        setPending((writes) => (writes[key] ? { ...writes, [key]: { ...writes[key], settled: true } } : writes));
-        setWatched((row) => (row?.rowId === rowId ? { ...row, settled: true } : row));
-        const batchId = res.batch_id;
-        toast("Saved", "default", 6000, {
-          label: "Undo",
-          onClick: () => {
-            if (batchId) {
-              revert.mutate(batchId, {
-                onError: (err) => toast(err instanceof Error ? err.message : "Undo failed", "error"),
-              });
-            }
-          },
-        });
-      },
-      (err: unknown) => {
-        setPending((writes) => without(writes, key));
-        setWatched(null);
-        setFailures((all) => ({
-          ...all,
-          [key]: { raw, message: err instanceof Error ? err.message : "Couldn't save" },
-        }));
-      },
-    );
-  }
+  const valuesOf = (row: Value[]) => Object.fromEntries(columns.map((c, i) => [c.name, row[i]?.value ?? null]));
 
   return (
     <div className={styles.wrap}>
@@ -205,10 +158,10 @@ export function FormulaTableView({
                     format={presentation.format(columnName)}
                     value={row[colIndex]?.value ?? null}
                     rowId={rowId}
-                    pendingRaw={pending[cellKey(rowId, columnName)]?.raw}
-                    failure={failures[cellKey(rowId, columnName)]}
-                    onCommit={(raw) => commitCell(rowId, row, param, raw)}
-                    onDismissFailure={() => setFailures((all) => without(all, cellKey(rowId, columnName)))}
+                    pendingRaw={writes.pendingRaw(rowId, columnName)}
+                    failure={writes.failure(rowId, columnName)}
+                    onCommit={(raw) => writes.commit(rowId, valuesOf(row), param, raw)}
+                    onDismissFailure={() => writes.dismissFailure(rowId, columnName)}
                   />
                 );
               }

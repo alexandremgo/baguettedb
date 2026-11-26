@@ -34,6 +34,11 @@ interface InlineCellProps {
   format?: ValueFormat;
   /** The cell's stored value. */
   value: unknown;
+  /** The value an edit starts from, where it is not the one shown (a column showing a name for a stored id);
+   *  absent, `value`. */
+  editValue?: unknown;
+  /** Puts the control in the flow, in place of the value, where there is no column for it to keep the width of. */
+  inFlow?: boolean;
   rowId: number;
   /** The raw value of a write still in flight, shown in place of the stored one. */
   pendingRaw?: string;
@@ -62,13 +67,15 @@ export function InlineCell({
   label,
   format,
   value,
+  editValue,
+  inFlow,
   rowId,
   pendingRaw,
   failure,
   onCommit,
   onDismissFailure,
 }: InlineCellProps) {
-  const stored = seedRaw(value, param.type);
+  const stored = seedRaw(editValue !== undefined ? editValue : value, param.type);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(stored);
   const slotRef = useRef<HTMLDivElement>(null);
@@ -180,7 +187,7 @@ export function InlineCell({
   /** Ends the edit as Tab does, and opens the cell next to this one. False when there is none that way. */
   function moveOn(backward: boolean): boolean {
     const slot = slotRef.current;
-    const cells = [...(slot?.closest("table")?.querySelectorAll<HTMLElement>(`[${cellMarker}]`) ?? [])];
+    const cells = [...(slot?.closest("table, dl")?.querySelectorAll<HTMLElement>(`[${cellMarker}]`) ?? [])];
     const next = slot ? neighbour(cells, slot, backward) : null;
     if (!next) return false;
     if (pick) cancel();
@@ -192,12 +199,14 @@ export function InlineCell({
   // The resting value stays in the cell, out of sight, and keeps its size: the control lies over it, so opening a
   // cell moves nothing in the table.
   return (
-    <div ref={slotRef} className={styles.slot} {...{ [cellMarker]: "" }}>
-      <div className={styles.display} aria-hidden="true" style={{ visibility: "hidden" }}>
-        {restingContent}
-      </div>
+    <div ref={slotRef} className={inFlow ? undefined : styles.slot} {...{ [cellMarker]: "" }}>
+      {!inFlow && (
+        <div className={styles.display} aria-hidden="true" style={{ visibility: "hidden" }}>
+          {restingContent}
+        </div>
+      )}
       <div
-        className={styles.editor}
+        className={inFlow ? styles.flowEditor : styles.editor}
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
           // The row behind the cell opens its detail on Enter and Space: keys pressed in the editor stay here.

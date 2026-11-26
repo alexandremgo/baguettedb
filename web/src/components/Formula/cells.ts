@@ -1,7 +1,7 @@
 /** The rules of editing a table view's cells in place, as plain functions of an edit action's params and a row's
  *  values: which columns edit, how each kind of value is committed, and what a cell's save sends. */
 
-import type { FormulaParam } from "../../api/formulas";
+import type { Formula, FormulaParam } from "../../api/formulas";
 import { buildRunParams, defaultFields, isLongTextParam, missingVisibleRequired, seedFieldsFromRow } from "./params";
 
 /** Whether a param edits in a cell: one scalar value. A group, a multi-select and long text need the dialog. */
@@ -52,4 +52,26 @@ export function neighbour<T>(items: T[], current: T, backward: boolean): T | nul
   const index = items.indexOf(current);
   if (index === -1) return null;
   return items[index + (backward ? -1 : 1)] ?? null;
+}
+
+/** What lets a record's fields be edited: the view the record was opened from, and its row there. */
+export interface RecordEdit {
+  /** The opening view, whose rows hold the record's row. */
+  viewId: string;
+  /** The opening view's edit action. */
+  action: Formula;
+  /** The record's row as the opening view holds it, by column name; null when it is not among its loaded rows. */
+  rowValues: Record<string, unknown> | null;
+  /** The row the opening view is itself opened on, when it is a detail. */
+  parentRowId?: number | null;
+}
+
+/** The params of an edit action a record's fields can be edited through, by name: one value or a long text, and
+ *  only those the opening view's row has a value for, the starting point of an edit. */
+export function recordEditParams(edit: RecordEdit | undefined, params: FormulaParam[]): Map<string, FormulaParam> {
+  const rowValues = edit?.rowValues;
+  if (!rowValues) return new Map();
+  return new Map(
+    params.filter((p) => p.name in rowValues && (editsInCell(p) || isLongTextParam(p))).map((p) => [p.name, p]),
+  );
 }
