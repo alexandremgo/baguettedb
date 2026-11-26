@@ -16,7 +16,7 @@ import {
   type ViewUpdate,
   WidgetType,
 } from "@codemirror/view";
-import { insertLink, isOpenableLink, toggleWrap } from "./markdownCommands";
+import { insertLink, isOpenableLink, listNesting, toggleWrap } from "./markdownCommands";
 
 type SyntaxNode = ReturnType<typeof syntaxTree>["topNode"];
 
@@ -201,15 +201,6 @@ export const livePreview = ViewPlugin.fromClass(
   { decorations: (plugin) => plugin.decorations },
 );
 
-/** Whether the caret sits in a list item, the one place where Tab changes the text. */
-function inListItem(state: EditorState): boolean {
-  for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(state.selection.main.head, -1); node; ) {
-    if (node.name === "ListItem") return true;
-    node = node.parent;
-  }
-  return false;
-}
-
 /** The address of the link holding a position, if any: a markdown link's, or a bare one's. */
 function linkAt(state: EditorState, pos: number): string | null {
   for (const side of [1, -1] as const) {
@@ -243,12 +234,21 @@ const dispatch = (view: EditorView, spec: TransactionSpec): boolean => {
   return true;
 };
 
+/** Tab in a list item puts it under the item before it. With no such item the key is taken and nothing moves:
+ *  indented on its own, the item would turn into a code block. */
+function indentListItem(view: EditorView): boolean {
+  const nesting = listNesting(view.state);
+  if (!nesting.inList) return false;
+  if (nesting.canIndent) indentMore(view);
+  return true;
+}
+
 /** Formatting shortcuts, and Tab bound to list items only: there it indents and outdents, anywhere else it is
  *  left to the browser, which moves the focus on, so the editor never traps a keyboard user. */
 export const markdownShortcuts: KeyBinding[] = [
   { key: "Mod-b", run: (view) => dispatch(view, toggleWrap(view.state, "**")) },
   { key: "Mod-i", run: (view) => dispatch(view, toggleWrap(view.state, "*")) },
   { key: "Mod-k", run: (view) => dispatch(view, insertLink(view.state)) },
-  { key: "Tab", run: (view) => inListItem(view.state) && indentMore(view) },
-  { key: "Shift-Tab", run: (view) => inListItem(view.state) && indentLess(view) },
+  { key: "Tab", run: indentListItem },
+  { key: "Shift-Tab", run: (view) => listNesting(view.state).inList && indentLess(view) },
 ];

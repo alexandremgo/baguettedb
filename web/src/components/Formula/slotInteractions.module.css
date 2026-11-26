@@ -50,6 +50,8 @@ dialog.longTextDialog {
     margin: 0;
     border-radius: 0;
     --md-editor-max-height: none;
+    /* The editor's toolbar sticks under the buttons' bar: its padding, a small button and its border. */
+    --md-toolbar-top: calc(var(--space-3) * 2 + 32px + 1px);
   }
 
   dialog.longTextDialog .dialogForm {
