@@ -6,6 +6,7 @@ import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { indentUnit } from "@codemirror/language";
 import { EditorState } from "@codemirror/state";
 import { EditorView, keymap, placeholder as placeholderExtension } from "@codemirror/view";
+import { isEcho, noteEmitted } from "./echoes";
 import { livePreview, markdownShortcuts, openLinkOnModClick } from "./livePreview";
 import { tablePreview } from "./tablePreview";
 
@@ -24,7 +25,10 @@ export default function MarkdownEditorImpl({ id, value, placeholder, ariaLabel, 
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const onChangeRef = useRef(onChange);
-  const lastEmittedRef = useRef(value);
+  // The texts handed to onChange that have not come back through `value` yet.
+  const pendingEchoesRef = useRef<string[]>([]);
+  // Set while a text from outside is being written in: that change is not an edit to hand back up.
+  const applyingOutsideRef = useRef(false);
   const initialRef = useRef({ id, value, placeholder, ariaLabel });
 
   useEffect(() => {
@@ -57,9 +61,9 @@ export default function MarkdownEditorImpl({ id, value, placeholder, ariaLabel, 
           livePreview,
           tablePreview,
           EditorView.updateListener.of((update) => {
-            if (update.docChanged) {
+            if (update.docChanged && !applyingOutsideRef.current) {
               const text = update.state.doc.toString();
-              lastEmittedRef.current = text;
+              noteEmitted(pendingEchoesRef.current, text);
               onChangeRef.current(text);
             }
           }),
@@ -73,15 +77,19 @@ export default function MarkdownEditorImpl({ id, value, placeholder, ariaLabel, 
     };
   }, []);
 
-  // Applies a value set from outside (a restored or discarded draft); the editor's own edits come back through
-  // the same prop and are skipped.
+  // Applies a value set from outside (a restored or discarded draft). The editor's own edits come back through the
+  // same prop, possibly one edit late, and are skipped: written back, a late one would undo the edit made since.
   useEffect(() => {
     const view = viewRef.current;
-    if (!view || value === lastEmittedRef.current) return;
+    if (!view || isEcho(pendingEchoesRef.current, value)) return;
     const current = view.state.doc.toString();
-    lastEmittedRef.current = value;
     if (current !== value) {
-      view.dispatch({ changes: { from: 0, to: current.length, insert: value } });
+      applyingOutsideRef.current = true;
+      try {
+        view.dispatch({ changes: { from: 0, to: current.length, insert: value } });
+      } finally {
+        applyingOutsideRef.current = false;
+      }
     }
   }, [value]);
 
