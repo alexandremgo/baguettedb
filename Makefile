@@ -122,8 +122,11 @@ dev-clean:
 	docker compose down -v
 	rm -rf ./local-data
 
+# web-setup installs the web app's dependencies exactly as the lockfile pins them, leaving the lockfile untouched.
+# A plain `npm install` on macOS drops other platforms' optional packages from it; web-lock is the target that
+# rewrites the lockfile.
 web-setup:
-	cd web && npm install
+	cd web && npm ci
 
 web-dev:
 	cd web && npm run dev

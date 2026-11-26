@@ -63,7 +63,7 @@ follow it.
 ### Web app
 
 ```bash
-make web-setup     # npm install in web/
+make web-setup     # npm ci in web/: installs what the lockfile pins, without rewriting it
 make web-dev       # Vite dev server on http://localhost:5173, proxying the API to :8080
 make web-pwa-dev   # same with the service worker enabled, for PWA testing
 make web-build     # production bundle in web/dist
