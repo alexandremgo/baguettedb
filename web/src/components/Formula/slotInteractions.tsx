@@ -14,6 +14,7 @@ import { Dialog } from "../Dialog";
 import type { MenuItem } from "../Menu";
 import { useToast } from "../Toast";
 import { useRevertChangeBatch, useRunFormula } from "../../hooks/useFormulas";
+import { columnPresentation } from "../../utils/columnDisplay";
 import { clearDraft } from "../../utils/drafts";
 import { isDestructive, promptParamsOf } from "./actions";
 import { DraftNotice } from "./DraftNotice";
@@ -65,6 +66,8 @@ export function useSlotInteractions({
   const { toast } = useToast();
 
   const slots = formula.display?.slots ?? {};
+  // A form opened from this view names its fields as the view names its columns.
+  const labelFor = columnPresentation(formula.display).label;
   const bySlot = (ref?: string) =>
     ref ? attached.find((f) => f.id === ref) : undefined;
   const addAction = canWrite ? bySlot(slots.add) : undefined;
@@ -461,6 +464,7 @@ export function useSlotInteractions({
               values={fields}
               seededSelects={dialog.seededSelects}
               selectionRowId={dialog.rowId}
+              labelFor={labelFor}
               onChange={(name, value) =>
                 setFields((prev) => ({ ...prev, [name]: value }))
               }
@@ -525,6 +529,7 @@ export function useSlotInteractions({
     selectionFor,
     menuItemsFor,
     openDialog,
+    labelFor,
     dialogOpen: dialog !== null,
     dialogNode,
     errorMessage,

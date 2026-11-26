@@ -10,6 +10,7 @@
 import { useState } from "react";
 import type { Column, Value } from "../../api/databases";
 import { hiddenColumns, type Formula, type FormulaParam } from "../../api/formulas";
+import { columnPresentation } from "../../utils/columnDisplay";
 import { useRevertChangeBatch } from "../../hooks/useFormulas";
 import { Button } from "../Button";
 import { QueryResultTable, type RowSelection } from "../QueryResultTable";
@@ -72,6 +73,7 @@ export function FormulaTableView({
   });
 
   const quickAdd = slot.addAction ? quickAddParams(promptParamsOf(slot.addAction)) : null;
+  const presentation = columnPresentation(formula.display);
 
   // A column edits in place when the edit action has a same-named param holding one scalar value: the cell
   // then writes through that param, with every other param seeded from the row as the edit dialog seeds them.
@@ -97,7 +99,7 @@ export function FormulaTableView({
       [param.name]: { raw },
     };
     if (missingVisibleRequired(editParams, fields)) {
-      toast(`${param.name} can't be empty`, "error");
+      toast(`${presentation.label(param.name)} can't be empty`, "error");
       return;
     }
     setPending({ rowId, column: param.name, raw });
@@ -136,6 +138,7 @@ export function FormulaTableView({
           bdbId={bdbId}
           action={slot.addAction}
           params={quickAdd}
+          labelFor={slot.labelFor}
           selection={slot.addSelection}
           run={slot.run}
           onOpenDialog={(typed) => slot.openDialog(slot.addAction!, null, typed)}
@@ -154,6 +157,7 @@ export function FormulaTableView({
         emptyMessage="No rows match."
         hideRowIdColumn
         hiddenColumnNames={hiddenColumns(formula.display)}
+        presentation={presentation}
         selection={selection}
         cellOverride={
           rowIdColumn >= 0 && cellParams.size > 0
@@ -165,6 +169,8 @@ export function FormulaTableView({
                   <InlineCell
                     bdbId={bdbId}
                     param={param}
+                    label={presentation.label(columnName)}
+                    format={presentation.format(columnName)}
                     value={row[colIndex]?.value ?? null}
                     rowId={rowId}
                     pendingRaw={

@@ -59,8 +59,7 @@
   color: var(--color-text);
 }
 
-.type {
-  font-family: var(--font-mono);
+.subdued {
   font-size: var(--text-xs);
   color: var(--color-text-tertiary);
 }

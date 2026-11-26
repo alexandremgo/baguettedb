@@ -321,6 +321,7 @@ export function FormulaChecklistView({
           bdbId={bdbId}
           action={slot.addAction}
           params={quickAdd}
+          labelFor={slot.labelFor}
           selection={slot.addSelection}
           run={slot.run}
           onOpenDialog={(typed) => slot.openDialog(slot.addAction!, null, typed)}

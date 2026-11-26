@@ -13,11 +13,13 @@ import { useQuery } from "@tanstack/react-query";
 import type { Formula } from "../../api/formulas";
 import { markdownColumns, roleColumn, runFormula } from "../../api/formulas";
 import { Markdown } from "../Markdown";
-import { formatCellValue, isNullValue, parseStructuredValue } from "../../utils/cellValue";
+import { isNullValue, parseStructuredValue } from "../../utils/cellValue";
+import { columnPresentation, showValue } from "../../utils/columnDisplay";
 import { Dialog } from "../Dialog";
 import { QueryResultTable } from "../QueryResultTable";
 import { SkeletonRows } from "../Skeleton";
 import { StructuredCell } from "../StructuredCell";
+import { YesNoMark } from "../YesNoMark";
 import { useFormulas } from "../../hooks/useFormulas";
 import { useLaneLayout } from "../../hooks/useLaneLayout";
 import { formulaTitle } from "./selectors";
@@ -81,6 +83,7 @@ export function FormulaRowDetail({ bdbId, formula, rowId, onClose, canWrite }: F
   const attached = allFormulas.filter((f) => f.attached_to_formula_id === formula.id);
   const rowIdColumn = columns.findIndex((c) => c.name === "rowid");
   const markdown = markdownColumns(formula.display);
+  const presentation = columnPresentation(formula.display);
 
   const childRef = display?.slots?.detail;
   const childView = childRef ? (attached.find((f) => f.id === childRef) ?? null) : null;
@@ -164,18 +167,22 @@ export function FormulaRowDetail({ bdbId, formula, rowId, onClose, canWrite }: F
             const isNull = !cell || isNullValue(cell.value);
             const asMarkdown = !isNull && markdown.has(col.name);
             const structured = isNull || asMarkdown ? null : parseStructuredValue(cell.value);
+            const plain = !isNull && !asMarkdown && !structured;
+            const shown = plain ? showValue(cell.value, presentation.format(col.name)) : null;
             return (
               <div key={`${col.name}-${colIndex}`} className={styles.field}>
-                <dt className={styles.label}>{col.name}</dt>
+                <dt className={styles.label}>{presentation.label(col.name)}</dt>
                 <dd className={isNull ? styles.null : styles.value}>
                   {isNull ? (
-                    "NULL"
+                    "—"
                   ) : asMarkdown ? (
                     <Markdown text={String(cell.value ?? "")} />
                   ) : structured ? (
                     <StructuredCell value={structured} wrap />
+                  ) : shown?.kind === "mark" ? (
+                    <YesNoMark yes={shown.yes} />
                   ) : (
-                    formatCellValue(cell.value)
+                    shown?.text
                   )}
                 </dd>
               </div>
@@ -184,7 +191,7 @@ export function FormulaRowDetail({ bdbId, formula, rowId, onClose, canWrite }: F
         </dl>
       )}
       {result && activeMode == null && result.rows.length > 1 && (
-        <QueryResultTable result={result} emptyMessage="No rows." hideRowIdColumn />
+        <QueryResultTable result={result} emptyMessage="No rows." hideRowIdColumn presentation={presentation} />
       )}
 
       {childView && (

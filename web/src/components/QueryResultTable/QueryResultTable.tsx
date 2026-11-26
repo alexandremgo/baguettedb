@@ -5,10 +5,12 @@
 import type { ReactNode } from "react";
 import type { QueryResult, Value } from "../../api/databases";
 import { formatCellValue, isNullValue, parseStructuredValue } from "../../utils/cellValue";
+import { type ColumnPresentation, showValue } from "../../utils/columnDisplay";
 import { Menu, type MenuItem } from "../Menu";
 import { StructuredCell } from "../StructuredCell";
 import { Table } from "../Table";
 import { TruncatedCell } from "../TruncatedCell/TruncatedCell";
+import { YesNoMark } from "../YesNoMark";
 import styles from "./QueryResultTable.module.css";
 
 /** Row-selection wiring: which column holds each row's rowid, plus the current set and a toggle. */
@@ -48,6 +50,9 @@ interface QueryResultTableProps {
   hiddenColumnNames?: Set<string>;
   /** Renders a cell in place of the default value rendering; returning undefined keeps the default. */
   cellOverride?: (row: Value[], colIndex: number, columnName: string) => ReactNode | undefined;
+  /** Shows the result as a view made for reading: each column under its label, its values in its format, and an
+   *  empty cell for NULL. Without it the grid shows the data as stored, column names and NULL included. */
+  presentation?: ColumnPresentation;
 }
 
 /** A rowid is a whole number; anything else (NULL, text) can't be selected. */
@@ -79,6 +84,7 @@ export function QueryResultTable({
   hideRowIdColumn,
   hiddenColumnNames,
   cellOverride,
+  presentation,
 }: QueryResultTableProps) {
   // Renders each row straight from its positional Value[] so duplicate column names
   // (e.g. a joined query) don't collide the way a name-keyed object would.
@@ -86,30 +92,39 @@ export function QueryResultTable({
     .map((col, colIndex) => ({ col, colIndex }))
     .filter(({ col }) => !(hideRowIdColumn && col.name === "rowid"))
     .filter(({ col }) => !hiddenColumnNames?.has(col.name))
-    .map(({ col, colIndex }) => ({
-      key: String(colIndex),
-      header: col.name,
-      align: isNumericColumn(col.decl_type, result.rows, colIndex) ? ("right" as const) : undefined,
-      render: (row: Value[]) => {
-        const override = cellOverride?.(row, colIndex, col.name);
-        if (override !== undefined) {
-          return override;
-        }
-        const cell = row[colIndex];
-        if (!cell || isNullValue(cell.value)) {
-          return <span className={styles.null}>NULL</span>;
-        }
-        const structured = parseStructuredValue(cell.value);
-        if (structured) {
-          return <StructuredCell value={structured} />;
-        }
-        return (
-          <TruncatedCell maxLength={50} copyable>
-            {formatCellValue(cell.value)}
-          </TruncatedCell>
-        );
-      },
-    }));
+    .map(({ col, colIndex }) => {
+      const format = presentation?.format(col.name);
+      // A boolean shows as a mark, not a figure: it stays on the left like text.
+      const numeric = format !== "boolean" && isNumericColumn(col.decl_type, result.rows, colIndex);
+      return {
+        key: String(colIndex),
+        header: presentation ? presentation.label(col.name) : col.name,
+        align: numeric ? ("right" as const) : undefined,
+        render: (row: Value[]) => {
+          const override = cellOverride?.(row, colIndex, col.name);
+          if (override !== undefined) {
+            return override;
+          }
+          const cell = row[colIndex];
+          if (!cell || isNullValue(cell.value)) {
+            return presentation ? null : <span className={styles.null}>NULL</span>;
+          }
+          const structured = parseStructuredValue(cell.value);
+          if (structured) {
+            return <StructuredCell value={structured} />;
+          }
+          const shown = showValue(cell.value, format);
+          if (shown.kind === "mark") {
+            return <YesNoMark yes={shown.yes} />;
+          }
+          return (
+            <TruncatedCell maxLength={50} copyable>
+              {presentation ? shown.text : formatCellValue(cell.value)}
+            </TruncatedCell>
+          );
+        },
+      };
+    });
 
   const selectColumn = selection
     ? [

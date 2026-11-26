@@ -1,0 +1,12 @@
+.yes,
+.no {
+  vertical-align: middle;
+}
+
+.yes {
+  color: var(--color-text);
+}
+
+.no {
+  color: var(--color-text-tertiary);
+}

@@ -549,6 +549,7 @@ export function LaneBoard({
           bdbId={bdbId}
           action={slot.addAction}
           params={quickAdd}
+          labelFor={slot.labelFor}
           selection={slot.addSelection}
           run={slot.run}
           onOpenDialog={(typed) =>

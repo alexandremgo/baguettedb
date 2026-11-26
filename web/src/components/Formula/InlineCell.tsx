@@ -7,7 +7,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { FormulaParam } from "../../api/formulas";
-import { formatCellValue } from "../../utils/cellValue";
+import { isNullValue } from "../../utils/cellValue";
+import { showValue, type ValueFormat } from "../../utils/columnDisplay";
+import { YesNoMark } from "../YesNoMark";
 import { FieldControl } from "./FormulaParamForm";
 import { seedRaw } from "./params";
 import styles from "./InlineCell.module.css";
@@ -16,6 +18,10 @@ interface InlineCellProps {
   bdbId: string;
   /** The edit action's param this column writes through; its type picks the control. */
   param: FormulaParam;
+  /** The column's name as the view shows it. */
+  label: string;
+  /** How the column's values are shown while the cell is not being edited. */
+  format?: ValueFormat;
   /** The cell's stored value. */
   value: unknown;
   rowId: number;
@@ -29,7 +35,7 @@ function commitsOnChange(param: FormulaParam): boolean {
   return param.source === "lookup" || (param.options?.length ?? 0) > 0 || param.type === "boolean";
 }
 
-export function InlineCell({ bdbId, param, value, rowId, pendingRaw, onCommit }: InlineCellProps) {
+export function InlineCell({ bdbId, param, label, format, value, rowId, pendingRaw, onCommit }: InlineCellProps) {
   const stored = seedRaw(value, param.type);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(stored);
@@ -63,6 +69,7 @@ export function InlineCell({ bdbId, param, value, rowId, pendingRaw, onCommit }:
         <FieldControl
           bdbId={bdbId}
           param={param}
+          label={label}
           value={pendingRaw ?? stored}
           onChange={(raw) => {
             if (raw !== stored) onCommit(raw);
@@ -73,14 +80,17 @@ export function InlineCell({ bdbId, param, value, rowId, pendingRaw, onCommit }:
   }
 
   if (!editing) {
-    const shown = pendingRaw ?? formatCellValue(value, "");
+    // The value at rest reads as the rest of its column does; a write in flight shows what was typed.
+    const resting = pendingRaw ?? value;
+    const shown = isNullValue(resting) || resting === "" ? null : showValue(resting, format);
+    const text = shown?.kind === "text" ? shown.text : "";
     return (
       <div
         className={[styles.display, pendingRaw !== undefined ? styles.pending : ""].filter(Boolean).join(" ")}
         role="button"
         tabIndex={0}
-        aria-label={`Edit ${param.name}`}
-        title={shown}
+        aria-label={`Edit ${label}`}
+        title={text || undefined}
         onClick={(e) => {
           e.stopPropagation();
           start();
@@ -93,7 +103,13 @@ export function InlineCell({ bdbId, param, value, rowId, pendingRaw, onCommit }:
           }
         }}
       >
-        {shown === "" ? <span className={styles.blank}>—</span> : shown}
+        {shown === null ? (
+          <span className={styles.blank}>—</span>
+        ) : shown.kind === "mark" ? (
+          <YesNoMark yes={shown.yes} />
+        ) : (
+          shown.text
+        )}
       </div>
     );
   }
@@ -130,6 +146,7 @@ export function InlineCell({ bdbId, param, value, rowId, pendingRaw, onCommit }:
       <FieldControl
         bdbId={bdbId}
         param={param}
+        label={label}
         value={draft}
         hideBlankOption={stored !== "" && (param.options?.some((o) => o.value === stored) ?? false)}
         selectionRowId={rowId}

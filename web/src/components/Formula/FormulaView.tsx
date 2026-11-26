@@ -45,6 +45,7 @@ import {
   type ParamFieldValue,
 } from "./params";
 import { initialWindowOf, type DayWindow } from "../../utils/calendar";
+import { columnPresentation } from "../../utils/columnDisplay";
 import styles from "./FormulaView.module.css";
 
 interface FormulaViewProps {
@@ -372,6 +373,7 @@ export function FormulaView({
                 values={fields}
                 seededSelects={defaultedSelects(promptParams)}
                 booleanControl="switch"
+                labelFor={columnPresentation(display).label}
                 onChange={(name, value) =>
                   setFields((prev) => ({ ...prev, [name]: value }))
                 }
@@ -515,6 +517,7 @@ export function FormulaView({
                   result={{ columns, rows, affected_row_count: 0 }}
                   emptyMessage="No rows match."
                   hideRowIdColumn
+                  presentation={columnPresentation(display)}
                   rowClick={
                     clickable
                       ? { rowIdColumn, onOpen: setDetailRowId }

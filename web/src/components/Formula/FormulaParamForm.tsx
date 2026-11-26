@@ -12,6 +12,7 @@ import { Switch } from "../Switch";
 import type { FormulaParam } from "../../api/formulas";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { useLookupOptions } from "../../hooks/useFormulas";
+import { humanizeColumnName } from "../../utils/columnDisplay";
 import {
   emptyParamField,
   isLongTextParam,
@@ -37,6 +38,9 @@ interface FormulaParamFormProps {
   /** Renders boolean params as a toggle switch instead of a checkbox — for filter bars, where a
    *  boolean is a mode; forms that submit a value keep the checkbox default. */
   booleanControl?: "checkbox" | "switch";
+  /** The name each param shows under, given its real name. A form opened from a view passes the view's own
+   *  naming, so a field reads like the column it fills; absent, a name is turned into words. */
+  labelFor?: (name: string) => string;
   onChange: (name: string, value: ParamFieldValue) => void;
 }
 
@@ -47,6 +51,7 @@ export function FormulaParamForm({
   seededSelects,
   selectionRowId,
   booleanControl,
+  labelFor = humanizeColumnName,
   onChange,
 }: FormulaParamFormProps) {
   return (
@@ -56,6 +61,7 @@ export function FormulaParamForm({
           key={param.name}
           bdbId={bdbId}
           param={param}
+          label={labelFor(param.name)}
           field={values[param.name] ?? emptyParamField}
           hideBlankOption={seededSelects?.has(param.name) ?? false}
           selectionRowId={selectionRowId}
@@ -80,6 +86,8 @@ export function FormulaParamForm({
 interface ParamFieldProps {
   bdbId: string;
   param: FormulaParam;
+  /** The name the param shows under. */
+  label: string;
   field: ParamFieldValue;
   hideBlankOption: boolean;
   selectionRowId?: number | null;
@@ -93,6 +101,7 @@ interface ParamFieldProps {
 function ParamField({
   bdbId,
   param,
+  label,
   field,
   hideBlankOption,
   selectionRowId,
@@ -104,8 +113,8 @@ function ParamField({
   const inputId = `param-${param.name}`;
 
   // A checkbox is complete with its text beside it: one clickable full-width row, with the hint as
-  // the label — it says what checking means. The slug-shaped name stays visible but subdued: it is
-  // the param's reference (how an assistant addresses it), not its explanation.
+  // the label — it says what checking means. The param's name stays visible but subdued: it is what the
+  // param is called, not its explanation.
   if (param.type === "boolean" && param.source !== "lookup") {
     return (
       <div className={styles.field}>
@@ -114,12 +123,13 @@ function ParamField({
             bdbId={bdbId}
             param={param}
             id={inputId}
+            label={label}
             value={field.raw}
             booleanControl={booleanControl}
             onChange={(raw) => onChange({ ...field, raw })}
           />
-          <span>{param.hint || param.name}</span>
-          {param.hint && <span className={styles.type}>{param.name}</span>}
+          <span>{param.hint || label}</span>
+          {param.hint && <span className={styles.subdued}>{label}</span>}
         </label>
       </div>
     );
@@ -129,8 +139,7 @@ function ParamField({
     <div className={styles.field}>
       <div className={styles.labelRow}>
         <label className={styles.label} htmlFor={param.type === "group" ? undefined : inputId}>
-          {param.name}
-          <span className={styles.type}>{param.type}</span>
+          {label}
           {param.optional && <span className={styles.optional}>optional</span>}
         </label>
         {param.hint && <span className={styles.hint}>{param.hint}</span>}
@@ -140,6 +149,7 @@ function ParamField({
         <GroupField
           bdbId={bdbId}
           param={param}
+          label={label}
           field={field}
           selectionRowId={selectionRowId}
           onChange={onChange}
@@ -149,6 +159,7 @@ function ParamField({
           bdbId={bdbId}
           param={param}
           id={inputId}
+          label={label}
           value={field.raw}
           values={field.values}
           hideBlankOption={hideBlankOption}
@@ -168,6 +179,8 @@ interface FieldControlProps {
   /** A scalar prompt or lookup parameter — a top-level param or one group field. */
   param: FormulaParam;
   id?: string;
+  /** The name the param shows under, in its placeholder and to a screen reader; absent, its name in words. */
+  label?: string;
   value: string;
   /** A multi-select lookup's checked values; undefined = untouched (the control shows its default
    *  state and the run omits the param). Ignored for every other param. */
@@ -212,6 +225,7 @@ export function FieldControl({
   bdbId,
   param,
   id,
+  label = humanizeColumnName(param.name),
   value,
   values,
   hideBlankOption,
@@ -263,7 +277,7 @@ export function FieldControl({
           multiOptions.map((o) => o.value),
         )}
         options={multiOptions}
-        noun={fromOptions ? param.name : lookupNoun(param.lookup?.table)}
+        noun={fromOptions ? lookupNoun(param.name) : lookupNoun(param.lookup?.table)}
         truncated={fromOptions ? false : page?.truncated}
         loading={fromOptions ? false : basePage.isLoading || narrowed.isFetching}
         error={fromOptions ? undefined : lookupError}
@@ -308,7 +322,7 @@ export function FieldControl({
         id={id}
         className={styles.sizeSelect}
         value={value}
-        aria-label={param.name}
+        aria-label={label}
         // A required param still opens on an unchoosable blank so no value is submitted unchosen; an
         // optional one keeps "any" as a real entry, so the choice stays clearable after picking.
         placeholder={!hideBlankOption && !param.optional ? "Pick…" : undefined}
@@ -323,7 +337,7 @@ export function FieldControl({
         <Switch
           id={id}
           checked={value === "true"}
-          aria-label={param.name}
+          aria-label={label}
           onChange={(e) => onChange(e.target.checked ? "true" : "")}
         />
       );
@@ -334,7 +348,7 @@ export function FieldControl({
         type="checkbox"
         className={styles.checkbox}
         checked={value === "true"}
-        aria-label={param.name}
+        aria-label={label}
         onChange={(e) => onChange(e.target.checked ? "true" : "")}
       />
     );
@@ -344,8 +358,8 @@ export function FieldControl({
       <MarkdownEditor
         id={id}
         value={value}
-        ariaLabel={param.name}
-        placeholder={`${param.name}${param.optional ? " (optional)" : ""}`}
+        ariaLabel={label}
+        placeholder={`${label}${param.optional ? " (optional)" : ""}`}
         compact={compactMarkdownEditor}
         onChange={onChange}
       />
@@ -358,8 +372,8 @@ export function FieldControl({
         className={styles.textarea}
         rows={rows}
         value={value}
-        aria-label={param.name}
-        placeholder={`${param.name}${param.optional ? " (optional)" : ""}`}
+        aria-label={label}
+        placeholder={`${label}${param.optional ? " (optional)" : ""}`}
         onChange={(e) => onChange(e.target.value)}
       />
     );
@@ -372,8 +386,8 @@ export function FieldControl({
       type={inputTypeFor(param.type)}
       step={param.type === "float" ? "any" : undefined}
       value={value}
-      aria-label={param.name}
-      placeholder={`${param.name}${param.optional ? " (optional)" : ""}`}
+      aria-label={label}
+      placeholder={`${label}${param.optional ? " (optional)" : ""}`}
       onChange={(e) => onChange(e.target.value)}
     />
   );
@@ -400,7 +414,14 @@ function controlSizeClass(type: string): string | undefined {
 
 // GroupField renders a repeated group's pending rows: one line of field controls per row with a
 // remove button, plus an add-row button. Values live on the shared field state as `rows`.
-function GroupField({ bdbId, param, field, selectionRowId, onChange }: Omit<ParamFieldProps, "hideBlankOption">) {
+function GroupField({
+  bdbId,
+  param,
+  label,
+  field,
+  selectionRowId,
+  onChange,
+}: Omit<ParamFieldProps, "hideBlankOption">) {
   const rows = field.rows ?? [];
   const groupFields = param.fields ?? [];
 
@@ -425,7 +446,7 @@ function GroupField({ bdbId, param, field, selectionRowId, onChange }: Omit<Para
           <button
             type="button"
             className={styles.groupRemove}
-            aria-label={`Remove ${param.name} row ${i + 1}`}
+            aria-label={`Remove ${label} row ${i + 1}`}
             onClick={() => setRows(rows.filter((_, j) => j !== i))}
           >
             &times;

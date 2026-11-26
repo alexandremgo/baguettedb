@@ -257,9 +257,10 @@ a result column of the view's SELECT.
   `'number'` shows a number with the reader's locale separators. `'boolean'` shows a 0/1 value as a
   yes/no mark.
 - `label` is the text shown where the column's name would show — a table header, a field name in a
-  record card: `{column: 'total_amount', label: 'Total'}`. At most 60 characters, on one line. Without
-  it the app shows the column name, so prefer a label to a quoted alias in the SELECT: other formulas'
-  params keep matching the column by its name.
+  record card, and the same-named field of a form opened from the view: `{column: 'total_amount', label:
+  'Total'}`. At most 60 characters, on one line. Without it the app shows the name as words (`paid_by`
+  reads "Paid by"), in views and forms alike, so a plain snake_case name needs no label, and a label
+  beats a quoted alias in the SELECT: other formulas' params keep matching the column by its name.
 - `hidden: true` drops a column from the table grid but keeps it in the row data — use it for a
   machine-shaped column (e.g. a JSON array of `{member, amount}` objects) that seeds an edit slot's
   group param without showing raw JSON in the grid. `hidden` is exclusive with role, format and label.
