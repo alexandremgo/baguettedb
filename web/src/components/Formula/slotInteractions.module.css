@@ -38,7 +38,9 @@ dialog.longTextDialog {
 }
 
 /* On a phone a long-text dialog is a full-screen sheet with one scroll area: the editor grows to its text and the
-   dialog scrolls, the buttons staying pinned at the bottom so Save is always in reach. */
+   dialog scrolls. The buttons, and a prompt's text with them, come first and stay at the top of the sheet, away
+   from where a keyboard opens. A browser that slides the whole screen up for its keyboard (iOS Safari) takes
+   them out of view until the keyboard is put away. */
 @media (max-width: 640px) {
   dialog.longTextDialog {
     width: 100vw;
@@ -50,12 +52,19 @@ dialog.longTextDialog {
     --md-editor-max-height: none;
   }
 
+  dialog.longTextDialog .dialogForm {
+    display: flex;
+    flex-direction: column;
+  }
+
   dialog.longTextDialog .dialogActions {
+    order: -1;
     position: sticky;
-    bottom: 0;
-    margin: var(--space-4) calc(var(--space-6) * -1) calc(var(--space-6) * -1);
-    padding: var(--space-3) var(--space-6) max(var(--space-3), env(safe-area-inset-bottom));
-    border-top: 1px solid var(--color-border);
+    top: 0;
+    z-index: 1;
+    margin: calc(var(--space-6) * -1) calc(var(--space-6) * -1) var(--space-4);
+    padding: var(--space-3) var(--space-6);
+    border-bottom: 1px solid var(--color-border);
     background-color: var(--color-surface);
   }
 }

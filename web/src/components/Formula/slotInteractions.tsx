@@ -398,6 +398,7 @@ export function useSlotInteractions({
     >
       {dialog && (
         <div
+          className={styles.dialogForm}
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
               e.preventDefault();
