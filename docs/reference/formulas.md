@@ -278,8 +278,8 @@ Fixed slots (verb pinning follows the derived verb; delete > insert > update acr
 - `add`: insert action; prompt/lookup params only. Pinned to verb insert.
 - `toggle`: any verb; `:rowid` + only optional extras — flips the check-role column on tap; may record
   the flip in another table (inserting on the way in, deleting that same row on the way back out).
-- `edit`: any verb; `:rowid` + at least one prompt/lookup param — a seeded form; may rewrite a row and
-  its owned children in one action.
+- `edit`: any verb; `:rowid` + at least one prompt/lookup param — a seeded form (see Seeding an edit
+  below); may rewrite a row and its owned children in one action.
 - `delete`: delete action; `:rowid` + only optional extras. Pinned to verb delete.
 - `detail`: a `:rowid` SELECT view rendered when a member opens a row.
 
@@ -301,6 +301,35 @@ An attached action not named anywhere renders nothing — there is no inferred t
 A table display takes every slot except toggle (bound to the check role, a checklist concept): add
 renders as an Add button, edit/delete/row_actions in a per-row `…` menu, detail on row click, bulk as
 the selection toolbar.
+
+### Seeding an edit, and editing a cell in place
+
+The edit slot's form opens pre-filled from the row it was opened on: each prompt or lookup param takes the
+value of the view's result column of the SAME NAME, hidden columns included. A param with no such column
+opens empty, or on its `default`. So the view must SELECT, under the param's name, the value the param
+binds — not a prettier rendering of it:
+
+- a lookup param: the lookup's `value_column` value (the id for an id lookup, not the label shown);
+- a boolean param: 0/1;
+- a `multiple` param: a JSON array of the chosen values;
+- a group param: a JSON array of objects keyed by the group's field names — usually a `hidden: true`
+  column.
+
+In table mode the same matching makes cells editable in place. A column named like an edit-action param
+that holds ONE value — not a group, a `multiple`, a `multiline` or a `format: 'markdown'` param — is
+edited by clicking its cell, with the control the param gets in the form (a date picker, a lookup, an
+option list, a checkbox). Columns with no such param stay read-only, and the row's `…` menu still opens
+the whole form. Nothing is declared per column: the view's edit slot is the only wiring.
+
+Saving a cell runs the edit action ONCE, with every param seeded from the row as above and only the
+edited one replaced — one run, one undo. Two consequences when writing the action:
+
+- Every required param needs a value, from its same-named column or from a `default`: one left empty
+  blocks the save of every cell.
+- Getting a row's own values back must change nothing. `SET col = :col` is naturally harmless; a rewrite
+  of owned child rows (DELETE then INSERT from a group param) is not, so guard it to run only when the
+  submitted rows differ from the stored ones — unguarded, every cell save deletes and re-creates the
+  children, and fills the change history with it.
 
 ### Reorder slot (drag-to-reorder)
 
