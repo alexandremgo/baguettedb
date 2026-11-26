@@ -25,8 +25,9 @@
 dialog.longTextDialog {
   max-width: min(920px, 92vw);
   --md-editor-min-height: 30vh;
-  /* Leaves room for the dialog's header, sibling fields and buttons so the dialog itself rarely scrolls. */
-  --md-editor-max-height: max(12rem, calc(100vh - 24rem));
+  /* Leaves room for the dialog's header, sibling fields, the editor's toolbar and the buttons, so the dialog itself
+     rarely scrolls. */
+  --md-editor-max-height: max(12rem, calc(100vh - 26.5rem));
 }
 
 .unsavedText {

@@ -162,42 +162,65 @@
   --md-editor-max-height: 40vh;
 }
 
-/* The toolbar is for touch screens: a keyboard has the shortcuts. It is part of the frame, above the text, and
-   sticks to the top of what scrolls the editor, below whatever its host pins there (--md-toolbar-top). */
+/* The toolbar is part of the frame, above the text. Where the page scrolls the editor rather than the editor its
+   own text, it sticks to the top of what scrolls, below whatever its host pins there (--md-toolbar-top). */
 .toolbar {
-  display: none;
+  position: sticky;
+  top: var(--md-toolbar-top, 0px);
+  z-index: 1;
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-1);
+  height: var(--md-toolbar-height);
+  padding: 0 var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+}
+
+/* The toolbar's height, and its buttons' width: a finger needs a larger target than a pointer. */
+.editor {
+  --md-toolbar-height: 2.25rem;
 }
 
 @media (pointer: coarse) {
-  .toolbar {
-    position: sticky;
-    top: var(--md-toolbar-top, 0px);
-    z-index: 1;
-    display: flex;
-    align-items: stretch;
-    gap: var(--space-1);
-    height: 2.75rem;
-    padding: 0 var(--space-2);
-    border-bottom: 1px solid var(--color-border);
-    background-color: var(--color-surface);
+  .editor {
+    --md-toolbar-height: 2.75rem;
   }
+}
 
-  /* A compact form stays a few lines tall. */
-  .compact .toolbar {
-    display: none;
-  }
+/* A compact form shows its toolbar only while the editor has the focus, which a press on a toolbar button leaves in
+   place. Nothing may move when it comes and goes: text shifting under a pressed pointer gets selected, and a
+   button shifting away from one misses its click. So the toolbar lies over a band kept free at the bottom of the
+   frame at all times. */
+.compact {
+  position: relative;
+}
 
-  /* The empty box shown while the editor loads is as tall as the editor with its toolbar. */
-  .editor:not(.compact) .loading {
-    min-height: calc(var(--md-editor-min-height, 12rem) + 2.75rem);
-  }
+.compact .toolbar {
+  position: absolute;
+  inset: auto 0 0;
+  border-top: 1px solid var(--color-border);
+  border-bottom: none;
+}
+
+.compact:not(:focus-within) .toolbar {
+  display: none;
+}
+
+.compact :global(.cm-content) {
+  padding-bottom: calc(var(--space-3) + var(--md-toolbar-height));
+}
+
+/* The empty box shown while the editor loads is as tall as the editor with its toolbar. */
+.editor:not(.compact) .loading {
+  min-height: calc(var(--md-editor-min-height, 12rem) + var(--md-toolbar-height));
 }
 
 .toolbarButton {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 2.75rem;
+  width: var(--md-toolbar-height);
   border-radius: var(--radius-md);
   color: var(--color-text);
   /* A quick second tap is another step, not a zoom. */
@@ -206,6 +229,16 @@
 
 .toolbarButton:active {
   background-color: var(--color-surface-hover);
+}
+
+@media (hover: hover) {
+  .toolbarButton:hover {
+    background-color: var(--color-surface-hover);
+  }
+
+  .toolbarButton[aria-disabled="true"]:hover {
+    background-color: transparent;
+  }
 }
 
 .toolbarButton[aria-disabled="true"] {

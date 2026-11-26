@@ -1,6 +1,7 @@
 /**
- * The editor's toolbar, for a touch screen: the commands a phone's keyboard has no key for, in a strip that is part
- * of the editor's frame, above its text. A tap on a button leaves the focus, and so the keyboard, where it was.
+ * The editor's toolbar: its commands as buttons, in a strip that is part of the editor's frame, above its text. On
+ * a phone they stand in for the keys its keyboard lacks. A press on a button leaves the focus in the text, and so a
+ * phone's keyboard where it was.
  */
 
 import type { ReactNode } from "react";
@@ -39,6 +40,7 @@ function ToolbarButton({ label, enabled = true, onPress, children }: ToolbarButt
       className={styles.toolbarButton}
       tabIndex={-1}
       aria-label={label}
+      title={label}
       aria-disabled={!enabled}
       onPointerDown={(e) => e.preventDefault()}
       onMouseDown={(e) => e.preventDefault()}
