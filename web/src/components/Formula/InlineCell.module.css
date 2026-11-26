@@ -1,5 +1,5 @@
-/* The resting state of an editable cell: the value, with a frame on hover and focus that tells it apart from a
-   read-only cell. The negative margin lets the frame sit in the cell's padding without moving the text. */
+/* The resting state of an editable cell: the value, with a frame on hover and focus. The negative margin lets the
+   frame sit in the cell's padding without moving the text. */
 .display {
   max-width: 40ch;
   margin: calc(var(--space-1) * -1) calc(var(--space-2) * -1);
@@ -35,12 +35,40 @@
   color: var(--color-text-tertiary);
 }
 
+/* A cell being edited: its resting value holds the cell's size, and the control lies over it. */
+.slot {
+  position: relative;
+}
+
+/* As tall as the cell, padding included, with the control centred in it; at least as wide as the cell, and as wide
+   as the control needs beyond that, over the cells beside it. */
 .editor {
+  position: absolute;
+  top: calc(var(--space-3) * -1);
+  bottom: calc(var(--space-3) * -1);
+  left: calc(var(--space-2) * -1);
+  z-index: 2;
   display: flex;
   flex-direction: column;
-  min-width: 14rem;
-  margin: calc(var(--space-1) * -1) calc(var(--space-2) * -1);
+  justify-content: center;
+  width: max-content;
+  min-width: max(calc(100% + var(--space-2) * 2), 9rem);
   text-align: left;
+  white-space: normal;
+}
+
+/* Why a commit was refused, hanging under the control. */
+.failure {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  max-width: 24rem;
+  margin-top: calc(var(--space-1) * -1);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-destructive-subtle);
+  color: var(--color-destructive);
+  font-size: var(--text-xs);
   white-space: normal;
 }
 

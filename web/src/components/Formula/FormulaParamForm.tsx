@@ -200,6 +200,10 @@ interface FieldControlProps {
   /** Lets a lookup combobox fill its container instead of stopping at the 360px comfort cap — for
    *  bars whose field wrapper already sizes the row. */
   fullWidthLookup?: boolean;
+  /** What a phone's keyboard shows on its Enter key for a typed value; the browser's own choice when absent. */
+  enterKeyHint?: "done" | "next";
+  /** Passed to a typed value's input: "off" keeps the browser's suggestions away from a value that is data. */
+  autoComplete?: string;
   /** The current values of the lookup's scope siblings (sibling param name → normalized raw), from
    *  scopeRawValues; each entry narrows the options query, and changing one re-fetches the page. */
   scopeValues?: Record<string, string>;
@@ -235,6 +239,8 @@ export function FieldControl({
   compactMarkdownEditor,
   booleanControl,
   fullWidthLookup,
+  enterKeyHint,
+  autoComplete,
   onChange,
   onValuesChange,
   onFill,
@@ -385,6 +391,8 @@ export function FieldControl({
       // Dates and times get their native pickers; everything but text is a number field.
       type={inputTypeFor(param.type)}
       step={param.type === "float" ? "any" : undefined}
+      enterKeyHint={enterKeyHint}
+      autoComplete={autoComplete}
       value={value}
       aria-label={label}
       placeholder={`${label}${param.optional ? " (optional)" : ""}`}

@@ -25,6 +25,7 @@ export {
   ListTodo,
   Menu as MenuIcon,
   Moon,
+  Pencil,
   Plus,
   Redo2,
   Rows3,

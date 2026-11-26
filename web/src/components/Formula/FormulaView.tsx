@@ -495,6 +495,7 @@ export function FormulaView({
                   formula={formula}
                   columns={columns}
                   rows={rows}
+                  loadedAt={query.dataUpdatedAt}
                   rowIdColumn={rowIdColumn}
                   attached={attached}
                   canWrite={canWrite === true}
