@@ -2,6 +2,7 @@ package domain
 
 import (
 	"encoding/json"
+	"slices"
 	"testing"
 )
 
@@ -205,5 +206,99 @@ func TestChangeSnapshot_TruncatedFlag(t *testing.T) {
 	if len(snap.RowPayload) >= snap.RowCountTotal {
 		t.Errorf("Truncated snapshot: RowPayload length (%d) should be less than RowCountTotal (%d)",
 			len(snap.RowPayload), snap.RowCountTotal)
+	}
+}
+
+// changeEntry returns a change log entry with the given ID, in the given batch.
+func changeEntry(id int64, batchID string) *ChangeLogEntry {
+	return &ChangeLogEntry{ID: id, BatchID: batchID, Kind: ChangeKindDML, Operation: ChangeOpInsert}
+}
+
+// batchIDs returns the IDs of batches, in order.
+func batchIDs(batches []ChangeBatch) []string {
+	ids := make([]string, len(batches))
+	for i, batch := range batches {
+		ids[i] = batch.BatchID
+	}
+	return ids
+}
+
+// TestPageChangeBatches_GroupsEntriesByBatch checks that consecutive entries of a batch land in one ChangeBatch, in
+// the order fetched, and that a page reaching the end of the log names no following page.
+func TestPageChangeBatches_GroupsEntriesByBatch(t *testing.T) {
+	page := PageChangeBatches([]*ChangeLogEntry{
+		changeEntry(5, "glaze"), changeEntry(4, "glaze"), changeEntry(3, "knead"),
+	}, nil)
+
+	if got := batchIDs(page.Batches); !slices.Equal(got, []string{"glaze", "knead"}) {
+		t.Fatalf("batches = %v, want [glaze knead]", got)
+	}
+	if got := len(page.Batches[0].Entries); got != 2 {
+		t.Errorf("entries in the first batch = %d, want 2", got)
+	}
+	if page.NextBefore != 0 {
+		t.Errorf("NextBefore = %d, want 0 on the page reaching the end of the log", page.NextBefore)
+	}
+}
+
+// TestPageChangeBatches_NamesTheNextPage checks that a page the log goes on past starts the next one at its own
+// oldest entry.
+func TestPageChangeBatches_NamesTheNextPage(t *testing.T) {
+	page := PageChangeBatches([]*ChangeLogEntry{
+		changeEntry(9, "score"), changeEntry(8, "proof"),
+	}, changeEntry(7, "knead"))
+
+	if got := batchIDs(page.Batches); !slices.Equal(got, []string{"score", "proof"}) {
+		t.Fatalf("batches = %v, want [score proof]", got)
+	}
+	if page.NextBefore != 8 {
+		t.Errorf("NextBefore = %d, want 8, the page's oldest entry", page.NextBefore)
+	}
+}
+
+// TestPageChangeBatches_EmptyPage checks that no entries make an empty page naming no following page.
+func TestPageChangeBatches_EmptyPage(t *testing.T) {
+	page := PageChangeBatches(nil, nil)
+	if len(page.Batches) != 0 || page.NextBefore != 0 {
+		t.Errorf("page = %+v, want no batches and no next page", page)
+	}
+}
+
+// TestDropSplitBatch checks that a page gives up its last batch when that batch goes on past the page, and keeps
+// it otherwise: when the entry past the page belongs to another batch, and when the batch is the page's only one.
+func TestDropSplitBatch(t *testing.T) {
+	batch := func(id string) ChangeBatch { return ChangeBatch{BatchID: id} }
+
+	tests := []struct {
+		name            string
+		batches         []ChangeBatch
+		overflowBatchID string
+		want            []string
+	}{
+		{
+			name:            "the entry past the page starts another batch",
+			batches:         []ChangeBatch{batch("score"), batch("proof")},
+			overflowBatchID: "knead",
+			want:            []string{"score", "proof"},
+		},
+		{
+			name:            "the last batch goes on past the page",
+			batches:         []ChangeBatch{batch("score"), batch("proof")},
+			overflowBatchID: "proof",
+			want:            []string{"score"},
+		},
+		{
+			name:            "the only batch goes on past the page",
+			batches:         []ChangeBatch{batch("proof")},
+			overflowBatchID: "proof",
+			want:            []string{"proof"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := batchIDs(dropSplitBatch(tt.batches, tt.overflowBatchID)); !slices.Equal(got, tt.want) {
+				t.Errorf("batches = %v, want %v", got, tt.want)
+			}
+		})
 	}
 }

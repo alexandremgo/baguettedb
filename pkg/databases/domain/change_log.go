@@ -189,9 +189,52 @@ func KindRuns(entries []*ChangeLogEntry) iter.Seq[[]*ChangeLogEntry] {
 	}
 }
 
-// ListChangesResult holds the response for listing recent changes.
+// ListChangesResult holds one page of the change log, newest first.
 type ListChangesResult struct {
 	Batches []ChangeBatch
+
+	// NextBefore is where the following page starts: the ID its entries come before. Zero when this page reaches the
+	// oldest entry.
+	NextBefore int64
+}
+
+// PageChangeBatches groups the entries fetched for one page of the change log, newest first, into batches.
+//
+// overflow is the entry that follows them in the log, nil when they reach its end. With one, the page says where the
+// next starts, and holds whole batches only: a batch the page would cut is left for the next page, unless it is the
+// page's only one.
+func PageChangeBatches(entries []*ChangeLogEntry, overflow *ChangeLogEntry) *ListChangesResult {
+	batches := []ChangeBatch{}
+	for _, entry := range entries {
+		if last := len(batches) - 1; last < 0 || batches[last].BatchID != entry.BatchID {
+			batches = append(batches, ChangeBatch{
+				BatchID:   entry.BatchID,
+				Kind:      entry.Kind,
+				Origin:    entry.Origin,
+				ChangedBy: entry.ChangedBy,
+				ChangedAt: entry.ChangedAt,
+			})
+		}
+		batch := &batches[len(batches)-1]
+		batch.Entries = append(batch.Entries, *entry)
+	}
+	page := &ListChangesResult{Batches: batches}
+	if overflow == nil || len(batches) == 0 {
+		return page
+	}
+	page.Batches = dropSplitBatch(batches, overflow.BatchID)
+	oldest := page.Batches[len(page.Batches)-1].Entries
+	page.NextBefore = oldest[len(oldest)-1].ID
+	return page
+}
+
+// dropSplitBatch returns batches without its last one when that batch goes on past the page, in the entry of batch
+// overflowBatchID, and is not the page's only batch.
+func dropSplitBatch(batches []ChangeBatch, overflowBatchID string) []ChangeBatch {
+	if last := len(batches) - 1; last > 0 && batches[last].BatchID == overflowBatchID {
+		return batches[:last]
+	}
+	return batches
 }
 
 // DependentObjectKind classifies a captured dependent of a DROP TABLE.

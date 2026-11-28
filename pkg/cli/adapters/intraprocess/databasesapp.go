@@ -233,7 +233,7 @@ func (a *DatabasesApp) ListChanges(
 		byUser = &a.account.ID
 	}
 
-	listed, err := a.querySvc.ListChanges(ctx, a.account.ID, bdbID, kind, filter.Table, byUser, maxChangeEntries)
+	listed, err := a.querySvc.ListChanges(ctx, a.account.ID, bdbID, kind, filter.Table, byUser, maxChangeEntries, 0)
 	if err != nil {
 		return nil, err
 	}

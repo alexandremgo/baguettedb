@@ -133,6 +133,8 @@ type changeBatchResponse struct {
 // listChangesResponse is the body returned by GET .../database/changes.
 type listChangesResponse struct {
 	Batches []changeBatchResponse `json:"batches"`
+	// NextBefore is the `before` of the page that follows; absent on the page reaching the oldest entry.
+	NextBefore int64 `json:"next_before,omitempty"`
 }
 
 // --- Conversion functions ---
@@ -403,7 +405,7 @@ func toListChangesResponse(r *domain.ListChangesResult) listChangesResponse {
 			Entries:   entries,
 		}
 	}
-	return listChangesResponse{Batches: batches}
+	return listChangesResponse{Batches: batches, NextBefore: r.NextBefore}
 }
 
 // formulaLookupConfig names the table and columns a lookup parameter's options come from:

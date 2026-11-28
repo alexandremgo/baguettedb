@@ -407,7 +407,7 @@ func listChangesHandler(querySvc *service.QueryService, logger zerolog.Logger) m
 			}
 		}
 
-		result, err := querySvc.ListChanges(ctx, userID, bdbID, kind, tableName, filterUserID, limit)
+		result, err := querySvc.ListChanges(ctx, userID, bdbID, kind, tableName, filterUserID, limit, 0)
 		if err != nil {
 			logger.Error().Err(err).Str("user_id", userID.String()).Str("bdb_id", bdbID.String()).
 				Msg("MCP list_changes failed")

@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -1673,6 +1674,187 @@ func TestListChanges_Limit(t *testing.T) {
 	batches := resp["batches"].([]any)
 	if len(batches) > 3 {
 		t.Errorf("expected at most 3 batches with limit=3, got %d", len(batches))
+	}
+}
+
+// TestListChanges_Pages checks that following next_before reads the whole change log page by page, newest first,
+// each batch once, and that the page reaching the oldest entry names no following page.
+func TestListChanges_Pages(t *testing.T) {
+	truncateAll(t)
+	router := setupRouter(t)
+	userID := uuid.New().String()
+	bdbID := uuid.New().String()
+
+	testutil.DoRequest(t, router, http.MethodPost, dbPath(bdbID, "schema"),
+		userToken(t, userID),
+		map[string]string{"sql": "CREATE TABLE loaves (id INTEGER PRIMARY KEY, name TEXT)"})
+	loaves := []string{"baguette", "rye", "spelt", "brioche", "focaccia"}
+	for _, loaf := range loaves {
+		testutil.DoRequest(t, router, http.MethodPost, dbPath(bdbID, "data"),
+			userToken(t, userID),
+			map[string]string{"sql": fmt.Sprintf("INSERT INTO loaves (name) VALUES ('%s')", loaf)})
+	}
+
+	var read []string
+	path := "changes?kind=DML&limit=2"
+	for page := 1; ; page++ {
+		if page > len(loaves) {
+			t.Fatalf("still paging after %d pages", page-1)
+		}
+		status, resp := testutil.DoRequest(t, router, http.MethodGet, dbPath(bdbID, path), userToken(t, userID), nil)
+		if status != http.StatusOK {
+			t.Fatalf("page %d: status = %d, want %d", page, status, http.StatusOK)
+		}
+		batches := resp["batches"].([]any)
+		if len(batches) == 0 || len(batches) > 2 {
+			t.Fatalf("page %d: %d batches, want 1 or 2", page, len(batches))
+		}
+		for _, batch := range batches {
+			entry := batch.(map[string]any)["entries"].([]any)[0].(map[string]any)
+			read = append(read, entry["new_values"].(map[string]any)["name"].(string))
+		}
+		next, more := resp["next_before"].(float64)
+		if !more {
+			break
+		}
+		path = fmt.Sprintf("changes?kind=DML&limit=2&before=%d", int64(next))
+	}
+
+	want := slices.Clone(loaves)
+	slices.Reverse(want)
+	if !slices.Equal(read, want) {
+		t.Errorf("read %v, want %v", read, want)
+	}
+}
+
+// changePages reads the DML change log of a bdb page by page, limit entries at a time, following next_before, and
+// returns each page's batches as (batch ID, number of entries) pairs.
+func changePages(t *testing.T, router http.Handler, userID, bdbID string, limit int) [][]changePageBatch {
+	t.Helper()
+	var pages [][]changePageBatch
+	path := fmt.Sprintf("changes?kind=DML&limit=%d", limit)
+	for {
+		if len(pages) > 50 {
+			t.Fatalf("still paging after %d pages", len(pages))
+		}
+		status, resp := testutil.DoRequest(t, router, http.MethodGet, dbPath(bdbID, path), userToken(t, userID), nil)
+		if status != http.StatusOK {
+			t.Fatalf("page %d: status = %d, want %d", len(pages)+1, status, http.StatusOK)
+		}
+		var page []changePageBatch
+		for _, raw := range resp["batches"].([]any) {
+			batch := raw.(map[string]any)
+			page = append(page, changePageBatch{ID: batch["batch_id"].(string), Entries: len(batch["entries"].([]any))})
+		}
+		pages = append(pages, page)
+		next, more := resp["next_before"].(float64)
+		if !more {
+			return pages
+		}
+		path = fmt.Sprintf("changes?kind=DML&limit=%d&before=%d", limit, int64(next))
+	}
+}
+
+// changePageBatch is one batch as a page of the change log returned it.
+type changePageBatch struct {
+	ID      string
+	Entries int
+}
+
+// TestListChanges_PageKeepsBatchesWhole checks that a batch a page would cut is left for the next page, where it
+// comes whole.
+func TestListChanges_PageKeepsBatchesWhole(t *testing.T) {
+	truncateAll(t)
+	router := setupRouter(t)
+	userID := uuid.New().String()
+	bdbID := uuid.New().String()
+
+	statements := []string{
+		"INSERT INTO loaves (name) VALUES ('baguette')",
+		"INSERT INTO loaves (name) VALUES ('rye')",
+		"UPDATE loaves SET name = name || ', sliced'", // one batch of two entries
+		"INSERT INTO loaves (name) VALUES ('brioche')",
+	}
+	testutil.DoRequest(t, router, http.MethodPost, dbPath(bdbID, "schema"),
+		userToken(t, userID),
+		map[string]string{"sql": "CREATE TABLE loaves (id INTEGER PRIMARY KEY, name TEXT)"})
+	for _, sql := range statements {
+		testutil.DoRequest(t, router, http.MethodPost, dbPath(bdbID, "data"), userToken(t, userID),
+			map[string]string{"sql": sql})
+	}
+
+	// Newest first, two entries a page: the brioche insert and half of the update would make the first page.
+	pages := changePages(t, router, userID, bdbID, 2)
+	sizes := make([][]int, len(pages))
+	for i, page := range pages {
+		for _, batch := range page {
+			sizes[i] = append(sizes[i], batch.Entries)
+		}
+	}
+	want := [][]int{{1}, {2}, {1, 1}}
+	if !slices.EqualFunc(sizes, want, slices.Equal[[]int]) {
+		t.Errorf("entries per batch, page by page = %v, want %v", sizes, want)
+	}
+}
+
+// TestListChanges_PagesThroughBatchLargerThanPage checks that a batch holding more entries than a page comes in
+// consecutive pieces under one batch ID, every entry once, and that paging goes on past it.
+func TestListChanges_PagesThroughBatchLargerThanPage(t *testing.T) {
+	truncateAll(t)
+	router := setupRouter(t)
+	userID := uuid.New().String()
+	bdbID := uuid.New().String()
+
+	testutil.DoRequest(t, router, http.MethodPost, dbPath(bdbID, "schema"),
+		userToken(t, userID),
+		map[string]string{"sql": "CREATE TABLE loaves (id INTEGER PRIMARY KEY, name TEXT)"})
+	for _, loaf := range []string{"baguette", "rye", "spelt", "brioche", "focaccia"} {
+		testutil.DoRequest(t, router, http.MethodPost, dbPath(bdbID, "data"),
+			userToken(t, userID),
+			map[string]string{"sql": fmt.Sprintf("INSERT INTO loaves (name) VALUES ('%s')", loaf)})
+	}
+	// One batch of five entries, read two entries a page.
+	testutil.DoRequest(t, router, http.MethodPost, dbPath(bdbID, "data"), userToken(t, userID),
+		map[string]string{"sql": "UPDATE loaves SET name = name || ', sliced'"})
+
+	pages := changePages(t, router, userID, bdbID, 2)
+	entriesByBatch := map[string]int{}
+	total := 0
+	for _, page := range pages {
+		for _, batch := range page {
+			entriesByBatch[batch.ID] += batch.Entries
+			total += batch.Entries
+		}
+	}
+	if total != 10 {
+		t.Errorf("read %d entries in all, want 10: five inserts and the update of five rows", total)
+	}
+	if len(entriesByBatch) != 6 {
+		t.Errorf("read %d batches, want 6", len(entriesByBatch))
+	}
+	update := pages[0][0].ID
+	if entriesByBatch[update] != 5 {
+		t.Errorf("the update's batch came with %d entries over its pages, want 5", entriesByBatch[update])
+	}
+}
+
+// TestListChanges_InvalidBefore checks that a before that is not a positive entry ID is refused.
+func TestListChanges_InvalidBefore(t *testing.T) {
+	truncateAll(t)
+	router := setupRouter(t)
+	userID := uuid.New().String()
+	bdbID := uuid.New().String()
+
+	testutil.DoRequest(t, router, http.MethodPost, dbPath(bdbID, "schema"),
+		userToken(t, userID),
+		map[string]string{"sql": "CREATE TABLE loaves (id INTEGER PRIMARY KEY, name TEXT)"})
+
+	for _, before := range []string{"rye", "0", "-4"} {
+		status, _ := testutil.DoRequest(t, router, http.MethodGet, dbPath(bdbID, "changes?before="+before),
+			userToken(t, userID), nil)
+		if status != http.StatusBadRequest {
+			t.Errorf("before=%s: status = %d, want %d", before, status, http.StatusBadRequest)
+		}
 	}
 }
 
