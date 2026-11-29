@@ -197,3 +197,72 @@ func TestDiffLines_GivesUpOnTextsTooFarApart(t *testing.T) {
 		t.Errorf("DiffLines compared two texts %d lines apart: %d lines", 2*maxDiffSteps, len(lines))
 	}
 }
+
+// TestDiffHunks checks how the changes of a comparison are gathered: each with the kept lines around it, at the
+// position it has in each text, two close changes in one hunk and two distant ones apart.
+func TestDiffHunks(t *testing.T) {
+	recipe := steps(20)
+	edit := func(change func(lines []string) []string) []DiffLine {
+		lines, ok := DiffLines(strings.Join(recipe, "\n"), strings.Join(change(slices.Clone(recipe)), "\n"))
+		if !ok {
+			t.Fatal("DiffLines gave up")
+		}
+		return lines
+	}
+
+	t.Run("a change with the lines around it", func(t *testing.T) {
+		hunks := DiffHunks(edit(func(lines []string) []string {
+			lines[9] = "rest the dough"
+			return lines
+		}), 2)
+		if len(hunks) != 1 || hunks[0].OldStart != 8 || hunks[0].NewStart != 8 {
+			t.Fatalf("hunks = %+v, want one starting at line 8 of both texts", hunks)
+		}
+		want := []string{" step 8", " step 9", "-step 10", "+rest the dough", " step 11", " step 12"}
+		if got := patch(hunks[0].Lines); !slices.Equal(got, want) {
+			t.Errorf("hunk = %q, want %q", got, want)
+		}
+	})
+
+	t.Run("a change at the start has no line before it", func(t *testing.T) {
+		hunks := DiffHunks(edit(func(lines []string) []string {
+			return append([]string{"weigh the flour"}, lines...)
+		}), 2)
+		want := []string{"+weigh the flour", " step 1", " step 2"}
+		if len(hunks) != 1 || hunks[0].OldStart != 1 || hunks[0].NewStart != 1 ||
+			!slices.Equal(patch(hunks[0].Lines), want) {
+			t.Errorf("hunks = %+v, want one from line 1 holding %q", hunks, want)
+		}
+	})
+
+	t.Run("two changes whose kept lines touch share a hunk", func(t *testing.T) {
+		hunks := DiffHunks(edit(func(lines []string) []string {
+			lines[4], lines[8] = "fold", "shape"
+			return lines
+		}), 2)
+		if len(hunks) != 1 || hunks[0].OldStart != 3 || len(hunks[0].Lines) != 11 {
+			t.Errorf("hunks = %+v, want one of 11 lines starting at line 3", hunks)
+		}
+	})
+
+	t.Run("two distant changes are apart, each where its text has it", func(t *testing.T) {
+		hunks := DiffHunks(edit(func(lines []string) []string {
+			lines[14] = "score"
+			return slices.Delete(lines, 2, 3)
+		}), 1)
+		if len(hunks) != 2 {
+			t.Fatalf("hunks = %+v, want two", hunks)
+		}
+		// The line removed by the first hunk shifts the second one up in the new text.
+		if hunks[0].OldStart != 2 || hunks[0].NewStart != 2 || hunks[1].OldStart != 14 || hunks[1].NewStart != 13 {
+			t.Errorf("starts = %d/%d and %d/%d, want 2/2 and 14/13",
+				hunks[0].OldStart, hunks[0].NewStart, hunks[1].OldStart, hunks[1].NewStart)
+		}
+	})
+
+	t.Run("no change gives no hunk", func(t *testing.T) {
+		if hunks := DiffHunks(edit(func(lines []string) []string { return lines }), 3); len(hunks) != 0 {
+			t.Errorf("hunks = %+v, want none", hunks)
+		}
+	})
+}

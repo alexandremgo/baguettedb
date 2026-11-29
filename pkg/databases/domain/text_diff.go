@@ -226,3 +226,48 @@ func removedFirst(lines []DiffLine) []DiffLine {
 	}
 	return lines
 }
+
+// DiffHunk is a passage of a comparison: one change or several close to each other, with the kept lines around them.
+type DiffHunk struct {
+	// OldStart and NewStart are the line numbers, counted from 1, at which the hunk begins in the old and in the new
+	// text. They differ once an earlier hunk has added or removed lines.
+	OldStart, NewStart int
+	Lines              []DiffLine
+}
+
+// DiffHunks gathers the changes of a comparison into hunks: each removed or added line with up to context kept lines
+// before and after it. Changes whose kept lines touch or overlap share a hunk, and the kept lines further from any
+// change are left out. A comparison with no change gives no hunk.
+func DiffHunks(lines []DiffLine, context int) []DiffHunk {
+	// inHunk[i] tells whether line i goes in a hunk: it is a change, or a kept line within context lines of one.
+	inHunk := make([]bool, len(lines))
+	for i, line := range lines {
+		if line.Kind == DiffLineSame {
+			continue
+		}
+		for j := max(i-context, 0); j <= min(i+context, len(lines)-1); j++ {
+			inHunk[j] = true
+		}
+	}
+
+	var hunks []DiffHunk
+	oldLine, newLine := 1, 1
+	open := false
+	for i, line := range lines {
+		if inHunk[i] {
+			if !open {
+				hunks = append(hunks, DiffHunk{OldStart: oldLine, NewStart: newLine})
+			}
+			last := &hunks[len(hunks)-1]
+			last.Lines = append(last.Lines, line)
+		}
+		open = inHunk[i]
+		if line.Kind != DiffLineAdded {
+			oldLine++
+		}
+		if line.Kind != DiffLineRemoved {
+			newLine++
+		}
+	}
+	return hunks
+}
