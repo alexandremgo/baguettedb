@@ -98,6 +98,48 @@ func TestRun_Changes_List(t *testing.T) {
 	}
 }
 
+// TestRun_Changes_List_Batch checks that --batch lists one change alone, named by its full ID or by a prefix of it,
+// that an ID no change has lists nothing and says so, and that a prefix matching no change fails.
+func TestRun_Changes_List_Batch(t *testing.T) {
+	dataDir, _ := newBdbWithPlaces(t)
+
+	_, stdout, _ := runCLI(t, "bdb", "--data-dir", dataDir, "changes", "Places", "--json")
+	var batches []struct {
+		BatchID string `json:"batch_id"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &batches); err != nil || len(batches) != 2 {
+		t.Fatalf("changes --json = %q (%v), want two batches", stdout, err)
+	}
+	insert, create := batches[0].BatchID, batches[1].BatchID
+
+	for _, tt := range []struct {
+		name, batch, want string
+	}{
+		{"a prefix", insert[:8], "INSERT places ×2"},
+		{"a full ID", create, "CREATE TABLE places"},
+	} {
+		code, stdout, stderr := runCLI(t, "bdb", "--data-dir", dataDir, "changes", "Places", "--batch", tt.batch)
+		lines := strings.Split(strings.TrimSuffix(stdout, "\n"), "\n")
+		if code != exitOK || len(lines) != 2 || !strings.Contains(lines[1], tt.want) {
+			t.Errorf("changes --batch with %s = %d %q, stderr %q; want the one line of %q", tt.name, code, stdout,
+				stderr, tt.want)
+		}
+	}
+
+	code, stdout, stderr := runCLI(t, "bdb", "--data-dir", dataDir,
+		"changes", "Places", "--batch", "00000000-0000-4000-8000-000000000000")
+	if code != exitOK || stdout != "" || stderr != "No matching changes in Places.\n" {
+		t.Errorf("changes --batch with an unknown ID = %d %q, stderr %q; want a note on stderr only", code, stdout,
+			stderr)
+	}
+
+	code, stdout, stderr = runCLI(t, "bdb", "--data-dir", dataDir, "changes", "Places", "--batch", "zzzz")
+	if code != exitFailure || stdout != "" || !strings.Contains(stderr, "in Places") {
+		t.Errorf("changes --batch with a prefix of no change = %d %q, stderr %q; want a failure naming the bdb", code,
+			stdout, stderr)
+	}
+}
+
 // TestRun_Changes_UndoRedo checks that changes undo reverses the last change and says so with its batch, that redo
 // re-applies it, that a redo with nothing undone fails, that --anyone undoes the last change too, and that undoing a
 // schema change counts no rows.

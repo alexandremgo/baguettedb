@@ -95,6 +95,7 @@ Lists recent changes (data and schema) in this bdb, grouped by batch. By default
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `bdb_id` | string | yes | Bdb ID |
+| `batch_id` | string | no | UUID — returns one change alone: the entries of the batch with this ID |
 | `kind` | string | no | 'DML' for data changes, 'DDL' for schema changes; omit to return both |
 | `limit` | string | no | Max number of entries to return (default 20, max 100) |
 | `table_name` | string | no | Filter to a single table (DML target or DDL object name) |

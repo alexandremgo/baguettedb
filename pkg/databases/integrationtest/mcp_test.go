@@ -221,6 +221,46 @@ func TestMCP_ListChanges_KindFilter(t *testing.T) {
 	}
 }
 
+// TestMCP_ListChanges_ByBatch verifies that list_changes with a batch_id returns that change alone, and refuses a
+// value that is not an ID.
+func TestMCP_ListChanges_ByBatch(t *testing.T) {
+	truncateAll(t)
+	userID := uuid.New().String()
+	bdbID := uuid.New().String()
+	c := setupMCPClient(t, userID)
+
+	callTool(t, c, "execute_schema", map[string]any{
+		"bdb_id": bdbID,
+		"sql":    "CREATE TABLE loaves (id INTEGER PRIMARY KEY, name TEXT)",
+	})
+	first := parseToolJSON(t, callTool(t, c, "execute_data", map[string]any{
+		"bdb_id": bdbID,
+		"sql":    "INSERT INTO loaves (name) VALUES ('rye'), ('spelt')",
+	}))
+	callTool(t, c, "execute_data", map[string]any{
+		"bdb_id": bdbID,
+		"sql":    "INSERT INTO loaves (name) VALUES ('seeded')",
+	})
+	batchID, _ := first["batch_id"].(string)
+	if batchID == "" {
+		t.Fatalf("the insert's answer carries no batch_id: %v", first)
+	}
+
+	listed := parseToolJSON(t, callTool(t, c, "list_changes", map[string]any{"bdb_id": bdbID, "batch_id": batchID}))
+	batches := listed["batches"].([]any)
+	if len(batches) != 1 {
+		t.Fatalf("batch_id filter returned %d batches, want 1", len(batches))
+	}
+	batch := batches[0].(map[string]any)
+	if entries := batch["entries"].([]any); batch["batch_id"] != batchID || len(entries) != 2 {
+		t.Errorf("batch = %v with %d entries, want %s with its 2 rows", batch["batch_id"], len(entries), batchID)
+	}
+
+	if bad := callTool(t, c, "list_changes", map[string]any{"bdb_id": bdbID, "batch_id": "rye"}); !bad.IsError {
+		t.Error("a batch_id that is not an ID must produce an error")
+	}
+}
+
 // --- MCP tool execution tests ---
 
 func TestMCP_ExecuteSchema_CreateTable(t *testing.T) {

@@ -1651,6 +1651,59 @@ func TestListChanges_FilterByTable(t *testing.T) {
 	}
 }
 
+// TestListChanges_FilterByBatch verifies that batch_id returns one change alone, with every entry it wrote, that an
+// ID no change has returns none, and that a value that is not an ID is refused.
+func TestListChanges_FilterByBatch(t *testing.T) {
+	truncateAll(t)
+	router := setupRouter(t)
+	userID := uuid.New().String()
+	bdbID := uuid.New().String()
+
+	testutil.DoRequest(t, router, http.MethodPost, dbPath(bdbID, "schema"),
+		userToken(t, userID),
+		map[string]string{"sql": "CREATE TABLE loaves (id INTEGER PRIMARY KEY, name TEXT, grams INTEGER)"})
+	testutil.DoRequest(t, router, http.MethodPost, dbPath(bdbID, "data"),
+		userToken(t, userID),
+		map[string]string{"sql": "INSERT INTO loaves (name, grams) VALUES ('rye', 800), ('spelt', 750)"})
+	_, weighed := testutil.DoRequest(t, router, http.MethodPost, dbPath(bdbID, "data"),
+		userToken(t, userID),
+		map[string]string{"sql": "UPDATE loaves SET grams = grams + 50"})
+	testutil.DoRequest(t, router, http.MethodPost, dbPath(bdbID, "data"),
+		userToken(t, userID),
+		map[string]string{"sql": "INSERT INTO loaves (name, grams) VALUES ('seeded', 900)"})
+	batchID, _ := weighed["batch_id"].(string)
+	if batchID == "" {
+		t.Fatalf("the update's response carries no batch_id: %v", weighed)
+	}
+
+	_, resp := testutil.DoRequest(t, router, http.MethodGet, dbPath(bdbID, "changes?batch_id="+batchID),
+		userToken(t, userID), nil)
+	batches := resp["batches"].([]any)
+	if len(batches) != 1 {
+		t.Fatalf("batch_id filter returned %d batches, want 1", len(batches))
+	}
+	batch := batches[0].(map[string]any)
+	if entries := batch["entries"].([]any); batch["batch_id"] != batchID || len(entries) != 2 {
+		t.Errorf("batch = %v with %d entries, want %s with the 2 rows it updated", batch["batch_id"], len(entries),
+			batchID)
+	}
+	if _, more := resp["next_before"]; more {
+		t.Errorf("next_before = %v, want none: the change is whole", resp["next_before"])
+	}
+
+	_, resp = testutil.DoRequest(t, router, http.MethodGet, dbPath(bdbID, "changes?batch_id="+uuid.New().String()),
+		userToken(t, userID), nil)
+	if batches := resp["batches"].([]any); len(batches) != 0 {
+		t.Errorf("an unknown batch_id returned %d batches, want none", len(batches))
+	}
+
+	status, _ := testutil.DoRequest(t, router, http.MethodGet, dbPath(bdbID, "changes?batch_id=rye"),
+		userToken(t, userID), nil)
+	if status != http.StatusBadRequest {
+		t.Errorf("batch_id=rye: status = %d, want %d", status, http.StatusBadRequest)
+	}
+}
+
 func TestListChanges_Limit(t *testing.T) {
 	truncateAll(t)
 	router := setupRouter(t)

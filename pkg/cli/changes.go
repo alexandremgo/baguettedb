@@ -51,7 +51,7 @@ func newChangesListCmd(flags *globalFlags, open localOpener) *cobra.Command {
 					return writeJSON(cmd.OutOrStdout(), toChangeBatchesJSON(batches))
 				}
 				if len(batches) == 0 {
-					if filter.Table != "" || filter.Kind != "" || filter.Mine {
+					if filter.Table != "" || filter.Kind != "" || filter.Mine || filter.Batch != "" {
 						cmd.PrintErrf("No matching changes in %s.\n", b.Name)
 						return nil
 					}
@@ -74,6 +74,7 @@ func newChangesListCmd(flags *globalFlags, open localOpener) *cobra.Command {
 	f.StringVar(&filter.Table, "table", "", "only the changes to this table or schema object")
 	f.StringVar(&filter.Kind, "kind", "", "only data (row) or schema changes")
 	f.BoolVar(&filter.Mine, "mine", false, "only your own changes")
+	f.StringVar(&filter.Batch, "batch", "", "only the change with this batch ID, or a prefix of it")
 	f.IntVar(&filter.Limit, "limit", 0, "show at most this many changes (default 20)")
 	f.BoolVar(&asJSON, "json", false, "print the changes as JSON, with every entry and its values")
 	return cmd

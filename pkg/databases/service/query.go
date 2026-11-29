@@ -714,18 +714,28 @@ func toInt64(v domain.TypedValue) int64 {
 	return 0
 }
 
-// ListChanges returns one page of _change_log entries grouped by batch, newest first. Reads the unified _change_log
-// table and returns both DML and DDL entries. Filters compose: an empty kind returns both; tableName narrows to a
-// single table (DML rows + DDL rows whose object_name matches); filterUserID narrows to one author.
+// ChangeFilter narrows a listing of the change log. Its fields compose, and a field left at its zero value does not
+// narrow the listing.
+type ChangeFilter struct {
+	// Kind keeps the changes to rows (DML) or to the schema (DDL).
+	Kind domain.ChangeKind
+	// TableName keeps the changes to one table: to its rows, and to the schema object of that name.
+	TableName string
+	// UserID keeps the changes one member made.
+	UserID *uuid.UUID
+	// BatchID keeps the entries of one change: what one write, undo, redo or revert did.
+	BatchID string
+}
+
+// ListChanges returns one page of _change_log entries grouped by batch, newest first, those filter keeps. Reads the
+// unified _change_log table and returns both DML and DDL entries.
 //
 // limit caps the page's entries (default 20, max 100). before, when positive, starts the page at the entries older
 // than that ID: a page's NextBefore, to read the one that follows it.
 func (s *QueryService) ListChanges(
 	ctx context.Context,
 	userID, bdbID uuid.UUID,
-	kind domain.ChangeKind,
-	tableName string,
-	filterUserID *uuid.UUID,
+	filter ChangeFilter,
 	limit int,
 	before int64,
 ) (*domain.ListChangesResult, error) {
@@ -733,7 +743,7 @@ func (s *QueryService) ListChanges(
 		trace.WithAttributes(
 			attribute.String("user.id", userID.String()),
 			attribute.String("bdb.id", bdbID.String()),
-			attribute.String("kind", string(kind)),
+			attribute.String("kind", string(filter.Kind)),
 		),
 	)
 	defer span.End()
@@ -751,18 +761,22 @@ func (s *QueryService) ListChanges(
 
 	conditions := []string{}
 	args := []domain.TypedValue{}
-	if kind != "" {
+	if filter.Kind != "" {
 		conditions = append(conditions, "kind = ?")
-		args = append(args, domain.TextValue(string(kind)))
+		args = append(args, domain.TextValue(string(filter.Kind)))
 	}
-	if tableName != "" {
+	if filter.TableName != "" {
 		// DML rows use table_name; DDL rows use object_name. Match either.
 		conditions = append(conditions, "(table_name = ? OR object_name = ?)")
-		args = append(args, domain.TextValue(tableName), domain.TextValue(tableName))
+		args = append(args, domain.TextValue(filter.TableName), domain.TextValue(filter.TableName))
 	}
-	if filterUserID != nil {
+	if filter.UserID != nil {
 		conditions = append(conditions, "changed_by = ?")
-		args = append(args, domain.TextValue(filterUserID.String()))
+		args = append(args, domain.TextValue(filter.UserID.String()))
+	}
+	if filter.BatchID != "" {
+		conditions = append(conditions, "batch_id = ?")
+		args = append(args, domain.TextValue(filter.BatchID))
 	}
 	if before > 0 {
 		conditions = append(conditions, "id < ?")

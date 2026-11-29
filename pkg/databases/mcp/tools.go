@@ -107,6 +107,8 @@ func registerTools(
 				mcplib.Description("Filter to a single table (DML target or DDL object name)")),
 			mcplib.WithString("user_id",
 				mcplib.Description("UUID — scopes results to changes by this user; omit to return all users")),
+			mcplib.WithString("batch_id",
+				mcplib.Description("UUID — returns one change alone: the entries of the batch with this ID")),
 			mcplib.WithString("limit",
 				mcplib.Description("Max number of entries to return (default 20, max 100)")),
 		),
@@ -407,7 +409,15 @@ func listChangesHandler(querySvc *service.QueryService, logger zerolog.Logger) m
 			}
 		}
 
-		result, err := querySvc.ListChanges(ctx, userID, bdbID, kind, tableName, filterUserID, limit, 0)
+		batchID, _ := args["batch_id"].(string)
+		if batchID != "" {
+			if _, parseErr := uuid.Parse(batchID); parseErr != nil {
+				return mcplib.NewToolResultError(fmt.Sprintf("invalid batch_id: %v", parseErr)), nil
+			}
+		}
+
+		filter := service.ChangeFilter{Kind: kind, TableName: tableName, UserID: filterUserID, BatchID: batchID}
+		result, err := querySvc.ListChanges(ctx, userID, bdbID, filter, limit, 0)
 		if err != nil {
 			logger.Error().Err(err).Str("user_id", userID.String()).Str("bdb_id", bdbID.String()).
 				Msg("MCP list_changes failed")

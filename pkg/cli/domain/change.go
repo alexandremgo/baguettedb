@@ -59,12 +59,14 @@ type ChangeEntry struct {
 	Statement string
 }
 
-// ChangeFilter narrows a change listing: to one table, one kind of change, the caller's own changes, and at most
-// Limit batches (0 for a default).
+// ChangeFilter narrows a change listing: to one table, one kind of change, the caller's own changes, one batch, and
+// at most Limit batches (0 for a default).
 type ChangeFilter struct {
 	Table string
 	Kind  string
 	Mine  bool
+	// Batch names one batch: its full ID, or a prefix of it matching one of the bdb's recent changes.
+	Batch string
 	Limit int
 }
 

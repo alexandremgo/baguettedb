@@ -186,6 +186,7 @@ func (h *Handler) ExecuteSchema(w http.ResponseWriter, r *http.Request) {
 //   - kind (optional): "DML" or "DDL"; omit to return both
 //   - table_name (optional): scope to one table (matches DML.table_name or DDL.object_name)
 //   - user_id (optional): scope to changes by this user; omit to return the full audit view
+//   - batch_id (optional): scope to the entries of one change
 //   - limit (optional, default 20, max 100): the most entries one page holds
 //   - before (optional): a previous page's next_before, to read the page that follows it
 //
@@ -222,6 +223,14 @@ func (h *Handler) ListChanges(w http.ResponseWriter, r *http.Request) {
 		filterUserID = &parsed
 	}
 
+	batchID := r.URL.Query().Get("batch_id")
+	if batchID != "" {
+		if _, err := uuid.Parse(batchID); err != nil {
+			httputil.RespondJSON(w, http.StatusBadRequest, errorResponse{Error: "invalid batch_id query parameter"})
+			return
+		}
+	}
+
 	limit := 20
 	if limitStr := r.URL.Query().Get("limit"); limitStr != "" {
 		if parsed, err := strconv.Atoi(limitStr); err == nil {
@@ -239,7 +248,8 @@ func (h *Handler) ListChanges(w http.ResponseWriter, r *http.Request) {
 		before = parsed
 	}
 
-	result, err := h.querySvc.ListChanges(r.Context(), userID, bdbID, kind, tableName, filterUserID, limit, before)
+	filter := service.ChangeFilter{Kind: kind, TableName: tableName, UserID: filterUserID, BatchID: batchID}
+	result, err := h.querySvc.ListChanges(r.Context(), userID, bdbID, filter, limit, before)
 	if err != nil {
 		h.respondQueryError(w, userID, err)
 		return
