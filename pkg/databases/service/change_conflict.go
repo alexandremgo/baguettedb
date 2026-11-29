@@ -222,8 +222,8 @@ func (s *QueryService) rowStillAsRecorded(
 }
 
 // conflictValue spells a recorded or live column value for a conflict's reason: NULL for a missing value, text quoted,
-// a number in its shortest form whatever its recorded spelling (a recorded 7.0 reads 7, as the live 7 does), and a
-// blob by its size.
+// a number in its shortest form whatever its recorded spelling (a recorded 7.0 reads 7, as the live 7 does), a blob by
+// its size, and a recorded JSON array or object as its JSON text.
 func conflictValue(v any) string {
 	switch v := v.(type) {
 	case nil:
@@ -245,6 +245,11 @@ func conflictValue(v any) string {
 	case []byte:
 		return fmt.Sprintf("<blob, %d bytes>", len(v))
 	default:
+		if domain.IsRecordedJSON(v) {
+			if text, err := domain.RecordedJSONText(v); err == nil {
+				return text
+			}
+		}
 		return fmt.Sprint(v)
 	}
 }

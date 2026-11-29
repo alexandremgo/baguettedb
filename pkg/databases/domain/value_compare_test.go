@@ -30,6 +30,21 @@ func TestValuesEqual(t *testing.T) {
 		{"text vs number is a storage-class change", "1", json.Number("1"), false},
 		{"bytes vs text of the same bytes", []byte("hi"), "hi", true},
 		{"bytes vs different text", []byte("hi"), "ho", false},
+		{"text holding the recorded array", `["dark","seeded"]`, []any{"dark", "seeded"}, true},
+		{"text holding the recorded array, spaced otherwise", `[ "dark", "seeded" ]`, []any{"dark", "seeded"}, true},
+		{"text holding another array", `["dark"]`, []any{"dark", "seeded"}, false},
+		{"text holding the recorded array in another order", `["seeded","dark"]`, []any{"dark", "seeded"}, false},
+		{
+			"text holding the recorded object, keys in another order",
+			`{"hydration":0.75,"grain":"spelt"}`,
+			map[string]any{"grain": "spelt", "hydration": json.Number("0.75")},
+			true,
+		},
+		{"text holding an object with another value", `{"grain":"rye"}`, map[string]any{"grain": "spelt"}, false},
+		{"text that is not JSON vs a recorded array", "dark, seeded", []any{"dark", "seeded"}, false},
+		{"text with JSON then more vs a recorded array", `["dark"] and more`, []any{"dark"}, false},
+		{"bytes holding the recorded array", []byte(`["dark"]`), []any{"dark"}, true},
+		{"number vs a recorded array", int64(1), []any{json.Number("1")}, false},
 		{"both null", nil, nil, true},
 		{"null vs text", nil, "x", false},
 		{"integer vs null", int64(0), nil, false},
@@ -48,4 +63,40 @@ func TestValuesEqual(t *testing.T) {
 func inexactThird() float64 {
 	a := 0.1
 	return a + 0.2
+}
+
+// TestRecordedJSONText checks that a recorded array or object is written as compact JSON text, numbers as recorded
+// and markup characters left as they are.
+func TestRecordedJSONText(t *testing.T) {
+	recorded := map[string]any{
+		"grain":     "spelt",
+		"hydration": json.Number("0.75"),
+		"note":      "a <b>bold</b> crust & more",
+		"flours":    []any{"spelt", "rye"},
+	}
+	got, err := RecordedJSONText(recorded)
+	if err != nil {
+		t.Fatalf("RecordedJSONText: %v", err)
+	}
+	want := `{"flours":["spelt","rye"],"grain":"spelt","hydration":0.75,"note":"a <b>bold</b> crust & more"}`
+	if got != want {
+		t.Errorf("text = %s, want %s", got, want)
+	}
+	if !ValuesEqual(got, recorded) {
+		t.Errorf("the text written back does not equal the value it was written from")
+	}
+}
+
+// TestIsRecordedJSON checks which recorded values stand for JSON text: arrays and objects, never a scalar.
+func TestIsRecordedJSON(t *testing.T) {
+	for _, v := range []any{[]any{}, map[string]any{}} {
+		if !IsRecordedJSON(v) {
+			t.Errorf("IsRecordedJSON(%#v) = false, want true", v)
+		}
+	}
+	for _, v := range []any{nil, "[]", json.Number("1"), true} {
+		if IsRecordedJSON(v) {
+			t.Errorf("IsRecordedJSON(%#v) = true, want false", v)
+		}
+	}
 }

@@ -229,7 +229,8 @@ func sortedKeys(m map[string]any) []string {
 }
 
 // toTypedValue converts a value decoded from the change log's JSON to a TypedValue. A json.Number keeps its storage
-// class: an integral literal becomes INTEGER (exact beyond 2^53), anything else REAL.
+// class: an integral literal becomes INTEGER (exact beyond 2^53), anything else REAL. A JSON array or object goes back
+// as the JSON text it was recorded from.
 func toTypedValue(v any) TypedValue {
 	switch val := v.(type) {
 	case nil:
@@ -250,6 +251,11 @@ func toTypedValue(v any) TypedValue {
 		}
 		return IntegerValue(0)
 	default:
+		if IsRecordedJSON(v) {
+			if text, err := RecordedJSONText(v); err == nil {
+				return TextValue(text)
+			}
+		}
 		return TextValue(fmt.Sprintf("%v", v))
 	}
 }
