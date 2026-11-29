@@ -18,6 +18,7 @@ export {
   Database,
   Ellipsis,
   GripVertical,
+  History,
   Inbox,
   IndentDecrease,
   IndentIncrease,

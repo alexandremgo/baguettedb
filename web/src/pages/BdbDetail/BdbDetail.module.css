@@ -63,26 +63,46 @@
   text-decoration: underline;
 }
 
+/* The tabs scroll sideways inside the bar where they don't fit, so the page keeps its width. The bar's line is an
+   inset shadow: a tab's own bottom border is drawn over it, inside the area the bar clips. */
 .tabBar {
   display: flex;
   gap: var(--space-1);
-  border-bottom: 2px solid var(--color-border);
+  box-shadow: inset 0 -2px 0 var(--color-border);
   margin-bottom: var(--space-6);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tabBar::-webkit-scrollbar {
+  display: none;
 }
 
 .tab {
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   gap: var(--space-1-5);
   padding: var(--space-2) var(--space-4);
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
+  white-space: nowrap;
   color: var(--color-text-secondary);
   background: none;
   border: none;
   border-bottom: 2px solid transparent;
-  margin-bottom: -2px;
   cursor: pointer;
+}
+
+.tab svg {
+  flex-shrink: 0;
+}
+
+/* On a phone a tab is its word alone. */
+@media (max-width: 640px) {
+  .tab svg {
+    display: none;
+  }
 }
 
 .tab:hover {

@@ -20,11 +20,14 @@ export interface RequestOptions {
 
 export class ApiError extends Error {
   status: number;
+  /** The error response's JSON body, when it had one: some refusals say more than a message. */
+  body?: unknown;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, body?: unknown) {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.body = body;
   }
 }
 
@@ -97,13 +100,15 @@ async function request<T>(
 
   if (!res.ok) {
     let message = `Request failed with status ${res.status}`;
+    let errorBody: unknown;
     try {
       const err: ApiErrorResponse = await res.json();
       message = err.error;
+      errorBody = err;
     } catch {
       // Response body wasn't JSON
     }
-    throw new ApiError(res.status, message);
+    throw new ApiError(res.status, message, errorBody);
   }
 
   if (res.status === 204) {
