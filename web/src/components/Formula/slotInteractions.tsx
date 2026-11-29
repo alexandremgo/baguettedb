@@ -125,7 +125,7 @@ export function useSlotInteractions({
       {
         onSuccess: (res) => {
           const batchId = res.batch_id;
-          toast("Item deleted", "default", 6000, {
+          toast("Item deleted", "success", 6000, {
             label: "Undo",
             onClick: () => {
               if (batchId) {

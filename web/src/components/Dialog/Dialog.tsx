@@ -1,6 +1,7 @@
 /** Modal dialog using the native <dialog> element. Closes on backdrop click or Escape. */
 
 import { type ReactNode, useEffect, useRef } from "react";
+import { registerOpenDialog } from "./openDialogs";
 import styles from "./Dialog.module.css";
 
 interface DialogProps {
@@ -35,6 +36,10 @@ export function Dialog({ open, onClose, title, children, className, canClose, fi
     } else if (!open && dialog.open) {
       dialog.close();
     }
+  }, [open]);
+
+  useEffect(() => {
+    if (open && dialogRef.current) return registerOpenDialog(dialogRef.current);
   }, [open]);
 
   return (

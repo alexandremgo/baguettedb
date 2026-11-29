@@ -79,7 +79,7 @@ export function useCellWrites({
     // A promise per save, where the mutation's own callbacks would only answer the latest of several in flight.
     const res = await run.mutateAsync({ ref: editAction.id, data: { params } });
     const batchId = res.batch_id;
-    toast("Saved", "default", 6000, {
+    toast("Saved", "success", 6000, {
       label: "Undo",
       onClick: () => {
         if (batchId) {

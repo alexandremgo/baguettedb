@@ -4,77 +4,106 @@
   right: var(--space-6);
   display: flex;
   flex-direction: column;
+  align-items: flex-end;
   gap: var(--space-2);
   z-index: 1000;
   pointer-events: none;
 }
 
+/* A toast is a small card of the app: its surface and border, a mark saying what kind of news it is, and the
+   action, when it has one, in the accent colour. */
 .toast {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
+  gap: var(--space-2);
+  max-width: min(28rem, calc(100vw - var(--space-6) * 2));
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  color: var(--color-text);
   box-shadow: var(--shadow-lg);
   font-size: var(--text-sm);
   pointer-events: auto;
+}
+
+.entering {
   animation: slideIn var(--duration-normal) ease-out;
 }
 
-.default {
-  background-color: var(--color-text);
-  color: var(--color-surface);
+.icon {
+  flex-shrink: 0;
+  color: var(--color-text-secondary);
 }
 
-.success {
-  background-color: var(--color-success);
-  color: white;
+.success .icon {
+  color: var(--color-success-text);
 }
 
-.error {
-  background-color: var(--color-destructive);
-  color: white;
+.error .icon,
+.error .message {
+  color: var(--color-destructive-text);
+}
+
+.message {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .action {
   flex-shrink: 0;
-  font-size: var(--text-sm);
-  font-weight: var(--font-weight-semibold, 600);
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
+  margin-left: var(--space-1);
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-sm);
+  color: var(--color-primary-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
   transition: background-color var(--duration-fast);
 }
 
 .action:hover {
-  background-color: rgb(255 255 255 / 15%);
+  background-color: var(--color-primary-subtle);
 }
 
 .dismiss {
   flex-shrink: 0;
-  width: 20px;
-  height: 20px;
   display: flex;
   align-items: center;
   justify-content: center;
+  width: 24px;
+  height: 24px;
   border-radius: var(--radius-sm);
-  font-size: var(--text-base);
-  opacity: 0.7;
-  transition: opacity var(--duration-fast);
+  color: var(--color-text-tertiary);
+  transition: color var(--duration-fast),
+    background-color var(--duration-fast);
 }
 
 .dismiss:hover {
-  opacity: 1;
+  background-color: var(--color-surface-hover);
+  color: var(--color-text);
+}
+
+/* On a phone the toasts run the width of the screen, clear of its bottom edge. */
+@media (max-width: 640px) {
+  .container {
+    left: var(--space-4);
+    right: var(--space-4);
+    bottom: max(var(--space-4), env(safe-area-inset-bottom));
+    align-items: stretch;
+  }
+
+  .toast {
+    max-width: none;
+  }
+
+  .message {
+    flex: 1;
+  }
 }
 
 @keyframes slideIn {
   from {
-    transform: translateX(100%);
+    transform: translateY(var(--space-2));
     opacity: 0;
-  }
-  to {
-    transform: translateX(0);
-    opacity: 1;
   }
 }

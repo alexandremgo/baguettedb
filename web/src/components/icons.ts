@@ -12,6 +12,7 @@ export {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  CircleAlert,
   Columns3,
   Copy,
   Database,
