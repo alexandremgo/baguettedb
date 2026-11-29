@@ -38,6 +38,9 @@ interface FormulaParamFormProps {
   /** Renders boolean params as a toggle switch instead of a checkbox — for filter bars, where a
    *  boolean is a mode; forms that submit a value keep the checkbox default. */
   booleanControl?: "checkbox" | "switch";
+  /** Lets the form take the height its container gives it, its long-text fields sharing the room the others
+   *  leave. */
+  fillLongText?: boolean;
   /** The name each param shows under, given its real name. A form opened from a view passes the view's own
    *  naming, so a field reads like the column it fills; absent, a name is turned into words. */
   labelFor?: (name: string) => string;
@@ -51,11 +54,12 @@ export function FormulaParamForm({
   seededSelects,
   selectionRowId,
   booleanControl,
+  fillLongText,
   labelFor = humanizeColumnName,
   onChange,
 }: FormulaParamFormProps) {
   return (
-    <div className={styles.form}>
+    <div className={[styles.form, fillLongText ? styles.formFill : ""].filter(Boolean).join(" ")}>
       {visibleParams(params, values).map((param) => (
         <ParamField
           key={param.name}
@@ -66,6 +70,7 @@ export function FormulaParamForm({
           hideBlankOption={seededSelects?.has(param.name) ?? false}
           selectionRowId={selectionRowId}
           booleanControl={booleanControl}
+          fill={fillLongText === true && isLongTextParam(param)}
           scopeValues={scopeRawValues(param, params, values)}
           onChange={(value) => onChange(param.name, value)}
           // A pick's fills land on the siblings as their new raw values, one change per sibling;
@@ -92,6 +97,8 @@ interface ParamFieldProps {
   hideBlankOption: boolean;
   selectionRowId?: number | null;
   booleanControl?: "checkbox" | "switch";
+  /** The field takes a share of the room its form has left, its control filling it. */
+  fill?: boolean;
   scopeValues?: Record<string, string>;
   onChange: (value: ParamFieldValue) => void;
   /** Receives a lookup pick's fill values, keyed by sibling param name. */
@@ -106,6 +113,7 @@ function ParamField({
   hideBlankOption,
   selectionRowId,
   booleanControl,
+  fill,
   scopeValues,
   onChange,
   onFill,
@@ -136,7 +144,7 @@ function ParamField({
   }
 
   return (
-    <div className={styles.field}>
+    <div className={[styles.field, fill ? styles.fieldFill : ""].filter(Boolean).join(" ")}>
       <div className={styles.labelRow}>
         <label className={styles.label} htmlFor={param.type === "group" ? undefined : inputId}>
           {label}
@@ -165,6 +173,7 @@ function ParamField({
           hideBlankOption={hideBlankOption}
           selectionRowId={selectionRowId}
           scopeValues={scopeValues}
+          fill={fill}
           onChange={(raw) => onChange({ ...field, raw })}
           onValuesChange={(values) => onChange({ ...field, values })}
           onFill={onFill}
@@ -206,6 +215,8 @@ interface FieldControlProps {
   autoComplete?: string;
   /** Gives a long-text control the focus as it appears. */
   autoFocus?: boolean;
+  /** Lets a long-text control take the height its container gives it. */
+  fill?: boolean;
   /** The current values of the lookup's scope siblings (sibling param name → normalized raw), from
    *  scopeRawValues; each entry narrows the options query, and changing one re-fetches the page. */
   scopeValues?: Record<string, string>;
@@ -244,6 +255,7 @@ export function FieldControl({
   enterKeyHint,
   autoComplete,
   autoFocus,
+  fill,
   onChange,
   onValuesChange,
   onFill,
@@ -370,6 +382,7 @@ export function FieldControl({
         ariaLabel={label}
         placeholder={`${label}${param.optional ? " (optional)" : ""}`}
         compact={compactMarkdownEditor}
+        fill={fill}
         autoFocus={autoFocus}
         onChange={onChange}
       />
@@ -379,7 +392,7 @@ export function FieldControl({
     return (
       <textarea
         id={id}
-        className={styles.textarea}
+        className={[styles.textarea, fill ? styles.textareaFill : ""].filter(Boolean).join(" ")}
         rows={rows}
         value={value}
         autoFocus={autoFocus}

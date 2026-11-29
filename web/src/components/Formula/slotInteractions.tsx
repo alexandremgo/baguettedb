@@ -14,6 +14,7 @@ import { Dialog } from "../Dialog";
 import type { MenuItem } from "../Menu";
 import { useToast } from "../Toast";
 import { useRevertChangeBatch, useRunFormula } from "../../hooks/useFormulas";
+import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { columnPresentation } from "../../utils/columnDisplay";
 import { clearDraft } from "../../utils/drafts";
 import { isDestructive, promptParamsOf, selectionParams } from "./actions";
@@ -357,6 +358,11 @@ export function useSlotInteractions({
   // hidden one doesn't count, since the run doesn't require it while its condition is off.
   const missingDialogRequired = missingVisibleRequired(dialogParams, fields);
 
+  // On a screen with room, a long-text dialog is tall and its editor fills it; a phone gets the full-screen sheet,
+  // which scrolls as one.
+  const roomy = useMediaQuery("(min-width: 641px)");
+  const fillsHeight = draft !== null && roomy;
+
   const dialogNode: ReactNode = (
     <Dialog
       open={dialog !== null}
@@ -368,10 +374,11 @@ export function useSlotInteractions({
       }}
       title={dialog ? formulaTitle(dialog.action) : ""}
       className={draft ? styles.longTextDialog : undefined}
+      fillHeight={fillsHeight}
     >
       {dialog && (
         <div
-          className={styles.dialogForm}
+          className={[styles.dialogForm, fillsHeight ? styles.dialogFormFill : ""].filter(Boolean).join(" ")}
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
               e.preventDefault();
@@ -434,6 +441,7 @@ export function useSlotInteractions({
               values={fields}
               seededSelects={dialog.seededSelects}
               selectionRowId={dialog.rowId}
+              fillLongText={fillsHeight}
               labelFor={labelFor}
               onChange={(name, value) =>
                 setFields((prev) => ({ ...prev, [name]: value }))

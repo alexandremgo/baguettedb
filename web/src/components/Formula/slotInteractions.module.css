@@ -21,13 +21,35 @@
   margin-top: var(--space-4);
 }
 
-/* A dialog holding long text: wide enough for prose, with the editor taking most of the height. */
+/* A dialog holding long text: wide enough for prose and, on a screen with room, most of the window's height, the
+   editor taking all of it the other fields leave. */
 dialog.longTextDialog {
   max-width: min(920px, 92vw);
-  --md-editor-min-height: 30vh;
-  /* Leaves room for the dialog's header, sibling fields, the editor's toolbar and the buttons, so the dialog itself
-     rarely scrolls. */
-  --md-editor-max-height: max(12rem, calc(100vh - 26.5rem));
+}
+
+@media (min-width: 641px) {
+  dialog.longTextDialog {
+    height: min(90vh, 64rem);
+    --md-editor-min-height: 0px;
+  }
+}
+
+/* The form of a dialog whose body is a column to fill: it takes the room and hands it to its fields, and is never
+   shorter than they need, so a form too tall for the dialog scrolls the body instead of spilling over its buttons. */
+.dialogFormFill {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Its buttons stay at the bottom of the dialog when the body scrolls. They reach down over the body's own padding,
+   so they sit the same whether stuck or not. */
+.dialogFormFill .dialogActions {
+  position: sticky;
+  bottom: calc(var(--space-6) * -1);
+  margin-bottom: calc(var(--space-6) * -1);
+  padding: var(--space-3) 0 var(--space-6);
+  background-color: var(--color-surface);
 }
 
 .unsavedText {

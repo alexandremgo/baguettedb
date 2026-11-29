@@ -188,6 +188,29 @@
   }
 }
 
+/* An editor given its height by its container: the frame, the editor inside it and its text area each take the
+   room left to them, and the text scrolls inside. */
+.fill {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.fill .host,
+.fill .loading {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.fill :global(.cm-editor) {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+
 /* A compact form shows its toolbar only while the editor has the focus, which a press on a toolbar button leaves in
    place. Nothing may move when it comes and goes: text shifting under a pressed pointer gets selected, and a
    button shifting away from one misses its click. So the toolbar lies over a band kept free at the bottom of the

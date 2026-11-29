@@ -13,9 +13,12 @@ interface DialogProps {
    *  open, e.g. while it holds unsaved input. A browser may still force the close on a repeated Escape, so
    *  onClose can fire regardless. */
   canClose?: () => boolean;
+  /** For a dialog given a height through className: its body takes the room the header leaves, as a column its
+   *  content can share out, and scrolls when that content needs more. */
+  fillHeight?: boolean;
 }
 
-export function Dialog({ open, onClose, title, children, className, canClose }: DialogProps) {
+export function Dialog({ open, onClose, title, children, className, canClose, fillHeight }: DialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   function dismiss() {
@@ -37,7 +40,7 @@ export function Dialog({ open, onClose, title, children, className, canClose }: 
   return (
     <dialog
       ref={dialogRef}
-      className={[styles.dialog, className ?? ""].filter(Boolean).join(" ")}
+      className={[styles.dialog, fillHeight ? styles.fillHeight : "", className ?? ""].filter(Boolean).join(" ")}
       onClose={(e) => {
         // React's synthetic onClose propagates up the component tree (the native close event does
         // not bubble), so a nested dialog closing — e.g. an action dialog inside an interactive

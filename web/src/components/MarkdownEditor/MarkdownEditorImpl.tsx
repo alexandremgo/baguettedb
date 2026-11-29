@@ -21,6 +21,7 @@ import { EditorToolbar, type ToolbarCommand, type ToolbarState } from "./EditorT
 import { livePreview, markdownShortcuts, openLinkOnModClick } from "./livePreview";
 import { listNesting, toggleTask, toggleWrap } from "./markdownCommands";
 import { tablePreview } from "./tablePreview";
+import styles from "./MarkdownEditor.module.css";
 
 export interface MarkdownEditorImplProps {
   id?: string;
@@ -151,7 +152,7 @@ export default function MarkdownEditorImpl({
   return (
     <>
       <EditorToolbar state={toolbar} onCommand={runCommand} />
-      <div ref={hostRef} />
+      <div ref={hostRef} className={styles.host} />
     </>
   );
 }

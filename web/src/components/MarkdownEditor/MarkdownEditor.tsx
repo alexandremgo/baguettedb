@@ -13,11 +13,14 @@ const MarkdownEditorImpl = lazy(() => import("./MarkdownEditorImpl"));
 interface MarkdownEditorProps extends MarkdownEditorImplProps {
   /** A few lines tall rather than a writing surface, for a form that is always on the page. */
   compact?: boolean;
+  /** Takes the height its container gives it, scrolling its text inside, where it otherwise sizes to its text. */
+  fill?: boolean;
 }
 
-export function MarkdownEditor({ compact, ...props }: MarkdownEditorProps) {
+export function MarkdownEditor({ compact, fill, ...props }: MarkdownEditorProps) {
+  const classes = [styles.editor, compact ? styles.compact : "", fill ? styles.fill : ""];
   return (
-    <div className={[styles.editor, compact ? styles.compact : ""].filter(Boolean).join(" ")}>
+    <div className={classes.filter(Boolean).join(" ")}>
       <Suspense fallback={<div className={styles.loading} aria-busy="true" />}>
         <MarkdownEditorImpl {...props} />
       </Suspense>

@@ -10,6 +10,23 @@
   gap: var(--space-1);
 }
 
+/* A form given a height: it takes the room there is and never less than its fields need, and its long-text fields
+   share what the others leave, never squeezed under a few lines. */
+.formFill {
+  flex: 1 0 auto;
+}
+
+.fieldFill {
+  flex: 1 0 12rem;
+  min-height: 0;
+}
+
+.textareaFill {
+  flex: 1;
+  min-height: 0;
+  resize: none;
+}
+
 /* Type-aware control widths: the field (and its label row) runs the form's width, while the control
    caps at what its content can be — a "--:--" time stretched across the page reads as broken, and the
    size doubles as affordance. Free text and textareas stay uncapped. */
