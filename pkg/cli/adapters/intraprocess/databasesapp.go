@@ -179,7 +179,8 @@ func executeError(err error) error {
 	return err
 }
 
-// toQueryResult converts the databases app's result of a statement, undo, redo or revert.
+// toQueryResult converts the databases app's result of a statement, undo, redo or revert. The values of the rows that
+// it changed are reduced to what changed, as reduceChangeValues describes.
 func toQueryResult(r *dbdomain.QueryResult) domain.QueryResult {
 	result := domain.QueryResult{
 		Columns:               make([]domain.Column, len(r.Columns)),
@@ -201,9 +202,10 @@ func toQueryResult(r *dbdomain.QueryResult) domain.QueryResult {
 		result.Rows[i] = values
 	}
 	for i, ar := range r.AffectedRows {
+		oldValues, newValues := reduceChangeValues(ar.Operation, ar.OldValues, ar.NewValues)
 		result.AffectedRows[i] = domain.AffectedRow{
 			TableName: ar.TableName, RowID: ar.RowID, Operation: ar.Operation,
-			OldValues: ar.OldValues, NewValues: ar.NewValues,
+			OldValues: oldValues, NewValues: newValues,
 		}
 	}
 	return result

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -150,6 +151,49 @@ func TestRun_SQL_Data(t *testing.T) {
 	if doc.AffectedRowCount == nil || *doc.AffectedRowCount != 1 || doc.BatchID == "" || len(doc.AffectedRows) != 1 ||
 		doc.AffectedRows[0].Operation != "DELETE" || doc.AffectedRows[0].OldValues["name"] != "Paris" {
 		t.Errorf("sql data --json = %q, want one deleted row, Paris, in a batch", stdout)
+	}
+}
+
+// TestRun_SQL_Data_ReducedValues checks the changed rows that sql data --json prints for an update:
+//   - only the columns that changed;
+//   - a short value whole;
+//   - a text of several lines as its length, with its diff in the unified format on the new value.
+func TestRun_SQL_Data_ReducedValues(t *testing.T) {
+	dataDir, _ := newBdbWithPlaces(t)
+
+	steps := make([]string, 40)
+	for i := range steps {
+		steps[i] = "step " + strconv.Itoa(i+1)
+	}
+	note := strings.Join(steps, "\n")
+	runCLI(t, "bdb", "--data-dir", dataDir, "sql", "data", "Places",
+		"UPDATE places SET note = :note WHERE name = 'Paris'", "--param", "note="+note)
+
+	code, stdout, stderr := runCLI(t, "bdb", "--data-dir", dataDir, "sql", "data", "Places",
+		"UPDATE places SET score = 5, note = text_patch(note, 'step 20', 'see the bakery') WHERE name = 'Paris'",
+		"--json")
+	var doc struct {
+		AffectedRows []struct {
+			OldValues map[string]any `json:"old_values"`
+			NewValues map[string]any `json:"new_values"`
+		} `json:"affected_rows"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &doc); code != exitOK || err != nil || len(doc.AffectedRows) != 1 {
+		t.Fatalf("sql data --json = %d %q (%v), stderr %q; want one changed row", code, stdout, err, stderr)
+	}
+	oldValues, newValues := doc.AffectedRows[0].OldValues, doc.AffectedRows[0].NewValues
+	if len(oldValues) != 2 || len(newValues) != 2 || oldValues["score"] != 4.5 || newValues["score"] != float64(5) {
+		t.Errorf("values = %v / %v, want the score and the note alone, the score whole", oldValues, newValues)
+	}
+	oldNote, _ := oldValues["note"].(map[string]any)
+	newNote, _ := newValues["note"].(map[string]any)
+	wantDiff := "@@ -17,7 +17,7 @@\n step 17\n step 18\n step 19\n-step 20\n+see the bakery\n" +
+		" step 21\n step 22\n step 23"
+	if oldNote["truncated"] != true || oldNote["length"] != float64(len(note)) || len(oldNote) != 2 {
+		t.Errorf("old note = %v, want truncated and its length alone", oldNote)
+	}
+	if newNote["truncated"] != true || newNote["diff"] != wantDiff || newNote["excerpt"] != nil {
+		t.Errorf("new note = %v, want truncated with the diff %q and no excerpt", newNote, wantDiff)
 	}
 }
 

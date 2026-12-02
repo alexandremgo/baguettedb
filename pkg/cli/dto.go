@@ -200,6 +200,9 @@ func toRowsJSON(r domain.QueryResult) ([]rowJSON, error) {
 
 // changeResultJSON is the result of a data or schema change as --json prints it: the rows a RETURNING clause
 // returned, how many rows changed, and the changed rows with their values before and after.
+//
+// The values of a changed row are reduced to what changed: an update only has the columns that changed, and a text
+// that is not printed whole is a cutTextJSON.
 type changeResultJSON struct {
 	Rows                  []rowJSON         `json:"rows"`
 	AffectedRowCount      int64             `json:"affected_row_count"`
@@ -234,7 +237,7 @@ func toChangeResultJSON(r domain.QueryResult) (changeResultJSON, error) {
 	for _, ar := range r.AffectedRows {
 		out.AffectedRows = append(out.AffectedRows, affectedRowJSON{
 			TableName: ar.TableName, RowID: ar.RowID, Operation: ar.Operation,
-			OldValues: ar.OldValues, NewValues: ar.NewValues,
+			OldValues: toValuesJSON(ar.OldValues), NewValues: toValuesJSON(ar.NewValues),
 		})
 	}
 	return out, nil

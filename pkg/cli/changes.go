@@ -161,7 +161,8 @@ func newChangesUndoCmd(name, short string, flags *globalFlags, open localOpener)
 		},
 	}
 	cmd.Flags().BoolVar(&anyone, "anyone", false, "act on the last change whoever made it, not only yours")
-	cmd.Flags().BoolVar(&asJSON, "json", false, "print the result as JSON, with the rows it changed")
+	cmd.Flags().BoolVar(&asJSON, "json", false,
+		"print the result as JSON, with the rows it changed, reduced to what changed")
 	return cmd
 }
 
@@ -209,7 +210,8 @@ func newChangesRevertCmd(flags *globalFlags, open localOpener) *cobra.Command {
 		},
 	}
 	cmd.Flags().Int64Var(&entryID, "entry", 0, "revert only this change log entry")
-	cmd.Flags().BoolVar(&asJSON, "json", false, "print the result as JSON, with the rows it changed")
+	cmd.Flags().BoolVar(&asJSON, "json", false,
+		"print the result as JSON, with the rows it changed, reduced to what changed")
 	return cmd
 }
 
