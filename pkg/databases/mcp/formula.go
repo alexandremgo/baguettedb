@@ -157,6 +157,15 @@ func registerFormulaTools(
 	)
 }
 
+// enumOf lists string-backed values as the plain strings a JSON-schema enum holds.
+func enumOf[T ~string](values []T) []any {
+	plain := make([]any, 0, len(values))
+	for _, v := range values {
+		plain = append(plain, string(v))
+	}
+	return plain
+}
+
 // formulaDisplayProperties is the JSON-schema property map of the `display` object argument. Terse by
 // design: structure and enums only, with one-line slot hints — the display semantics live in the manual
 // served by get_docs, and the service remains the authoritative validator.
@@ -165,11 +174,7 @@ func formulaDisplayProperties() map[string]any {
 		return map[string]any{"type": "string", "description": desc}
 	}
 	weekday := func(desc string) map[string]any {
-		enum := make([]any, 0, len(domain.DisplayWeekdays))
-		for _, day := range domain.DisplayWeekdays {
-			enum = append(enum, string(day))
-		}
-		return map[string]any{"type": "string", "enum": enum, "description": desc}
+		return map[string]any{"type": "string", "enum": enumOf(domain.DisplayWeekdays), "description": desc}
 	}
 	return map[string]any{
 		"mode": map[string]any{
@@ -180,8 +185,9 @@ func formulaDisplayProperties() map[string]any {
 			},
 		},
 		"columns": map[string]any{
-			"type":        "array",
-			"description": "Per-column presentation, one entry per result column: a role and/or format, or hidden.",
+			"type": "array",
+			"description": "Per-column presentation, one entry per result column: a role, a format and/or a " +
+				"label, or hidden.",
 			"items": map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -196,7 +202,11 @@ func formulaDisplayProperties() map[string]any {
 					},
 					"format": map[string]any{
 						"type": "string",
-						"enum": []any{string(domain.DisplayFormatMarkdown)},
+						"enum": enumOf(domain.DisplayColumnFormats),
+					},
+					"label": map[string]any{
+						"type":        "string",
+						"description": "Shown in place of the column's name (a table header, a record's field name).",
 					},
 					"hidden": map[string]any{"type": "boolean"},
 				},
@@ -290,6 +300,12 @@ func formulaParamItemSchema() map[string]any {
 			"multiline": map[string]any{
 				"type":        "boolean",
 				"description": "Display-only: renders the input as a textarea (prompt text params only).",
+			},
+			"format": map[string]any{
+				"type": "string",
+				"enum": []any{string(domain.ParamFormatMarkdown)},
+				"description": "Display-only: the value is markdown, edited in the app's markdown editor " +
+					"(prompt text params only).",
 			},
 			"inline": map[string]any{
 				"type":        "boolean",

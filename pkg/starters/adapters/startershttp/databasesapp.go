@@ -73,6 +73,7 @@ type displayColumnRequest struct {
 	Column string `json:"column"`
 	Role   string `json:"role,omitempty"`
 	Format string `json:"format,omitempty"`
+	Label  string `json:"label,omitempty"`
 	Hidden bool   `json:"hidden,omitempty"`
 }
 
@@ -96,6 +97,7 @@ type paramRequest struct {
 	Lookup    *lookupRequest  `json:"lookup,omitempty"`
 	Hint      string          `json:"hint,omitempty"`
 	Multiline bool            `json:"multiline,omitempty"`
+	Format    string          `json:"format,omitempty"`
 	Inline    bool            `json:"inline,omitempty"`
 	Multiple  bool            `json:"multiple,omitempty"`
 	Options   []optionRequest `json:"options,omitempty"`
@@ -358,7 +360,7 @@ func toParamRequests(params []domain.StarterFormulaParam) []paramRequest {
 func toParamRequest(p domain.StarterFormulaParam) paramRequest {
 	param := paramRequest{
 		Name: p.Name, Type: p.Type, Source: p.Source, Optional: p.Optional, Hint: p.Hint, Multiline: p.Multiline,
-		Inline: p.Inline, Multiple: p.Multiple, Default: p.Default, Defaults: p.Defaults,
+		Format: p.Format, Inline: p.Inline, Multiple: p.Multiple, Default: p.Default, Defaults: p.Defaults,
 	}
 	for _, o := range p.Options {
 		param.Options = append(param.Options, optionRequest(o))

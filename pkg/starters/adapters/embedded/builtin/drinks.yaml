@@ -408,6 +408,7 @@ formulas:
         source: prompt
         optional: true
         multiline: true
+        format: markdown
       - name: tasted_on
         type: date
         source: prompt
@@ -509,6 +510,7 @@ formulas:
         source: prompt
         optional: true
         multiline: true
+        format: markdown
       - name: tasted_on
         type: date
         source: prompt
@@ -573,6 +575,7 @@ formulas:
       mode: table
       columns:
         - {column: notes, format: markdown}
+        - {column: tasted_on, format: date}
     params:
       - name: rowid
         type: integer
@@ -768,6 +771,7 @@ formulas:
         source: prompt
         optional: true
         multiline: true
+        format: markdown
       - name: tasted_on
         type: date
         source: prompt
@@ -897,6 +901,8 @@ formulas:
       WHERE d.id = :rowid
     display:
       mode: table
+      columns:
+        - {column: last_tasted, format: date}
     params:
       - name: rowid
         type: integer
@@ -926,6 +932,7 @@ formulas:
         source: prompt
         optional: true
         multiline: true
+        format: markdown
       - name: tasted_on
         type: date
         source: prompt
@@ -1004,6 +1011,7 @@ formulas:
         source: prompt
         optional: true
         multiline: true
+        format: markdown
     attached_to: recipe-book
 
   - name: edit-recipe
@@ -1038,6 +1046,7 @@ formulas:
         source: prompt
         optional: true
         multiline: true
+        format: markdown
     attached_to: recipe-book
 
   - name: delete-recipe
@@ -1176,6 +1185,7 @@ formulas:
         source: prompt
         optional: true
         multiline: true
+        format: markdown
       - name: tasted_on
         type: date
         source: prompt

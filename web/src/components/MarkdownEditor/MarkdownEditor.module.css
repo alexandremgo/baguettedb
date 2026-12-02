@@ -1,0 +1,278 @@
+/* The Input look, grown into an editing surface. Hosts size it through --md-editor-min-height and
+   --md-editor-max-height; past the max the editor scrolls inside its frame. */
+.editor {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  /* Clips to the rounded frame without becoming a scroll area, so the toolbar can stick to what scrolls the page. */
+  overflow: clip;
+  transition: border-color var(--duration-fast),
+    box-shadow var(--duration-fast);
+}
+
+.editor:focus-within {
+  border-color: var(--color-primary);
+  box-shadow: var(--ring);
+}
+
+.loading {
+  min-height: var(--md-editor-min-height, 12rem);
+}
+
+.editor :global(.cm-editor) {
+  min-height: var(--md-editor-min-height, 12rem);
+  max-height: var(--md-editor-max-height, 60vh);
+  background-color: transparent;
+  color: var(--color-text);
+  font-size: var(--text-sm);
+}
+
+.editor :global(.cm-editor.cm-focused) {
+  outline: none;
+}
+
+.editor :global(.cm-scroller) {
+  overflow: auto;
+  font-family: inherit;
+  line-height: var(--leading-relaxed);
+  scrollbar-color: var(--color-border) transparent;
+}
+
+.editor :global(.cm-content) {
+  padding: var(--space-3) 0;
+  caret-color: var(--color-text);
+}
+
+.editor :global(.cm-line) {
+  padding: 0 var(--space-4);
+}
+
+.editor :global(.cm-placeholder) {
+  color: var(--color-text-tertiary);
+}
+
+.editor :global(.cm-md-h) {
+  font-family: var(--font-display);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
+}
+
+.editor :global(.cm-md-h1) {
+  padding-top: var(--space-1);
+  font-size: var(--text-xl);
+}
+
+.editor :global(.cm-md-h2) {
+  padding-top: var(--space-1);
+  font-size: var(--text-lg);
+}
+
+.editor :global(.cm-md-h3) {
+  font-size: var(--text-base);
+}
+
+.editor :global(.cm-md-strong) {
+  font-weight: var(--weight-bold);
+}
+
+.editor :global(.cm-md-em) {
+  font-style: italic;
+}
+
+.editor :global(.cm-md-strike) {
+  color: var(--color-text-secondary);
+  text-decoration: line-through;
+}
+
+.editor :global(.cm-md-code) {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface-hover);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+
+.editor :global(.cm-md-link) {
+  color: var(--color-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* The quote bar is painted as a background so the line keeps the height CodeMirror measures. */
+.editor :global(.cm-md-quote) {
+  padding-left: calc(var(--space-4) + var(--space-3));
+  background: linear-gradient(var(--color-border-strong), var(--color-border-strong)) no-repeat var(--space-4) 0 /
+    2px 100%;
+  color: var(--color-text-secondary);
+}
+
+.editor :global(.cm-md-codeblock),
+.editor :global(.cm-md-table) {
+  background-color: var(--color-surface-sunken);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+
+.editor :global(.cm-md-bullet) {
+  color: var(--color-text-tertiary);
+}
+
+.editor :global(.cm-md-task) {
+  margin: 0 var(--space-2) 0 0;
+  vertical-align: -2px;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+}
+
+/* A rendered table, standing in for its source lines. Padding, not margin, spaces it: CodeMirror measures a
+   block's height from its box. A table wider than the editor scrolls inside its own block. */
+.editor :global(.cm-md-table-widget) {
+  padding: var(--space-1) var(--space-4);
+  overflow-x: auto;
+  cursor: text;
+}
+
+.editor :global(.cm-md-table-widget table) {
+  border-collapse: collapse;
+}
+
+.editor :global(.cm-md-table-widget th),
+.editor :global(.cm-md-table-widget td) {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.editor :global(.cm-md-table-widget th) {
+  font-weight: var(--weight-semibold);
+}
+
+.editor :global(.cm-md-table-widget code) {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface-hover);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+
+/* An editor in a compact form: a few lines tall, growing with its text up to a part of the screen. */
+.compact {
+  --md-editor-min-height: 5rem;
+  --md-editor-max-height: 40vh;
+}
+
+/* The toolbar is part of the frame, above the text. Where the page scrolls the editor rather than the editor its
+   own text, it sticks to the top of what scrolls, below whatever its host pins there (--md-toolbar-top). */
+.toolbar {
+  position: sticky;
+  top: var(--md-toolbar-top, 0px);
+  z-index: 1;
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-1);
+  height: var(--md-toolbar-height);
+  padding: 0 var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+}
+
+/* The toolbar's height, and its buttons' width: a finger needs a larger target than a pointer. */
+.editor {
+  --md-toolbar-height: 2.25rem;
+}
+
+@media (pointer: coarse) {
+  .editor {
+    --md-toolbar-height: 2.75rem;
+  }
+}
+
+/* An editor given its height by its container: the frame, the editor inside it and its text area each take the
+   room left to them, and the text scrolls inside. */
+.fill {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.fill .host,
+.fill .loading {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.fill :global(.cm-editor) {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+
+/* A compact form shows its toolbar only while the editor has the focus, which a press on a toolbar button leaves in
+   place. Nothing may move when it comes and goes: text shifting under a pressed pointer gets selected, and a
+   button shifting away from one misses its click. So the toolbar lies over a band kept free at the bottom of the
+   frame at all times. */
+.compact {
+  position: relative;
+}
+
+.compact .toolbar {
+  position: absolute;
+  inset: auto 0 0;
+  border-top: 1px solid var(--color-border);
+  border-bottom: none;
+}
+
+.compact:not(:focus-within) .toolbar {
+  display: none;
+}
+
+.compact :global(.cm-content) {
+  padding-bottom: calc(var(--space-3) + var(--md-toolbar-height));
+}
+
+/* The empty box shown while the editor loads is as tall as the editor with its toolbar. */
+.editor:not(.compact) .loading {
+  min-height: calc(var(--md-editor-min-height, 12rem) + var(--md-toolbar-height));
+}
+
+.toolbarButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--md-toolbar-height);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  /* A quick second tap is another step, not a zoom. */
+  touch-action: manipulation;
+}
+
+.toolbarButton:active {
+  background-color: var(--color-surface-hover);
+}
+
+@media (hover: hover) {
+  .toolbarButton:hover {
+    background-color: var(--color-surface-hover);
+  }
+
+  .toolbarButton[aria-disabled="true"]:hover {
+    background-color: transparent;
+  }
+}
+
+.toolbarButton[aria-disabled="true"] {
+  color: var(--color-text-tertiary);
+  opacity: 0.5;
+}
+
+.toolbarButton[aria-disabled="true"]:active {
+  background-color: transparent;
+}
+
+.toolbarGap {
+  width: var(--space-2);
+}

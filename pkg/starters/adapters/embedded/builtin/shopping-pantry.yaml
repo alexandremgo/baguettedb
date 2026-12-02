@@ -236,6 +236,9 @@ formulas:
         hint: include items with nothing in stock — the whole catalog
     display:
       mode: table
+      columns:
+        - {column: next_expiry, format: date}
+        - {column: last_bought, format: date}
       slots:
         add: stock-item
         edit: edit-catalog-item
@@ -832,6 +835,11 @@ formulas:
       - name: rowid
         type: integer
         source: selection-single
+    display:
+      mode: table
+      columns:
+        - {column: created_at, format: date}
+        - {column: sorted_at, format: date}
     attached_to: inbox-cards
 
   # Visible, unlike clear-purchase-history: a sorted entry carries no history anything else counts from,

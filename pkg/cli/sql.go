@@ -107,7 +107,8 @@ func newSQLRunCmd(name, short string, intent domain.Intent, flags *globalFlags, 
 		cmd.Flags().StringVar(&paramsFile, "params-file", "",
 			"read the value of every placeholder as one JSON object from this file, or from stdin with -")
 	}
-	jsonHelp := "print the result as a JSON object: the rows changed, and any rows RETURNING gives"
+	jsonHelp := "print the result as a JSON object: the rows changed, reduced to what changed (bdb changes " +
+		"--batch gives their whole values), and any rows RETURNING gives"
 	if intent == domain.IntentQuery {
 		jsonHelp = "print the rows as a JSON array, each row an object keyed by column"
 	}

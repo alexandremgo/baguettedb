@@ -275,6 +275,9 @@ type FormulaParam struct {
 	// Multiline marks a prompt text parameter for the app's textarea input (note bodies,
 	// descriptions). Display-only: the bound value is ordinary text either way.
 	Multiline bool
+	// Format names how the app edits a prompt text parameter's value ("" = plain text). Display-only: the bound
+	// value is ordinary text either way.
+	Format ParamFormat
 	// Inline marks a parameter for the app's quick-add form: an add-slot action whose params carry
 	// the flag renders them in an always-visible form above the view's rows instead of behind the
 	// + Add dialog. Display-only — binding is unchanged, unmarked optional params are omitted from
@@ -395,16 +398,26 @@ func ValidateFormulaDescription(description string) error {
 // characters. It renders inline in headings and menus, where a newline or a tab breaks the layout and a
 // zero-width or bidi-override rune makes the label read as something other than what is stored.
 func ValidateFormulaLabel(label string) error {
+	if violation := labelViolation(label); violation != "" {
+		return fmt.Errorf("%w: %s", ErrFormulaLabelInvalid, violation)
+	}
+
+	return nil
+}
+
+// labelViolation says why a text cannot serve as a label rendered inline, or returns "" when it can: at most
+// FormulaLabelMaxLen runes, and no invisible character.
+func labelViolation(label string) string {
 	if utf8.RuneCountInString(label) > FormulaLabelMaxLen {
-		return fmt.Errorf("%w: label must be at most %d characters", ErrFormulaLabelInvalid, FormulaLabelMaxLen)
+		return fmt.Sprintf("label must be at most %d characters", FormulaLabelMaxLen)
 	}
 
 	if i := strings.IndexFunc(label, isInvisibleRune); i >= 0 {
 		r, _ := utf8.DecodeRuneInString(label[i:])
-		return fmt.Errorf("%w: label must not contain invisible characters, found %U", ErrFormulaLabelInvalid, r)
+		return fmt.Sprintf("label must not contain invisible characters, found %U", r)
 	}
 
-	return nil
+	return ""
 }
 
 // isInvisibleRune reports whether r renders as nothing: control characters (Cc, e.g. newline and tab)
@@ -526,6 +539,9 @@ func (p ParamSchema) Validate() error {
 			return err
 		}
 		if err := fp.validateMultiline(); err != nil {
+			return err
+		}
+		if err := fp.validateFormat(); err != nil {
 			return err
 		}
 		if err := fp.validateOptions(); err != nil {
@@ -804,6 +820,9 @@ func (fp FormulaParam) validateGroup() error {
 			return err
 		}
 		if err := field.validateMultiline(); err != nil {
+			return err
+		}
+		if err := field.validateFormat(); err != nil {
 			return err
 		}
 		if err := field.validateOptions(); err != nil {
@@ -1118,6 +1137,29 @@ func MatchOptionFloat(options []FormulaOption, f float64) bool {
 func (fp FormulaParam) validateMultiline() error {
 	if fp.Multiline && (fp.Type != ParamTypeText || fp.Source != ParamSourcePrompt) {
 		return fmt.Errorf("%w: only a prompt text parameter can be multiline (param %q is %s %s)",
+			ErrFormulaParamInvalid, fp.Name, fp.Source, fp.Type)
+	}
+	return nil
+}
+
+// ParamFormat names how a text parameter's value is edited ("" = plain text).
+type ParamFormat string
+
+// ParamFormatMarkdown marks a text parameter whose value is markdown source: the app edits it rendered in place,
+// where a plain text parameter gets an input or a textarea.
+const ParamFormatMarkdown ParamFormat = "markdown"
+
+// validateFormat checks that the display-only format is a known one and sits on a typed-in text parameter, the only
+// kind whose value is free text.
+func (fp FormulaParam) validateFormat() error {
+	if fp.Format == "" {
+		return nil
+	}
+	if fp.Format != ParamFormatMarkdown {
+		return fmt.Errorf("%w: param %q has unknown format %q", ErrFormulaParamInvalid, fp.Name, fp.Format)
+	}
+	if fp.Type != ParamTypeText || fp.Source != ParamSourcePrompt {
+		return fmt.Errorf("%w: only a prompt text parameter can carry a format (param %q is %s %s)",
 			ErrFormulaParamInvalid, fp.Name, fp.Source, fp.Type)
 	}
 	return nil

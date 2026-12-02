@@ -80,8 +80,11 @@ export interface FormulaParam {
   /** Hides the field — and lifts its requiredness — unless the condition holds against the form's
    *  current values. */
   when?: ParamCondition;
-  /** Renders a prompt text param as a textarea (note bodies, long descriptions). Display-only. */
+  /** Renders a prompt text param as a textarea (long plain text). Display-only. */
   multiline?: boolean;
+  /** markdown says a prompt text param's value is markdown source, edited rendered in place; absent =
+   *  plain text. Display-only. */
+  format?: "markdown";
   /** Places the param in the view's quick-add form when its action fills an add slot. Display-only. */
   inline?: boolean;
   /** Marks a lookup param, or an options param, multi-select: the run value is an array of picked
@@ -131,8 +134,12 @@ export interface DisplayColumn {
   /** title = row's primary text; body = card preview; check = checklist checkbox; group = the
    *  value placing each row in a board column; day = the day placing each row on a calendar. */
   role?: "title" | "body" | "check" | "group" | "day";
-  /** markdown renders the value as simple markdown; absent = plain text. */
-  format?: "markdown";
+  /** How the value is shown; absent = plain text. markdown renders simple markdown; date shows a
+   *  "YYYY-MM-DD" text (or one with a time) in the reader's locale; number uses the locale's
+   *  separators; boolean shows a 0/1 value as a yes/no mark. */
+  format?: "markdown" | "date" | "number" | "boolean";
+  /** Shown in place of the column's name: a table header, a record's field name. */
+  label?: string;
   /** Dropped from the table grid but kept in the row data — e.g. a machine column seeding an edit
    *  slot's group param. Exclusive with role/format. */
   hidden?: boolean;

@@ -15,7 +15,7 @@ import { useToast } from "../../components/Toast";
 import { EmptyState } from "../../components/EmptyState";
 import { SchemaList } from "../../components/SchemaList";
 import { Skeleton, SkeletonRows } from "../../components/Skeleton";
-import { BookOpen, ShieldCheck, SquareKanban, Table2, X } from "../../components/icons";
+import { BookOpen, History, ShieldCheck, SquareKanban, Table2, X } from "../../components/icons";
 import { TruncatedCell } from "../../components/TruncatedCell/TruncatedCell";
 import { bdbCanWrite } from "../../api/bdbs";
 import { useBdb } from "../../hooks/useBdb";
@@ -25,6 +25,7 @@ import { useRestoreBdb, useUpdateMemberRole, useRemoveMember } from "../../hooks
 import { useTables, useTableSchema, useTableData } from "../../hooks/useTables";
 import { formatCellValue, isNullValue } from "../../utils/cellValue";
 import { formatPurgeDate } from "../../utils/date";
+import { ChangesTab } from "./ChangesTab";
 import { DataAPIKeysSection } from "./DataAPIKeysSection";
 import { DeleteBdbModal } from "./DeleteBdbModal";
 import { EditBdbModal } from "./EditBdbModal";
@@ -47,7 +48,7 @@ function formatExpiration(expiresAt: string): string {
   return `expires in ${days}d`;
 }
 
-type TabId = "tables" | "formulas" | "skills" | "access";
+type TabId = "tables" | "formulas" | "skills" | "access" | "changes";
 
 export function BdbDetail() {
   const { id } = useParams<{ id: string }>();
@@ -242,12 +243,18 @@ export function BdbDetail() {
             { id: "tables", label: "Tables", Icon: Table2 },
             { id: "skills", label: "Skills", Icon: BookOpen },
             { id: "access", label: "Access", Icon: ShieldCheck },
+            // Undoing or reverting a change writes to the bdb, so the tab is only shown to members who can write.
+            ...(bdbCanWrite(bdb) ? [{ id: "changes", label: "Changes", Icon: History }] : []),
           ] as { id: TabId; label: string; Icon: typeof SquareKanban }[]
         ).map((tab) => (
           <button
             key={tab.id}
             className={[styles.tab, activeTab === tab.id ? styles.tabActive : ""].join(" ")}
-            onClick={() => setActiveTab(tab.id)}
+            onClick={(e) => {
+              setActiveTab(tab.id);
+              // Scrolls the bar so that the tab is fully visible, when the edge of the bar was cutting it.
+              e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
+            }}
           >
             <tab.Icon size={16} aria-hidden="true" />
             {tab.label}
@@ -496,6 +503,8 @@ export function BdbDetail() {
         )}
 
         {activeTab === "formulas" && id && <FormulasTab bdbId={id} />}
+
+        {activeTab === "changes" && id && bdbCanWrite(bdb) && <ChangesTab bdbId={id} members={bdb.members} />}
 
         {activeTab === "skills" && id && (
           <SkillsTab

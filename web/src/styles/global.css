@@ -22,6 +22,18 @@ body {
   box-shadow: var(--ring);
 }
 
+/* On a touch screen every field's text is at least 16px. iOS Safari zooms the page when a field under that size
+   takes the focus, and leaves it zoomed. The size is the browser's threshold, in pixels; !important because each
+   component sets its own smaller size. */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select,
+  [contenteditable="true"] {
+    font-size: max(16px, 1em) !important;
+  }
+}
+
 ::selection {
   background-color: hsl(var(--color-caramel-200));
   color: hsl(var(--color-caramel-900));

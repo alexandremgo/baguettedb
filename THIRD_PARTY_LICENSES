@@ -2737,12 +2737,93 @@ The npm packages bundled into the web app that bdb serves, and the service
 worker runtime generated alongside it.
 
 --------------------------------------------------------------------------
-@dnd-kit/accessibility 3.1.1
+@codemirror/autocomplete 6.20.4
 --------------------------------------------------------------------------
 
 License: MIT
 
 LICENSE: shared text [10] below.
+
+
+--------------------------------------------------------------------------
+@codemirror/commands 6.11.2
+--------------------------------------------------------------------------
+
+License: MIT
+
+LICENSE: shared text [10] below.
+
+
+--------------------------------------------------------------------------
+@codemirror/lang-css 6.3.1
+--------------------------------------------------------------------------
+
+License: MIT
+
+LICENSE: shared text [10] below.
+
+
+--------------------------------------------------------------------------
+@codemirror/lang-html 6.4.12
+--------------------------------------------------------------------------
+
+License: MIT
+
+LICENSE: shared text [10] below.
+
+
+--------------------------------------------------------------------------
+@codemirror/lang-javascript 6.2.5
+--------------------------------------------------------------------------
+
+License: MIT
+
+LICENSE: shared text [10] below.
+
+
+--------------------------------------------------------------------------
+@codemirror/lang-markdown 6.5.2
+--------------------------------------------------------------------------
+
+License: MIT
+
+LICENSE: shared text [10] below.
+
+
+--------------------------------------------------------------------------
+@codemirror/language 6.13.1
+--------------------------------------------------------------------------
+
+License: MIT
+
+LICENSE: shared text [10] below.
+
+
+--------------------------------------------------------------------------
+@codemirror/state 6.7.6
+--------------------------------------------------------------------------
+
+License: MIT
+
+LICENSE: shared text [10] below.
+
+
+--------------------------------------------------------------------------
+@codemirror/view 6.44.0
+--------------------------------------------------------------------------
+
+License: MIT
+
+LICENSE: shared text [10] below.
+
+
+--------------------------------------------------------------------------
+@dnd-kit/accessibility 3.1.1
+--------------------------------------------------------------------------
+
+License: MIT
+
+LICENSE: shared text [11] below.
 
 
 --------------------------------------------------------------------------
@@ -2751,7 +2832,7 @@ LICENSE: shared text [10] below.
 
 License: MIT
 
-LICENSE: shared text [10] below.
+LICENSE: shared text [11] below.
 
 
 --------------------------------------------------------------------------
@@ -2760,7 +2841,7 @@ LICENSE: shared text [10] below.
 
 License: MIT
 
-LICENSE: shared text [10] below.
+LICENSE: shared text [11] below.
 
 
 --------------------------------------------------------------------------
@@ -2769,7 +2850,7 @@ LICENSE: shared text [10] below.
 
 License: MIT
 
-LICENSE: shared text [10] below.
+LICENSE: shared text [11] below.
 
 
 --------------------------------------------------------------------------
@@ -2876,21 +2957,137 @@ LICENSE:
 
 
 --------------------------------------------------------------------------
-@tanstack/query-core 5.108.0
+@lezer/common 1.5.7
 --------------------------------------------------------------------------
 
 License: MIT
 
-LICENSE: shared text [11] below.
+LICENSE: shared text [12] below.
 
 
 --------------------------------------------------------------------------
-@tanstack/react-query 5.108.0
+@lezer/css 1.3.9
 --------------------------------------------------------------------------
 
 License: MIT
 
-LICENSE: shared text [11] below.
+LICENSE: shared text [12] below.
+
+
+--------------------------------------------------------------------------
+@lezer/highlight 1.2.5
+--------------------------------------------------------------------------
+
+License: MIT
+
+LICENSE: shared text [12] below.
+
+
+--------------------------------------------------------------------------
+@lezer/html 1.3.13
+--------------------------------------------------------------------------
+
+License: MIT
+
+LICENSE: shared text [12] below.
+
+
+--------------------------------------------------------------------------
+@lezer/javascript 1.5.7
+--------------------------------------------------------------------------
+
+License: MIT
+
+LICENSE: shared text [12] below.
+
+
+--------------------------------------------------------------------------
+@lezer/lr 1.4.13
+--------------------------------------------------------------------------
+
+License: MIT
+
+LICENSE: shared text [12] below.
+
+
+--------------------------------------------------------------------------
+@lezer/markdown 1.8.2
+--------------------------------------------------------------------------
+
+License: MIT
+
+LICENSE:
+
+    MIT License
+
+    Copyright (C) 2020 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in
+    all copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+    THE SOFTWARE.
+
+
+--------------------------------------------------------------------------
+@marijn/find-cluster-break 1.0.4
+--------------------------------------------------------------------------
+
+License: MIT
+
+LICENSE:
+
+    MIT License
+
+    Copyright (C) 2024 by Marijn Haverbeke <marijn@haverbeke.berlin>
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in
+    all copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+    THE SOFTWARE.
+
+
+--------------------------------------------------------------------------
+@tanstack/query-core 5.108.4
+--------------------------------------------------------------------------
+
+License: MIT
+
+LICENSE: shared text [13] below.
+
+
+--------------------------------------------------------------------------
+@tanstack/react-query 5.108.4
+--------------------------------------------------------------------------
+
+License: MIT
+
+LICENSE: shared text [13] below.
 
 
 --------------------------------------------------------------------------
@@ -2924,7 +3121,7 @@ bail 2.0.2
 
 License: MIT
 
-LICENSE: shared text [12] below.
+LICENSE: shared text [14] below.
 
 
 --------------------------------------------------------------------------
@@ -2933,7 +3130,7 @@ ccount 2.0.1
 
 License: MIT
 
-LICENSE: shared text [12] below.
+LICENSE: shared text [14] below.
 
 
 --------------------------------------------------------------------------
@@ -2942,7 +3139,7 @@ comma-separated-tokens 2.0.3
 
 License: MIT
 
-LICENSE: shared text [13] below.
+LICENSE: shared text [15] below.
 
 
 --------------------------------------------------------------------------
@@ -2951,7 +3148,7 @@ decode-named-character-reference 1.3.0
 
 License: MIT
 
-LICENSE: shared text [14] below.
+LICENSE: shared text [16] below.
 
 
 --------------------------------------------------------------------------
@@ -2992,7 +3189,7 @@ escape-string-regexp 5.0.0
 
 License: MIT
 
-LICENSE: shared text [15] below.
+LICENSE: shared text [17] below.
 
 
 --------------------------------------------------------------------------
@@ -3001,7 +3198,7 @@ estree-util-is-identifier-name 3.0.0
 
 License: MIT
 
-LICENSE: shared text [16] below.
+LICENSE: shared text [18] below.
 
 
 --------------------------------------------------------------------------
@@ -3042,7 +3239,7 @@ hast-util-to-jsx-runtime 2.3.7
 
 License: MIT
 
-LICENSE: shared text [14] below.
+LICENSE: shared text [16] below.
 
 
 --------------------------------------------------------------------------
@@ -3051,7 +3248,7 @@ hast-util-whitespace 3.0.0
 
 License: MIT
 
-LICENSE: shared text [13] below.
+LICENSE: shared text [15] below.
 
 
 --------------------------------------------------------------------------
@@ -3110,7 +3307,7 @@ is-plain-obj 4.1.0
 
 License: MIT
 
-LICENSE: shared text [15] below.
+LICENSE: shared text [17] below.
 
 
 --------------------------------------------------------------------------
@@ -3119,11 +3316,11 @@ longest-streak 3.1.0
 
 License: MIT
 
-LICENSE: shared text [17] below.
+LICENSE: shared text [19] below.
 
 
 --------------------------------------------------------------------------
-lucide-react 1.74.0
+lucide-react 1.80.0
 --------------------------------------------------------------------------
 
 License: ISC AND MIT
@@ -3181,16 +3378,16 @@ markdown-table 3.1.0
 
 License: MIT
 
-LICENSE: shared text [14] below.
+LICENSE: shared text [16] below.
 
 
 --------------------------------------------------------------------------
-mdast-util-find-and-replace 3.0.4
+mdast-util-find-and-replace 3.0.5
 --------------------------------------------------------------------------
 
 License: MIT
 
-LICENSE: shared text [14] below.
+LICENSE: shared text [16] below.
 
 
 --------------------------------------------------------------------------
@@ -3199,7 +3396,7 @@ mdast-util-from-markdown 2.1.0
 
 License: MIT
 
-LICENSE: shared text [14] below.
+LICENSE: shared text [16] below.
 
 
 --------------------------------------------------------------------------
@@ -3208,16 +3405,16 @@ mdast-util-gfm 3.1.0
 
 License: MIT
 
-LICENSE: shared text [14] below.
+LICENSE: shared text [16] below.
 
 
 --------------------------------------------------------------------------
-mdast-util-gfm-autolink-literal 2.1.0
+mdast-util-gfm-autolink-literal 2.1.2
 --------------------------------------------------------------------------
 
 License: MIT
 
-LICENSE: shared text [14] below.
+LICENSE: shared text [16] below.
 
 
 --------------------------------------------------------------------------
@@ -3226,7 +3423,7 @@ mdast-util-gfm-footnote 2.1.0
 
 License: MIT
 
-LICENSE: shared text [14] below.
+LICENSE: shared text [16] below.
 
 
 --------------------------------------------------------------------------
@@ -3235,7 +3432,7 @@ mdast-util-gfm-strikethrough 2.0.1
 
 License: MIT
 
-LICENSE: shared text [14] below.
+LICENSE: shared text [16] below.
 
 
 --------------------------------------------------------------------------
@@ -3244,7 +3441,7 @@ mdast-util-gfm-table 2.0.1
 
 License: MIT
 
-LICENSE: shared text [14] below.
+LICENSE: shared text [16] below.
 
 
 --------------------------------------------------------------------------
@@ -3253,7 +3450,7 @@ mdast-util-gfm-task-list-item 2.0.1
 
 License: MIT
 
-LICENSE: shared text [14] below.
+LICENSE: shared text [16] below.
 
 
 --------------------------------------------------------------------------
@@ -3295,16 +3492,16 @@ mdast-util-to-hast 13.2.2
 
 License: MIT
 
-LICENSE: shared text [14] below.
+LICENSE: shared text [16] below.
 
 
 --------------------------------------------------------------------------
-mdast-util-to-markdown 2.2.3
+mdast-util-to-markdown 2.2.4
 --------------------------------------------------------------------------
 
 License: MIT
 
-LICENSE: shared text [14] below.
+LICENSE: shared text [16] below.
 
 
 --------------------------------------------------------------------------
@@ -3313,7 +3510,7 @@ mdast-util-to-string 4.0.0
 
 License: MIT
 
-LICENSE: shared text [12] below.
+LICENSE: shared text [14] below.
 
 
 --------------------------------------------------------------------------
@@ -3322,7 +3519,7 @@ micromark 4.0.3
 
 License: MIT
 
-LICENSE: shared text [14] below.
+LICENSE: shared text [16] below.
 
 
 --------------------------------------------------------------------------
@@ -3331,7 +3528,7 @@ micromark-core-commonmark 2.0.4
 
 License: MIT
 
-LICENSE: shared text [14] below.
+LICENSE: shared text [16] below.
 
 
 --------------------------------------------------------------------------
@@ -3340,7 +3537,7 @@ micromark-extension-gfm 3.0.0
 
 License: MIT
 
-LICENSE: shared text [16] below.
+LICENSE: shared text [18] below.
 
 
 --------------------------------------------------------------------------
@@ -3349,7 +3546,7 @@ micromark-extension-gfm-autolink-literal 2.1.0
 
 License: MIT
 
-LICENSE: shared text [16] below.
+LICENSE: shared text [18] below.
 
 
 --------------------------------------------------------------------------
@@ -3390,7 +3587,7 @@ micromark-extension-gfm-strikethrough 2.1.0
 
 License: MIT
 
-LICENSE: shared text [16] below.
+LICENSE: shared text [18] below.
 
 
 --------------------------------------------------------------------------
@@ -3399,7 +3596,7 @@ micromark-extension-gfm-table 2.1.2
 
 License: MIT
 
-LICENSE: shared text [14] below.
+LICENSE: shared text [16] below.
 
 
 --------------------------------------------------------------------------
@@ -3408,7 +3605,7 @@ micromark-extension-gfm-task-list-item 2.1.0
 
 License: MIT
 
-LICENSE: shared text [16] below.
+LICENSE: shared text [18] below.
 
 
 --------------------------------------------------------------------------
@@ -3417,7 +3614,7 @@ micromark-factory-destination 2.0.1
 
 License: MIT
 
-LICENSE: shared text [14] below.
+LICENSE: shared text [16] below.
 
 
 --------------------------------------------------------------------------
@@ -3426,7 +3623,7 @@ micromark-factory-label 2.0.1
 
 License: MIT
 
-LICENSE: shared text [14] below.
+LICENSE: shared text [16] below.
 
 
 --------------------------------------------------------------------------
@@ -3435,7 +3632,7 @@ micromark-factory-space 2.1.0
 
 License: MIT
 
-LICENSE: shared text [14] below.
+LICENSE: shared text [16] below.
 
 
 --------------------------------------------------------------------------
@@ -3444,7 +3641,7 @@ micromark-factory-title 2.0.1
 
 License: MIT
 
-LICENSE: shared text [14] below.
+LICENSE: shared text [16] below.
 
 
 --------------------------------------------------------------------------
@@ -3453,7 +3650,7 @@ micromark-factory-whitespace 2.0.1
 
 License: MIT
 
-LICENSE: shared text [14] below.
+LICENSE: shared text [16] below.
 
 
 --------------------------------------------------------------------------
@@ -3462,7 +3659,7 @@ micromark-util-character 2.1.1
 
 License: MIT
 
-LICENSE: shared text [14] below.
+LICENSE: shared text [16] below.
 
 
 --------------------------------------------------------------------------
@@ -3471,7 +3668,7 @@ micromark-util-chunked 2.0.1
 
 License: MIT
 
-LICENSE: shared text [14] below.
+LICENSE: shared text [16] below.
 
 
 --------------------------------------------------------------------------
@@ -3480,7 +3677,7 @@ micromark-util-classify-character 2.0.1
 
 License: MIT
 
-LICENSE: shared text [14] below.
+LICENSE: shared text [16] below.
 
 
 --------------------------------------------------------------------------
@@ -3489,7 +3686,7 @@ micromark-util-combine-extensions 2.0.1
 
 License: MIT
 
-LICENSE: shared text [14] below.
+LICENSE: shared text [16] below.
 
 
 --------------------------------------------------------------------------
@@ -3498,7 +3695,7 @@ micromark-util-decode-numeric-character-reference 2.0.2
 
 License: MIT
 
-LICENSE: shared text [14] below.
+LICENSE: shared text [16] below.
 
 
 --------------------------------------------------------------------------
@@ -3507,7 +3704,7 @@ micromark-util-decode-string 2.0.1
 
 License: MIT
 
-LICENSE: shared text [14] below.
+LICENSE: shared text [16] below.
 
 
 --------------------------------------------------------------------------
@@ -3516,7 +3713,7 @@ micromark-util-edit-map 1.0.0
 
 License: MIT
 
-LICENSE: shared text [14] below.
+LICENSE: shared text [16] below.
 
 
 --------------------------------------------------------------------------
@@ -3525,7 +3722,7 @@ micromark-util-html-tag-name 2.0.1
 
 License: MIT
 
-LICENSE: shared text [14] below.
+LICENSE: shared text [16] below.
 
 
 --------------------------------------------------------------------------
@@ -3534,7 +3731,7 @@ micromark-util-normalize-identifier 2.0.1
 
 License: MIT
 
-LICENSE: shared text [14] below.
+LICENSE: shared text [16] below.
 
 
 --------------------------------------------------------------------------
@@ -3543,7 +3740,7 @@ micromark-util-resolve-all 2.0.1
 
 License: MIT
 
-LICENSE: shared text [14] below.
+LICENSE: shared text [16] below.
 
 
 --------------------------------------------------------------------------
@@ -3552,7 +3749,7 @@ micromark-util-sanitize-uri 2.0.1
 
 License: MIT
 
-LICENSE: shared text [14] below.
+LICENSE: shared text [16] below.
 
 
 --------------------------------------------------------------------------
@@ -3561,7 +3758,7 @@ micromark-util-subtokenize 2.1.0
 
 License: MIT
 
-LICENSE: shared text [14] below.
+LICENSE: shared text [16] below.
 
 
 --------------------------------------------------------------------------
@@ -3602,7 +3799,7 @@ react 19.3.1
 
 License: MIT
 
-LICENSE: shared text [18] below.
+LICENSE: shared text [20] below.
 
 
 --------------------------------------------------------------------------
@@ -3611,7 +3808,7 @@ react-dom 19.3.1
 
 License: MIT
 
-LICENSE: shared text [18] below.
+LICENSE: shared text [20] below.
 
 
 --------------------------------------------------------------------------
@@ -3646,7 +3843,7 @@ LICENSE:
 
 
 --------------------------------------------------------------------------
-react-router 7.18.5
+react-router 7.18.7
 --------------------------------------------------------------------------
 
 License: MIT
@@ -3684,7 +3881,7 @@ remark-gfm 4.0.1
 
 License: MIT
 
-LICENSE: shared text [14] below.
+LICENSE: shared text [16] below.
 
 
 --------------------------------------------------------------------------
@@ -3724,7 +3921,7 @@ remark-rehype 11.1.2
 
 License: MIT
 
-LICENSE: shared text [14] below.
+LICENSE: shared text [16] below.
 
 
 --------------------------------------------------------------------------
@@ -3733,7 +3930,7 @@ scheduler 0.28.0
 
 License: MIT
 
-LICENSE: shared text [18] below.
+LICENSE: shared text [20] below.
 
 
 --------------------------------------------------------------------------
@@ -3742,7 +3939,36 @@ space-separated-tokens 2.0.2
 
 License: MIT
 
-LICENSE: shared text [13] below.
+LICENSE: shared text [15] below.
+
+
+--------------------------------------------------------------------------
+style-mod 4.1.5
+--------------------------------------------------------------------------
+
+License: MIT
+
+LICENSE:
+
+    Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in
+    all copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+    THE SOFTWARE.
 
 
 --------------------------------------------------------------------------
@@ -3783,7 +4009,7 @@ trim-lines 3.0.1
 
 License: MIT
 
-LICENSE: shared text [17] below.
+LICENSE: shared text [19] below.
 
 
 --------------------------------------------------------------------------
@@ -3823,7 +4049,7 @@ unified 11.0.5
 
 License: MIT
 
-LICENSE: shared text [19] below.
+LICENSE: shared text [21] below.
 
 
 --------------------------------------------------------------------------
@@ -3864,7 +4090,7 @@ unist-util-position 5.0.0
 
 License: MIT
 
-LICENSE: shared text [12] below.
+LICENSE: shared text [14] below.
 
 
 --------------------------------------------------------------------------
@@ -3873,7 +4099,7 @@ unist-util-stringify-position 4.0.0
 
 License: MIT
 
-LICENSE: shared text [13] below.
+LICENSE: shared text [15] below.
 
 
 --------------------------------------------------------------------------
@@ -3882,7 +4108,7 @@ unist-util-visit 5.2.0
 
 License: MIT
 
-LICENSE: shared text [14] below.
+LICENSE: shared text [16] below.
 
 
 --------------------------------------------------------------------------
@@ -3891,7 +4117,7 @@ unist-util-visit-parents 6.1.0
 
 License: MIT
 
-LICENSE: shared text [14] below.
+LICENSE: shared text [16] below.
 
 
 --------------------------------------------------------------------------
@@ -3900,7 +4126,7 @@ vfile 6.0.3
 
 License: MIT
 
-LICENSE: shared text [19] below.
+LICENSE: shared text [21] below.
 
 
 --------------------------------------------------------------------------
@@ -3909,7 +4135,36 @@ vfile-message 4.0.4
 
 License: MIT
 
-LICENSE: shared text [14] below.
+LICENSE: shared text [16] below.
+
+
+--------------------------------------------------------------------------
+w3c-keyname 2.2.8
+--------------------------------------------------------------------------
+
+License: MIT
+
+LICENSE:
+
+    Copyright (C) 2016 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in
+    all copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+    THE SOFTWARE.
 
 
 --------------------------------------------------------------------------
@@ -3920,7 +4175,18 @@ Bundled into the service worker.
 
 License: MIT
 
-LICENSE: shared text [20] below.
+LICENSE: shared text [22] below.
+
+
+--------------------------------------------------------------------------
+workbox-expiration 7.4.1
+--------------------------------------------------------------------------
+
+Bundled into the service worker.
+
+License: MIT
+
+LICENSE: shared text [22] below.
 
 
 --------------------------------------------------------------------------
@@ -3931,7 +4197,7 @@ Bundled into the service worker.
 
 License: MIT
 
-LICENSE: shared text [20] below.
+LICENSE: shared text [22] below.
 
 
 --------------------------------------------------------------------------
@@ -3942,7 +4208,7 @@ Bundled into the service worker.
 
 License: MIT
 
-LICENSE: shared text [20] below.
+LICENSE: shared text [22] below.
 
 
 --------------------------------------------------------------------------
@@ -3953,7 +4219,7 @@ Bundled into the service worker.
 
 License: MIT
 
-LICENSE: shared text [20] below.
+LICENSE: shared text [22] below.
 
 
 ==========================================================================
@@ -4979,6 +5245,38 @@ go.opentelemetry.io/otel/trace.
 [10] MIT
 --------------------------------------------------------------------------
 
+Used by: @codemirror/autocomplete, @codemirror/commands,
+@codemirror/lang-css, @codemirror/lang-html, @codemirror/lang-javascript,
+@codemirror/lang-markdown, @codemirror/language, @codemirror/state,
+@codemirror/view.
+
+    MIT License
+
+    Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in
+    all copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+    THE SOFTWARE.
+
+
+--------------------------------------------------------------------------
+[11] MIT
+--------------------------------------------------------------------------
+
 Used by: @dnd-kit/accessibility, @dnd-kit/core, @dnd-kit/sortable,
 @dnd-kit/utilities.
 
@@ -5006,7 +5304,37 @@ Used by: @dnd-kit/accessibility, @dnd-kit/core, @dnd-kit/sortable,
 
 
 --------------------------------------------------------------------------
-[11] MIT
+[12] MIT
+--------------------------------------------------------------------------
+
+Used by: @lezer/common, @lezer/css, @lezer/highlight, @lezer/html,
+@lezer/javascript, @lezer/lr.
+
+    MIT License
+
+    Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in
+    all copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+    THE SOFTWARE.
+
+
+--------------------------------------------------------------------------
+[13] MIT
 --------------------------------------------------------------------------
 
 Used by: @tanstack/query-core, @tanstack/react-query.
@@ -5035,7 +5363,7 @@ Used by: @tanstack/query-core, @tanstack/react-query.
 
 
 --------------------------------------------------------------------------
-[12] MIT
+[14] MIT
 --------------------------------------------------------------------------
 
 Used by: bail, ccount, mdast-util-to-string, unist-util-position.
@@ -5065,7 +5393,7 @@ Used by: bail, ccount, mdast-util-to-string, unist-util-position.
 
 
 --------------------------------------------------------------------------
-[13] MIT
+[15] MIT
 --------------------------------------------------------------------------
 
 Used by: comma-separated-tokens, hast-util-whitespace,
@@ -5096,7 +5424,7 @@ space-separated-tokens, unist-util-stringify-position.
 
 
 --------------------------------------------------------------------------
-[14] MIT
+[16] MIT
 --------------------------------------------------------------------------
 
 Used by: decode-named-character-reference, hast-util-to-jsx-runtime,
@@ -5142,7 +5470,7 @@ unist-util-visit-parents, vfile-message.
 
 
 --------------------------------------------------------------------------
-[15] MIT
+[17] MIT
 --------------------------------------------------------------------------
 
 Used by: escape-string-regexp, is-plain-obj.
@@ -5159,7 +5487,7 @@ Used by: escape-string-regexp, is-plain-obj.
 
 
 --------------------------------------------------------------------------
-[16] MIT
+[18] MIT
 --------------------------------------------------------------------------
 
 Used by: estree-util-is-identifier-name, micromark-extension-gfm,
@@ -5192,7 +5520,7 @@ micromark-extension-gfm-task-list-item.
 
 
 --------------------------------------------------------------------------
-[17] MIT
+[19] MIT
 --------------------------------------------------------------------------
 
 Used by: longest-streak, trim-lines.
@@ -5222,7 +5550,7 @@ Used by: longest-streak, trim-lines.
 
 
 --------------------------------------------------------------------------
-[18] MIT
+[20] MIT
 --------------------------------------------------------------------------
 
 Used by: react, react-dom, scheduler.
@@ -5251,7 +5579,7 @@ Used by: react, react-dom, scheduler.
 
 
 --------------------------------------------------------------------------
-[19] MIT
+[21] MIT
 --------------------------------------------------------------------------
 
 Used by: unified, vfile.
@@ -5280,11 +5608,11 @@ Used by: unified, vfile.
 
 
 --------------------------------------------------------------------------
-[20] MIT
+[22] MIT
 --------------------------------------------------------------------------
 
-Used by: workbox-core, workbox-precaching, workbox-routing,
-workbox-strategies.
+Used by: workbox-core, workbox-expiration, workbox-precaching,
+workbox-routing, workbox-strategies.
 
     Copyright 2018 Google LLC
 

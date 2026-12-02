@@ -1,6 +1,6 @@
 /** Generic data table with typed columns, custom cell renderers, and empty state. */
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { EmptyState } from "../EmptyState";
 import { Inbox } from "../icons";
 import { formatCellValue } from "../../utils/cellValue";
@@ -8,7 +8,7 @@ import styles from "./Table.module.css";
 
 interface Column<T> {
   key: string;
-  header: string;
+  header: ReactNode;
   /** Right-aligns the column (numbers scan better against a common right edge). */
   align?: "left" | "right";
   /** Shrink-wraps the column to its content — for control columns (checkbox, row menu), so data
@@ -26,6 +26,8 @@ interface TableProps<T> {
   /** Optional click handler invoked when a row is clicked. Adds a hover/cursor
    * affordance and keyboard activation (Enter/Space) on each row. */
   onRowClick?: (row: T) => void;
+  /** The key of a row to draw the eye to: it is brought into view and flashes once. */
+  highlightedKey?: string;
 }
 
 export function Table<T>({
@@ -35,9 +37,20 @@ export function Table<T>({
   emptyMessage = "No data",
   className,
   onRowClick,
+  highlightedKey,
 }: TableProps<T>) {
+  const wrapperRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (highlightedKey === undefined) return;
+    const row = [...(wrapperRef.current?.querySelectorAll<HTMLElement>("tr[data-row-key]") ?? [])].find(
+      (candidate) => candidate.dataset.rowKey === highlightedKey,
+    );
+    row?.scrollIntoView({ block: "nearest" });
+  }, [highlightedKey]);
+
   return (
-    <div className={[styles.wrapper, className ?? ""].filter(Boolean).join(" ")}>
+    <div ref={wrapperRef} className={[styles.wrapper, className ?? ""].filter(Boolean).join(" ")}>
       <table className={styles.table}>
         <thead>
           <tr>
@@ -68,7 +81,14 @@ export function Table<T>({
             data.map((row, index) => (
               <tr
                 key={rowKey(row, index)}
-                className={[styles.tr, onRowClick ? styles.clickable : ""].filter(Boolean).join(" ")}
+                data-row-key={rowKey(row, index)}
+                className={[
+                  styles.tr,
+                  onRowClick ? styles.clickable : "",
+                  rowKey(row, index) === highlightedKey ? styles.highlighted : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
                 onKeyDown={
                   onRowClick

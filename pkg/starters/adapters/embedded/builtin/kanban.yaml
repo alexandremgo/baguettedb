@@ -122,6 +122,9 @@ formulas:
       mode: table
       columns:
         - {column: description, format: markdown}
+        - {column: due, format: date}
+        - {column: status_changed_at, format: date}
+        - {column: created_at, format: date}
     params:
       - name: rowid
         type: integer
@@ -145,6 +148,7 @@ formulas:
         source: prompt
         optional: true
         multiline: true
+        format: markdown
       - name: due
         type: date
         source: prompt
@@ -218,6 +222,7 @@ formulas:
         source: prompt
         optional: true
         multiline: true
+        format: markdown
       - name: due
         type: date
         source: prompt
@@ -261,6 +266,9 @@ formulas:
       mode: table
       columns:
         - {column: description, format: markdown}
+        - {column: due, format: date}
+        - {column: status_changed_at, format: date}
+        - {column: created_at, format: date}
     params:
       - name: rowid
         type: integer

@@ -714,23 +714,37 @@ func toInt64(v domain.TypedValue) int64 {
 	return 0
 }
 
-// ListChanges returns recent _change_log entries grouped by batch. Reads the unified _change_log table and returns
-// both DML and DDL entries. Filters compose: an empty kind returns both; tableName narrows to a single table (DML
-// rows + DDL rows whose object_name matches); filterUserID narrows to one author. limit caps the row count (default
-// 20, max 100).
+// ChangeFilter selects the entries that a listing of the change log returns. An entry must match every field that
+// is set. A field left at its zero value is ignored.
+type ChangeFilter struct {
+	// Kind selects the changes to rows (DML) or the changes to the schema (DDL).
+	Kind domain.ChangeKind
+	// TableName selects the changes to one table: the changes to its rows, and the schema changes of the object
+	// that has this name.
+	TableName string
+	// UserID selects the changes made by one member.
+	UserID *uuid.UUID
+	// BatchID selects the entries of one change: everything that one write, undo, redo or revert did.
+	BatchID string
+}
+
+// ListChanges returns one page of _change_log entries that match filter, grouped by batch, newest first. It reads the
+// unified _change_log table, which has both the DML and the DDL entries.
+//
+// limit caps the page's entries (default 20, max 100). before, when positive, starts the page at the entries older
+// than that ID: a page's NextBefore, to read the one that follows it.
 func (s *QueryService) ListChanges(
 	ctx context.Context,
 	userID, bdbID uuid.UUID,
-	kind domain.ChangeKind,
-	tableName string,
-	filterUserID *uuid.UUID,
+	filter ChangeFilter,
 	limit int,
+	before int64,
 ) (*domain.ListChangesResult, error) {
 	ctx, span := tracer.Start(ctx, "QueryService.ListChanges",
 		trace.WithAttributes(
 			attribute.String("user.id", userID.String()),
 			attribute.String("bdb.id", bdbID.String()),
-			attribute.String("kind", string(kind)),
+			attribute.String("kind", string(filter.Kind)),
 		),
 	)
 	defer span.End()
@@ -748,55 +762,50 @@ func (s *QueryService) ListChanges(
 
 	conditions := []string{}
 	args := []domain.TypedValue{}
-	if kind != "" {
+	if filter.Kind != "" {
 		conditions = append(conditions, "kind = ?")
-		args = append(args, domain.TextValue(string(kind)))
+		args = append(args, domain.TextValue(string(filter.Kind)))
 	}
-	if tableName != "" {
+	if filter.TableName != "" {
 		// DML rows use table_name; DDL rows use object_name. Match either.
 		conditions = append(conditions, "(table_name = ? OR object_name = ?)")
-		args = append(args, domain.TextValue(tableName), domain.TextValue(tableName))
+		args = append(args, domain.TextValue(filter.TableName), domain.TextValue(filter.TableName))
 	}
-	if filterUserID != nil {
+	if filter.UserID != nil {
 		conditions = append(conditions, "changed_by = ?")
-		args = append(args, domain.TextValue(filterUserID.String()))
+		args = append(args, domain.TextValue(filter.UserID.String()))
+	}
+	if filter.BatchID != "" {
+		conditions = append(conditions, "batch_id = ?")
+		args = append(args, domain.TextValue(filter.BatchID))
+	}
+	if before > 0 {
+		conditions = append(conditions, "id < ?")
+		args = append(args, domain.IntegerValue(before))
 	}
 	whereClause := ""
 	if len(conditions) > 0 {
 		whereClause = " WHERE " + strings.Join(conditions, " AND ")
 	}
+	// One entry more than the page holds tells whether the log goes on past it.
 	fetchSQL := fmt.Sprintf("SELECT %s FROM %s%s ORDER BY id DESC LIMIT ?",
 		changeLogFullColumns, domain.ChangeLogTable, whereClause)
-	args = append(args, domain.IntegerValue(int64(limit)))
+	args = append(args, domain.IntegerValue(int64(limit)+1))
 
 	result, err := s.executor.Execute(ctx, databaseID, fetchSQL, args)
 	if err != nil {
 		return nil, err
 	}
 
-	batchOrder := []string{}
-	batchMap := map[string]*domain.ChangeBatch{}
-	for _, row := range result.Rows {
-		entry := parseChangeLogFullRow(row)
-		batch, exists := batchMap[entry.BatchID]
-		if !exists {
-			batch = &domain.ChangeBatch{
-				BatchID:   entry.BatchID,
-				Kind:      entry.Kind,
-				Origin:    entry.Origin,
-				ChangedBy: entry.ChangedBy,
-				ChangedAt: entry.ChangedAt,
-			}
-			batchMap[entry.BatchID] = batch
-			batchOrder = append(batchOrder, entry.BatchID)
-		}
-		batch.Entries = append(batch.Entries, *entry)
+	entries := make([]*domain.ChangeLogEntry, len(result.Rows))
+	for i, row := range result.Rows {
+		entries[i] = parseChangeLogFullRow(row)
 	}
-	batches := make([]domain.ChangeBatch, len(batchOrder))
-	for i, id := range batchOrder {
-		batches[i] = *batchMap[id]
+	var overflow *domain.ChangeLogEntry
+	if len(entries) > limit {
+		overflow, entries = entries[limit], entries[:limit]
 	}
-	return &domain.ListChangesResult{Batches: batches}, nil
+	return domain.PageChangeBatches(entries, overflow), nil
 }
 
 // RevertChange undoes a single _change_log entry — DML or DDL — by executing its inverse and recording it as

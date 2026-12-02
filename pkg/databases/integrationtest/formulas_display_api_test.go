@@ -1014,6 +1014,157 @@ func TestFormulasDisplay_REST_HiddenRoundTrip(t *testing.T) {
 	}
 }
 
+// displayColumnEntry returns the entry of the named column in a display response's columns array (nil when the
+// column has none).
+func displayColumnEntry(display map[string]any, column string) map[string]any {
+	cols, _ := display["columns"].([]any)
+	for _, c := range cols {
+		if m, _ := c.(map[string]any); m["column"] == column {
+			return m
+		}
+	}
+	return nil
+}
+
+// TestFormulasDisplay_REST_ColumnLabelAndFormats checks that a display column keeps its label and its date, number
+// and boolean formats through a create and a later read, a label alone being enough to declare a column.
+func TestFormulasDisplay_REST_ColumnLabelAndFormats(t *testing.T) {
+	truncateAll(t)
+	router := setupRouter(t)
+	userID := uuid.New().String()
+	bdbID := uuid.New().String()
+
+	createGroceriesTable(t, router, bdbID, userID)
+
+	created := createFormulaAPI(t, router, bdbID, userID, map[string]any{
+		"name":        "basket",
+		"description": "What is in the basket.",
+		"sql": "SELECT id AS rowid, item, bought, LENGTH(item) AS letters, '2026-11-25' AS added_on " +
+			"FROM groceries",
+		"display": map[string]any{"mode": "table", "columns": []map[string]any{
+			{"column": "item", "label": "Ingredient"},
+			{"column": "bought", "format": "boolean", "label": "In the basket"},
+			{"column": "letters", "format": "number"},
+			{"column": "added_on", "format": "date", "label": "Added on"},
+		}},
+	})
+
+	status, fetched := testutil.DoRequest(t, router, http.MethodGet,
+		formulasPath(bdbID, "basket"), userToken(t, userID), nil)
+	if status != http.StatusOK {
+		t.Fatalf("get status = %d, want 200, body: %v", status, fetched)
+	}
+
+	want := []struct{ column, format, label string }{
+		{"item", "", "Ingredient"},
+		{"bought", "boolean", "In the basket"},
+		{"letters", "number", ""},
+		{"added_on", "date", "Added on"},
+	}
+	for name, resp := range map[string]map[string]any{"create": created, "get": fetched} {
+		display, _ := resp["display"].(map[string]any)
+		for _, w := range want {
+			entry := displayColumnEntry(display, w.column)
+			if entry == nil {
+				t.Errorf("%s: column %q has no display entry, display: %v", name, w.column, display)
+				continue
+			}
+			format, _ := entry["format"].(string)
+			label, _ := entry["label"].(string)
+			if format != w.format || label != w.label {
+				t.Errorf("%s: column %q = format %q label %q, want format %q label %q",
+					name, w.column, format, label, w.format, w.label)
+			}
+		}
+	}
+}
+
+// TestFormulasDisplay_REST_ColumnLabelRejections checks the three refusals of a column label: on a hidden column,
+// holding a line break, and longer than a formula's label may be.
+func TestFormulasDisplay_REST_ColumnLabelRejections(t *testing.T) {
+	truncateAll(t)
+	router := setupRouter(t)
+	userID := uuid.New().String()
+	bdbID := uuid.New().String()
+
+	createGroceriesTable(t, router, bdbID, userID)
+
+	tests := []struct {
+		name   string
+		column map[string]any
+	}{
+		{"on a hidden column", map[string]any{"column": "item", "hidden": true, "label": "Ingredient"}},
+		{"holding a line break", map[string]any{"column": "item", "label": "Ingredient\nname"}},
+		{"over the length cap", map[string]any{"column": "item", "label": strings.Repeat("é", 61)}},
+		{"unknown format", map[string]any{"column": "item", "format": "currency"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			status, resp := testutil.DoRequest(t, router, http.MethodPost, formulasPath(bdbID, ""),
+				userToken(t, userID), map[string]any{
+					"name": "basket", "description": "What is in the basket.",
+					"sql":     "SELECT id AS rowid, item FROM groceries",
+					"display": map[string]any{"mode": "table", "columns": []map[string]any{tt.column}},
+				})
+			if status != http.StatusBadRequest {
+				t.Errorf("status = %d, want 400, body: %v", status, resp)
+			}
+		})
+	}
+}
+
+// TestFormulas_REST_ParamMarkdownFormat checks that a prompt text param keeps its markdown format through a create
+// and a later read, and that the format is refused on a param that is not text.
+func TestFormulas_REST_ParamMarkdownFormat(t *testing.T) {
+	truncateAll(t)
+	router := setupRouter(t)
+	userID := uuid.New().String()
+	bdbID := uuid.New().String()
+
+	createGroceriesTable(t, router, bdbID, userID)
+
+	created := createFormulaAPI(t, router, bdbID, userID, map[string]any{
+		"name":        "add-recipe-note",
+		"description": "Adds an ingredient with its recipe note.",
+		"sql":         "INSERT INTO groceries (item, notes) VALUES (:item, :notes)",
+		"params": []map[string]any{
+			{"name": "item", "type": "text", "source": "prompt"},
+			{"name": "notes", "type": "text", "source": "prompt", "format": "markdown"},
+		},
+	})
+	status, fetched := testutil.DoRequest(t, router, http.MethodGet,
+		formulasPath(bdbID, "add-recipe-note"), userToken(t, userID), nil)
+	if status != http.StatusOK {
+		t.Fatalf("get status = %d, want 200, body: %v", status, fetched)
+	}
+	for name, resp := range map[string]map[string]any{"create": created, "get": fetched} {
+		params, _ := resp["params"].([]any)
+		if len(params) != 2 {
+			t.Fatalf("%s: params = %v, want 2", name, resp["params"])
+		}
+		item, _ := params[0].(map[string]any)
+		notes, _ := params[1].(map[string]any)
+		if _, set := item["format"]; set {
+			t.Errorf("%s: plain param carries a format: %v", name, item)
+		}
+		if notes["format"] != "markdown" {
+			t.Errorf("%s: notes format = %v, want markdown", name, notes["format"])
+		}
+	}
+
+	status, resp := testutil.DoRequest(t, router, http.MethodPost, formulasPath(bdbID, ""),
+		userToken(t, userID), map[string]any{
+			"name": "set-bought", "description": "Marks an ingredient as bought or not.",
+			"sql": "UPDATE groceries SET bought = :bought WHERE id = 1",
+			"params": []map[string]any{
+				{"name": "bought", "type": "integer", "source": "prompt", "format": "markdown"},
+			},
+		})
+	if status != http.StatusBadRequest {
+		t.Errorf("format on an integer param: status = %d, want 400, body: %v", status, resp)
+	}
+}
+
 // displayRoleColumn returns the column name holding the given role in a display response's
 // columns array ("" when unassigned).
 func displayRoleColumn(display map[string]any, role string) string {

@@ -282,22 +282,46 @@ const (
 // DisplayColumnRole names the rendering part a column feeds (title / body / check / group).
 type DisplayColumnRole string
 
-// DisplayFormatMarkdown renders the column's text as simple markdown (headings, emphasis, lists,
-// links, inline code). Presentation-only — the stored value stays raw markdown source.
-const DisplayFormatMarkdown DisplayColumnFormat = "markdown"
+// Display column formats: how a column's value is rendered. All are presentation-only — the stored value and what
+// a run returns stay as they are.
+const (
+	// DisplayFormatMarkdown renders the column's text as simple markdown (headings, emphasis, lists,
+	// links, inline code).
+	DisplayFormatMarkdown DisplayColumnFormat = "markdown"
+
+	// DisplayFormatDate renders a "YYYY-MM-DD" text, or a "YYYY-MM-DD HH:MM:SS" one with its time, the way the
+	// reader's locale writes a date.
+	DisplayFormatDate DisplayColumnFormat = "date"
+
+	// DisplayFormatNumber renders a number with the reader's locale separators.
+	DisplayFormatNumber DisplayColumnFormat = "number"
+
+	// DisplayFormatBoolean renders a 0/1 value as a yes/no mark.
+	DisplayFormatBoolean DisplayColumnFormat = "boolean"
+)
 
 // DisplayColumnFormat names how a column's value is rendered ("" = plain text).
 type DisplayColumnFormat string
 
-// FormulaDisplayColumn assigns one result column a role in the rendering and/or a value format, or
-// marks it hidden. A hidden column is dropped from the table grid but stays in the row data, so it
-// can carry machine-shaped values (e.g. a JSON array seeding a group param's edit dialog) without
-// cluttering the display. Hidden is exclusive with role/format — a column that renders can't be
-// hidden.
+// DisplayColumnFormats lists every format a column may declare.
+var DisplayColumnFormats = []DisplayColumnFormat{
+	DisplayFormatMarkdown, DisplayFormatDate, DisplayFormatNumber, DisplayFormatBoolean,
+}
+
+// FormulaDisplayColumn assigns one result column a role in the rendering, a value format and/or a label, or
+// marks it hidden.
+//
+// Label is the text shown for the column where its name would show (a table header, a record's field name); ""
+// keeps the name.
+//
+// A hidden column is dropped from the table grid but stays in the row data, so it can carry machine-shaped values
+// (e.g. a JSON array seeding a group param's edit dialog) without cluttering the display. Hidden is exclusive with
+// role, format and label — a column that renders can't be hidden.
 type FormulaDisplayColumn struct {
 	Column string
 	Role   DisplayColumnRole
 	Format DisplayColumnFormat
+	Label  string
 	Hidden bool
 }
 
@@ -494,12 +518,12 @@ func validateFixedWindow(w FormulaDisplayWindow) error {
 // validateDisplayColumns checks the per-column entries:
 //
 //   - naming: each entry names a distinct column the view's result actually returns.
-//   - content: each entry carries a known role and/or format, or is hidden.
+//   - content: each entry carries a known role, a known format and/or a label, or is hidden.
 //   - roles, singular and mode-gated: title for checklist/cards/board/calendar; body for
 //     cards/board/calendar; check checklist-only; group board-only; day calendar-only. A table
 //     renders all non-hidden columns and assigns no roles.
-//   - format: valid in any mode.
-//   - hidden: exclusive with role and format — the column is dropped from the grid but kept in the
+//   - format and label: valid in any mode. A label follows the rule of a formula's label.
+//   - hidden: exclusive with role, format and label — the column is dropped from the grid but kept in the
 //     row data.
 func validateDisplayColumns(d FormulaDisplay, resultColumns []string) error {
 	seenCols := make(map[string]struct{}, len(d.Columns))
@@ -521,11 +545,18 @@ func validateDisplayColumns(d FormulaDisplay, resultColumns []string) error {
 				return fmt.Errorf("%w: hidden column %q must not also carry a role or format — it does not render",
 					ErrFormulaDisplayInvalid, c.Column)
 			}
+			if c.Label != "" {
+				return fmt.Errorf("%w: hidden column %q must not carry a label — it does not render",
+					ErrFormulaDisplayInvalid, c.Column)
+			}
 			continue
 		}
-		if c.Role == "" && c.Format == "" {
-			return fmt.Errorf("%w: column %q declares neither a role, a format, nor hidden",
+		if c.Role == "" && c.Format == "" && c.Label == "" {
+			return fmt.Errorf("%w: column %q declares neither a role, a format, a label, nor hidden",
 				ErrFormulaDisplayInvalid, c.Column)
+		}
+		if violation := labelViolation(c.Label); violation != "" {
+			return fmt.Errorf("%w: column %q: %s", ErrFormulaDisplayInvalid, c.Column, violation)
 		}
 		switch c.Role {
 		case "":
@@ -558,7 +589,7 @@ func validateDisplayColumns(d FormulaDisplay, resultColumns []string) error {
 		default:
 			return fmt.Errorf("%w: unknown column role %q", ErrFormulaDisplayInvalid, c.Role)
 		}
-		if c.Format != "" && c.Format != DisplayFormatMarkdown {
+		if c.Format != "" && !slices.Contains(DisplayColumnFormats, c.Format) {
 			return fmt.Errorf("%w: unknown column format %q", ErrFormulaDisplayInvalid, c.Format)
 		}
 	}

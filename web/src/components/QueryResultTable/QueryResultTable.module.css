@@ -36,3 +36,11 @@
   display: inline-flex;
   align-items: center;
 }
+
+/* The mark of a column whose cells edit in place, after its name. */
+.editableMark {
+  display: inline-block;
+  margin-left: var(--space-1);
+  color: var(--color-text-tertiary);
+  vertical-align: -1px;
+}

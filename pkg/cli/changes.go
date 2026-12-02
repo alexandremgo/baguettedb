@@ -33,7 +33,9 @@ func newChangesListCmd(flags *globalFlags, open localOpener) *cobra.Command {
 		Short: "List a bdb's changes, newest first",
 		Long: "list prints a bdb's changes, newest first, one line per batch: what one write, undo, redo or revert " +
 			"touched: rows written and schema changed, while formulas and skills stay out of the log. " + bdbArgHelp +
-			" --json adds every entry with its values before and after.",
+			" --json adds every entry with its values before and after, reduced to what changed: for an update " +
+			"the columns that changed only, a changed text of several lines as a diff, another long text as an " +
+			"excerpt. With --batch, the values of that change are whole.",
 		Args: usageArgs(argsByUsage),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if filter.Kind != "" && filter.Kind != domain.ChangeKindData && filter.Kind != domain.ChangeKindSchema {
@@ -51,7 +53,7 @@ func newChangesListCmd(flags *globalFlags, open localOpener) *cobra.Command {
 					return writeJSON(cmd.OutOrStdout(), toChangeBatchesJSON(batches))
 				}
 				if len(batches) == 0 {
-					if filter.Table != "" || filter.Kind != "" || filter.Mine {
+					if filter.Table != "" || filter.Kind != "" || filter.Mine || filter.Batch != "" {
 						cmd.PrintErrf("No matching changes in %s.\n", b.Name)
 						return nil
 					}
@@ -74,8 +76,11 @@ func newChangesListCmd(flags *globalFlags, open localOpener) *cobra.Command {
 	f.StringVar(&filter.Table, "table", "", "only the changes to this table or schema object")
 	f.StringVar(&filter.Kind, "kind", "", "only data (row) or schema changes")
 	f.BoolVar(&filter.Mine, "mine", false, "only your own changes")
+	f.StringVar(&filter.Batch, "batch", "",
+		"only the change with this batch ID, or a prefix of it; with --json, its values are whole")
 	f.IntVar(&filter.Limit, "limit", 0, "show at most this many changes (default 20)")
-	f.BoolVar(&asJSON, "json", false, "print the changes as JSON, with every entry and its values")
+	f.BoolVar(&asJSON, "json", false,
+		"print the changes as JSON, with every entry and its values, reduced to what changed")
 	return cmd
 }
 
@@ -156,7 +161,8 @@ func newChangesUndoCmd(name, short string, flags *globalFlags, open localOpener)
 		},
 	}
 	cmd.Flags().BoolVar(&anyone, "anyone", false, "act on the last change whoever made it, not only yours")
-	cmd.Flags().BoolVar(&asJSON, "json", false, "print the result as JSON, with the rows it changed")
+	cmd.Flags().BoolVar(&asJSON, "json", false,
+		"print the result as JSON, with the rows it changed, reduced to what changed")
 	return cmd
 }
 
@@ -204,7 +210,8 @@ func newChangesRevertCmd(flags *globalFlags, open localOpener) *cobra.Command {
 		},
 	}
 	cmd.Flags().Int64Var(&entryID, "entry", 0, "revert only this change log entry")
-	cmd.Flags().BoolVar(&asJSON, "json", false, "print the result as JSON, with the rows it changed")
+	cmd.Flags().BoolVar(&asJSON, "json", false,
+		"print the result as JSON, with the rows it changed, reduced to what changed")
 	return cmd
 }
 

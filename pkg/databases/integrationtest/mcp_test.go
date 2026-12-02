@@ -221,6 +221,46 @@ func TestMCP_ListChanges_KindFilter(t *testing.T) {
 	}
 }
 
+// TestMCP_ListChanges_ByBatch verifies that list_changes with a batch_id returns only the change that has this ID,
+// and returns an error when the value is not an ID.
+func TestMCP_ListChanges_ByBatch(t *testing.T) {
+	truncateAll(t)
+	userID := uuid.New().String()
+	bdbID := uuid.New().String()
+	c := setupMCPClient(t, userID)
+
+	callTool(t, c, "execute_schema", map[string]any{
+		"bdb_id": bdbID,
+		"sql":    "CREATE TABLE loaves (id INTEGER PRIMARY KEY, name TEXT)",
+	})
+	first := parseToolJSON(t, callTool(t, c, "execute_data", map[string]any{
+		"bdb_id": bdbID,
+		"sql":    "INSERT INTO loaves (name) VALUES ('rye'), ('spelt')",
+	}))
+	callTool(t, c, "execute_data", map[string]any{
+		"bdb_id": bdbID,
+		"sql":    "INSERT INTO loaves (name) VALUES ('seeded')",
+	})
+	batchID, _ := first["batch_id"].(string)
+	if batchID == "" {
+		t.Fatalf("the insert's answer carries no batch_id: %v", first)
+	}
+
+	listed := parseToolJSON(t, callTool(t, c, "list_changes", map[string]any{"bdb_id": bdbID, "batch_id": batchID}))
+	batches := listed["batches"].([]any)
+	if len(batches) != 1 {
+		t.Fatalf("batch_id filter returned %d batches, want 1", len(batches))
+	}
+	batch := batches[0].(map[string]any)
+	if entries := batch["entries"].([]any); batch["batch_id"] != batchID || len(entries) != 2 {
+		t.Errorf("batch = %v with %d entries, want %s with its 2 rows", batch["batch_id"], len(entries), batchID)
+	}
+
+	if bad := callTool(t, c, "list_changes", map[string]any{"bdb_id": bdbID, "batch_id": "rye"}); !bad.IsError {
+		t.Error("a batch_id that is not an ID must produce an error")
+	}
+}
+
 // --- MCP tool execution tests ---
 
 func TestMCP_ExecuteSchema_CreateTable(t *testing.T) {
@@ -1218,6 +1258,60 @@ func TestMCP_RevertChange_ConflictPayload(t *testing.T) {
 	}
 	if hints, _ := conflict["resolution_hints"].([]any); len(hints) == 0 {
 		t.Error("resolution_hints empty, want a way out")
+	}
+}
+
+// TestMCP_RevertChange_ConflictCutsLongText verifies that a refused revert of a long text does not answer with the
+// two whole texts: its answer stays short, and shows the excerpt of each text around the place where they differ.
+func TestMCP_RevertChange_ConflictCutsLongText(t *testing.T) {
+	truncateAll(t)
+	userID := uuid.New().String()
+	bdbID := uuid.New().String()
+	c := setupMCPClient(t, userID)
+
+	steps := make([]string, 120)
+	for i := range steps {
+		steps[i] = fmt.Sprintf("step %d", i+1)
+	}
+	callTool(t, c, "execute_schema", map[string]any{
+		"bdb_id": bdbID, "sql": "CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT)",
+	})
+	callTool(t, c, "execute_data", map[string]any{
+		"bdb_id": bdbID, "sql": "INSERT INTO notes (body) VALUES (:body)",
+		"params": map[string]any{"body": strings.Join(steps, "\n")},
+	})
+	first := parseToolJSON(t, callTool(t, c, "execute_data", map[string]any{
+		"bdb_id": bdbID, "sql": "UPDATE notes SET body = text_patch(body, 'step 60', 'rest the dough') WHERE id = 1",
+	}))
+	callTool(t, c, "execute_data", map[string]any{
+		"bdb_id": bdbID,
+		"sql":    "UPDATE notes SET body = text_patch(body, 'rest the dough', 'fold twice') WHERE id = 1",
+	})
+
+	result := callTool(t, c, "revert_change", map[string]any{"bdb_id": bdbID, "batch_id": first["batch_id"]})
+	if !result.IsError {
+		t.Fatalf("revert_change of the first update must be refused, got %v", result.Content)
+	}
+	answer := toolResultText(result)
+	if len(answer) > 1500 {
+		t.Errorf("the refusal is %d bytes long, want it short: %s", len(answer), answer)
+	}
+	conflict := parseToolJSON(t, result)
+	reason, _ := conflict["reason"].(string)
+	if !strings.Contains(reason, "rest the dough") || !strings.Contains(reason, "fold twice") ||
+		!strings.Contains(reason, "…") || strings.Contains(reason, "step 1\\n") {
+		t.Errorf("reason = %q, want the excerpts around the change, cut on both sides", reason)
+	}
+
+	// The same two values come as fields too, with their line breaks.
+	changed, _ := conflict["changed_value"].(map[string]any)
+	expected, _ := changed["expected"].(string)
+	current, _ := changed["current"].(string)
+	if changed["table_name"] != "notes" || changed["row_id"] != "1" || changed["column"] != "body" {
+		t.Errorf("changed_value = %v, want the body of row 1 in notes", changed)
+	}
+	if !strings.Contains(expected, "\nrest the dough\n") || !strings.Contains(current, "\nfold twice\n") {
+		t.Errorf("expected = %q, current = %q; want the line each text has, with its line breaks", expected, current)
 	}
 }
 

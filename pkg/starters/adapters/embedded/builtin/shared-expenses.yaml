@@ -198,6 +198,8 @@ formulas:
           hidden: true
         - column: shares
           hidden: true
+        - {column: date, format: date}
+        - {column: total_amount, label: "Total"}
       slots:
         add: add-expense
         edit: edit-expense
@@ -427,6 +429,8 @@ formulas:
           hidden: true
         - column: shares
           hidden: true
+        - {column: next_due, format: date}
+        - {column: total_amount, label: "Total"}
       slots:
         add: add-recurring
         edit: edit-recurring
@@ -559,21 +563,48 @@ formulas:
                               ELSE total_amount END
       WHERE id = :rowid;
 
+      -- A split given back as it is stored is left alone: each DELETE and INSERT below runs only when the
+      -- submitted rows differ from the stored ones, compared as ordered (member, amount) lists. Once a
+      -- DELETE has emptied a table the stored list is empty, so its INSERT sees a difference and fills it.
       DELETE FROM recurring_payers
-      WHERE recurring_id = :rowid AND json_array_length(:payers) > 0 AND json_array_length(:shares) > 0;
+      WHERE recurring_id = :rowid AND json_array_length(:payers) > 0 AND json_array_length(:shares) > 0
+        AND (SELECT json_group_array(json_array(t.member_id, t.amount_paid) ORDER BY t.member_id, t.amount_paid)
+               FROM recurring_payers t WHERE t.recurring_id = :rowid)
+            <> (SELECT json_group_array(json_array(g.member, g.amount) ORDER BY g.member, g.amount)
+                  FROM (SELECT json_extract(je.value, '$.member') AS member,
+                               ROUND(json_extract(je.value, '$.amount'), 2) AS amount
+                          FROM json_each(:payers) je) g);
 
       DELETE FROM recurring_shares
-      WHERE recurring_id = :rowid AND json_array_length(:payers) > 0 AND json_array_length(:shares) > 0;
+      WHERE recurring_id = :rowid AND json_array_length(:payers) > 0 AND json_array_length(:shares) > 0
+        AND (SELECT json_group_array(json_array(t.member_id, t.share_amount) ORDER BY t.member_id, t.share_amount)
+               FROM recurring_shares t WHERE t.recurring_id = :rowid)
+            <> (SELECT json_group_array(json_array(g.member, g.amount) ORDER BY g.member, g.amount)
+                  FROM (SELECT json_extract(je.value, '$.member') AS member,
+                               ROUND(json_extract(je.value, '$.amount'), 2) AS amount
+                          FROM json_each(:shares) je) g);
 
       INSERT INTO recurring_payers (recurring_id, member_id, amount_paid)
       SELECT :rowid, json_extract(je.value, '$.member'), ROUND(json_extract(je.value, '$.amount'), 2)
       FROM json_each(:payers) je
-      WHERE json_array_length(:shares) > 0;
+      WHERE json_array_length(:shares) > 0
+        AND (SELECT json_group_array(json_array(t.member_id, t.amount_paid) ORDER BY t.member_id, t.amount_paid)
+               FROM recurring_payers t WHERE t.recurring_id = :rowid)
+            <> (SELECT json_group_array(json_array(g.member, g.amount) ORDER BY g.member, g.amount)
+                  FROM (SELECT json_extract(je.value, '$.member') AS member,
+                               ROUND(json_extract(je.value, '$.amount'), 2) AS amount
+                          FROM json_each(:payers) je) g);
 
       INSERT INTO recurring_shares (recurring_id, member_id, share_amount)
       SELECT :rowid, json_extract(je.value, '$.member'), ROUND(json_extract(je.value, '$.amount'), 2)
       FROM json_each(:shares) je
       WHERE json_array_length(:payers) > 0
+        AND (SELECT json_group_array(json_array(t.member_id, t.share_amount) ORDER BY t.member_id, t.share_amount)
+               FROM recurring_shares t WHERE t.recurring_id = :rowid)
+            <> (SELECT json_group_array(json_array(g.member, g.amount) ORDER BY g.member, g.amount)
+                  FROM (SELECT json_extract(je.value, '$.member') AS member,
+                               ROUND(json_extract(je.value, '$.amount'), 2) AS amount
+                          FROM json_each(:shares) je) g)
     params:
       - name: rowid
         type: integer
@@ -852,21 +883,48 @@ formulas:
                               ELSE total_amount END
       WHERE id = :rowid;
 
+      -- A split given back as it is stored is left alone: each DELETE and INSERT below runs only when the
+      -- submitted rows differ from the stored ones, compared as ordered (member, amount) lists. Once a
+      -- DELETE has emptied a table the stored list is empty, so its INSERT sees a difference and fills it.
       DELETE FROM expense_payers
-      WHERE expense_id = :rowid AND json_array_length(:payers) > 0 AND json_array_length(:shares) > 0;
+      WHERE expense_id = :rowid AND json_array_length(:payers) > 0 AND json_array_length(:shares) > 0
+        AND (SELECT json_group_array(json_array(t.member_id, t.amount_paid) ORDER BY t.member_id, t.amount_paid)
+               FROM expense_payers t WHERE t.expense_id = :rowid)
+            <> (SELECT json_group_array(json_array(g.member, g.amount) ORDER BY g.member, g.amount)
+                  FROM (SELECT json_extract(je.value, '$.member') AS member,
+                               ROUND(json_extract(je.value, '$.amount'), 2) AS amount
+                          FROM json_each(:payers) je) g);
 
       DELETE FROM expense_shares
-      WHERE expense_id = :rowid AND json_array_length(:payers) > 0 AND json_array_length(:shares) > 0;
+      WHERE expense_id = :rowid AND json_array_length(:payers) > 0 AND json_array_length(:shares) > 0
+        AND (SELECT json_group_array(json_array(t.member_id, t.share_amount) ORDER BY t.member_id, t.share_amount)
+               FROM expense_shares t WHERE t.expense_id = :rowid)
+            <> (SELECT json_group_array(json_array(g.member, g.amount) ORDER BY g.member, g.amount)
+                  FROM (SELECT json_extract(je.value, '$.member') AS member,
+                               ROUND(json_extract(je.value, '$.amount'), 2) AS amount
+                          FROM json_each(:shares) je) g);
 
       INSERT INTO expense_payers (expense_id, member_id, amount_paid)
       SELECT :rowid, json_extract(je.value, '$.member'), ROUND(json_extract(je.value, '$.amount'), 2)
       FROM json_each(:payers) je
-      WHERE json_array_length(:shares) > 0;
+      WHERE json_array_length(:shares) > 0
+        AND (SELECT json_group_array(json_array(t.member_id, t.amount_paid) ORDER BY t.member_id, t.amount_paid)
+               FROM expense_payers t WHERE t.expense_id = :rowid)
+            <> (SELECT json_group_array(json_array(g.member, g.amount) ORDER BY g.member, g.amount)
+                  FROM (SELECT json_extract(je.value, '$.member') AS member,
+                               ROUND(json_extract(je.value, '$.amount'), 2) AS amount
+                          FROM json_each(:payers) je) g);
 
       INSERT INTO expense_shares (expense_id, member_id, share_amount)
       SELECT :rowid, json_extract(je.value, '$.member'), ROUND(json_extract(je.value, '$.amount'), 2)
       FROM json_each(:shares) je
       WHERE json_array_length(:payers) > 0
+        AND (SELECT json_group_array(json_array(t.member_id, t.share_amount) ORDER BY t.member_id, t.share_amount)
+               FROM expense_shares t WHERE t.expense_id = :rowid)
+            <> (SELECT json_group_array(json_array(g.member, g.amount) ORDER BY g.member, g.amount)
+                  FROM (SELECT json_extract(je.value, '$.member') AS member,
+                               ROUND(json_extract(je.value, '$.amount'), 2) AS amount
+                          FROM json_each(:shares) je) g)
     params:
       - name: rowid
         type: integer

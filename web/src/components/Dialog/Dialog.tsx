@@ -1,6 +1,7 @@
 /** Modal dialog using the native <dialog> element. Closes on backdrop click or Escape. */
 
 import { type ReactNode, useEffect, useRef } from "react";
+import { registerOpenDialog } from "./openDialogs";
 import styles from "./Dialog.module.css";
 
 interface DialogProps {
@@ -9,10 +10,22 @@ interface DialogProps {
   title?: string;
   children: ReactNode;
   className?: string;
+  /** Consulted on every dismissal (Escape, backdrop click, the close button): returning false keeps the dialog
+   *  open, e.g. while it holds unsaved input. A browser may still force the close on a repeated Escape, so
+   *  onClose can fire regardless. */
+  canClose?: () => boolean;
+  /** For a dialog given a height through className: its body takes the room the header leaves, as a column its
+   *  content can share out, and scrolls when that content needs more. */
+  fillHeight?: boolean;
 }
 
-export function Dialog({ open, onClose, title, children, className }: DialogProps) {
+export function Dialog({ open, onClose, title, children, className, canClose, fillHeight }: DialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+
+  function dismiss() {
+    if (canClose && !canClose()) return;
+    onClose();
+  }
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -25,10 +38,14 @@ export function Dialog({ open, onClose, title, children, className }: DialogProp
     }
   }, [open]);
 
+  useEffect(() => {
+    if (open && dialogRef.current) return registerOpenDialog(dialogRef.current);
+  }, [open]);
+
   return (
     <dialog
       ref={dialogRef}
-      className={[styles.dialog, className ?? ""].filter(Boolean).join(" ")}
+      className={[styles.dialog, fillHeight ? styles.fillHeight : "", className ?? ""].filter(Boolean).join(" ")}
       onClose={(e) => {
         // React's synthetic onClose propagates up the component tree (the native close event does
         // not bubble), so a nested dialog closing — e.g. an action dialog inside an interactive
@@ -37,9 +54,14 @@ export function Dialog({ open, onClose, title, children, className }: DialogProp
           onClose();
         }
       }}
+      onCancel={(e) => {
+        if (e.target === dialogRef.current && canClose && !canClose()) {
+          e.preventDefault();
+        }
+      }}
       onClick={(e) => {
         if (e.target === dialogRef.current) {
-          onClose();
+          dismiss();
         }
       }}
     >
@@ -49,7 +71,7 @@ export function Dialog({ open, onClose, title, children, className }: DialogProp
             <h2 className={styles.title}>{title}</h2>
             <button
               className={styles.close}
-              onClick={onClose}
+              onClick={dismiss}
               aria-label="Close dialog"
             >
               &times;

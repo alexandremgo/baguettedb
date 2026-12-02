@@ -186,7 +186,13 @@ func (h *Handler) ExecuteSchema(w http.ResponseWriter, r *http.Request) {
 //   - kind (optional): "DML" or "DDL"; omit to return both
 //   - table_name (optional): scope to one table (matches DML.table_name or DDL.object_name)
 //   - user_id (optional): scope to changes by this user; omit to return the full audit view
-//   - limit (optional, default 20, max 100)
+//   - batch_id (optional): returns only the entries of this change, with their whole values
+//   - limit (optional, default 20, max 100): the most entries one page holds
+//   - before (optional): a previous page's next_before, to read the page that follows it
+//
+// The response carries next_before while older entries remain.
+//
+// Without batch_id, the values of each row are reduced to what changed (see changeLogEntryResponse).
 //
 // Note: virtual tables (e.g. FTS5) are captured only at the DDL level — direct row writes bypass the change log,
 // and undo of DROP returns an empty vtable to be rebuilt from the source.
@@ -219,6 +225,14 @@ func (h *Handler) ListChanges(w http.ResponseWriter, r *http.Request) {
 		filterUserID = &parsed
 	}
 
+	batchID := r.URL.Query().Get("batch_id")
+	if batchID != "" {
+		if _, err := uuid.Parse(batchID); err != nil {
+			httputil.RespondJSON(w, http.StatusBadRequest, errorResponse{Error: "invalid batch_id query parameter"})
+			return
+		}
+	}
+
 	limit := 20
 	if limitStr := r.URL.Query().Get("limit"); limitStr != "" {
 		if parsed, err := strconv.Atoi(limitStr); err == nil {
@@ -226,13 +240,25 @@ func (h *Handler) ListChanges(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	result, err := h.querySvc.ListChanges(r.Context(), userID, bdbID, kind, tableName, filterUserID, limit)
+	var before int64
+	if raw := r.URL.Query().Get("before"); raw != "" {
+		parsed, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || parsed <= 0 {
+			httputil.RespondJSON(w, http.StatusBadRequest, errorResponse{Error: "invalid before query parameter"})
+			return
+		}
+		before = parsed
+	}
+
+	filter := service.ChangeFilter{Kind: kind, TableName: tableName, UserID: filterUserID, BatchID: batchID}
+	result, err := h.querySvc.ListChanges(r.Context(), userID, bdbID, filter, limit, before)
 	if err != nil {
 		h.respondQueryError(w, userID, err)
 		return
 	}
 
-	httputil.RespondJSON(w, http.StatusOK, toListChangesResponse(result))
+	// When the caller asks for one change by its batch ID, its values are sent whole.
+	httputil.RespondJSON(w, http.StatusOK, toListChangesResponse(result, batchID != ""))
 }
 
 // UndoLastChange handles POST /api/databases/v1/bdbs/{bdbID}/database/changes/undo.

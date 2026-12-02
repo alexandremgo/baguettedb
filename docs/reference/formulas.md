@@ -37,8 +37,8 @@ Each `params` entry declares:
 - `type`: `text`, `integer`, `float`, `boolean`, `date`, `datetime`, `time`, or `group`.
 - `source`: `prompt`, `selection-single`, `selection-bulk`, `pagination`, `lookup`, `reorder`, or `window`
   (each described below).
-- `optional`, `default`, `defaults`, `options`, `hint`, `multiline`, `inline`, `multiple`, `when`, `lookup`,
-  `fields`: described below.
+- `optional`, `default`, `defaults`, `options`, `hint`, `multiline`, `format`, `inline`, `multiple`, `when`,
+  `lookup`, `fields`: described below.
 
 ### Required, optional, default
 
@@ -85,8 +85,12 @@ panel over the vocabulary, binding an array (see Multi-selects).
 
 - `hint`: placeholder for the app's input (e.g. "matches title or tags"). It never affects binding: a
   fallback value belongs in `default`, not here.
-- `multiline: true` renders the app's input as a multi-line textarea, for note bodies and long
-  descriptions. Only valid on a prompt text parameter.
+- `multiline: true` renders the app's input as a multi-line textarea. Use it for long plain text: a list
+  pasted as is, or a snippet that must match the stored text exactly. Only valid on a prompt text
+  parameter.
+- `format: 'markdown'` says the value is markdown: the app edits it in its markdown editor, rendered in
+  place. Use it for note bodies and long descriptions. Only valid on a prompt text parameter. It never
+  affects binding: the value bound is the markdown source as typed.
 - `inline: true` places the parameter in the quick-add form: when an action fills a view's add slot, its
   inline params render as an always-visible form above the rows instead of behind the + Add dialog. Mark
   every required param (an unmarked required param sends the add back to the dialog); unmarked optional
@@ -242,17 +246,26 @@ appointments).
 
 ### Columns
 
-`display.columns` assigns roles, formats, and hidden flags, one entry per result column:
-`{column, role: 'title'|'body'|'check'|'group'|'day', format: 'markdown', hidden: true}`; each entry
-needs a role and/or a format, and `column` must be a result column of the view's SELECT.
+`display.columns` assigns roles, formats, labels, and hidden flags, one entry per result column:
+`{column, role: 'title'|'body'|'check'|'group'|'day', format: 'markdown'|'date'|'number'|'boolean',
+label: 'Paid by', hidden: true}`; each entry needs a role, a format and/or a label, and `column` must be
+a result column of the view's SELECT.
 
 - Roles are checklist/cards/board/calendar-only (a table renders all columns): title everywhere, body
   on cards/board/calendar, check on a checklist, group on a board, day on a calendar.
-- `format: 'markdown'` renders the column's text as simple markdown in any mode, including a detail
-  view's record card.
+- `format` changes how a value is shown, in any mode, including a detail view's record card; what a run
+  returns stays as stored. `'markdown'` renders the text as simple markdown. `'date'` shows a
+  `YYYY-MM-DD` text (or `YYYY-MM-DD HH:MM:SS`, with its time) the way the reader's locale writes a date.
+  `'number'` shows a number with the reader's locale separators. `'boolean'` shows a 0/1 value as a
+  yes/no mark.
+- `label` is the text shown where the column's name would show: a table header, a field name in a
+  record card, and the same-named field of a form opened from the view, as in `{column: 'total_amount',
+  label: 'Total'}`. At most 60 characters, on one line. Without it the app shows the name as words
+  (`paid_by` reads "Paid by"), in views and forms alike, so a plain snake_case name needs no label, and a
+  label beats a quoted alias in the SELECT: other formulas' params keep matching the column by its name.
 - `hidden: true` drops a column from the table grid but keeps it in the row data. Use it for a
   machine-shaped column (e.g. a JSON array of `{member, amount}` objects) that seeds an edit slot's
-  group param without showing raw JSON in the grid. `hidden` is exclusive with role/format.
+  group param without showing raw JSON in the grid. `hidden` is exclusive with role, format and label.
 
 ### Slots
 
@@ -266,8 +279,8 @@ Fixed slots (verb pinning follows the derived verb; delete > insert > update acr
 - `add`: insert action; prompt/lookup params only. Pinned to verb insert.
 - `toggle`: any verb; `:rowid` + only optional extras; flips the check-role column on tap; may record
   the flip in another table (inserting on the way in, deleting that same row on the way back out).
-- `edit`: any verb; `:rowid` + at least one prompt/lookup param; a seeded form, which may rewrite a row and
-  its owned children in one action.
+- `edit`: any verb; `:rowid` + at least one prompt/lookup param; a seeded form (see Seeding an edit
+  below), which may rewrite a row and its owned children in one action.
 - `delete`: delete action; `:rowid` + only optional extras. Pinned to verb delete.
 - `detail`: a `:rowid` SELECT view rendered when a member opens a row.
 
@@ -289,6 +302,48 @@ An attached action not named anywhere renders nothing: there is no inferred tool
 A table display takes every slot except toggle (bound to the check role, a checklist concept): add
 renders as an Add button, edit/delete/row_actions in a per-row `…` menu, detail on row click, bulk as
 the selection toolbar.
+
+### Seeding an edit, and editing a cell in place
+
+The edit slot's form opens pre-filled from the row it was opened on: each prompt or lookup param takes the
+value of the view's result column of the SAME NAME, hidden columns included. A param with no such column
+opens empty, or on its `default`. So the view must SELECT, under the param's name, the value the param
+binds, not a prettier rendering of it:
+
+- a lookup param: the lookup's `value_column` value (the id for an id lookup, not the label shown);
+- a boolean param: 0/1;
+- a `multiple` param: a JSON array of the chosen values;
+- a group param: a JSON array of objects keyed by the group's field names, usually in a `hidden: true`
+  column.
+
+In table mode the same matching makes cells editable in place. A column named like an edit-action param
+that holds ONE value (not a group, a `multiple`, a `multiline` or a `format: 'markdown'` param) is
+edited by clicking its cell, with the control the param gets in the form (a date picker, a lookup, an
+option list, a checkbox). Columns with no such param stay read-only, and the row's `…` menu still opens
+the whole form. Nothing is declared per column: the view's edit slot is the only wiring.
+
+Saving a cell runs the edit action ONCE, with every param seeded from the row as above and only the
+edited one replaced: one run, one undo. Two consequences when writing the action:
+
+- Every required param needs a value, from its same-named column or from a `default`: one left empty
+  blocks the save of every cell.
+- Getting a row's own values back must change nothing. `SET col = :col` is naturally harmless; a rewrite
+  of owned child rows (DELETE then INSERT from a group param) is not, so guard it to run only when the
+  submitted rows differ from the stored ones. Unguarded, every cell save deletes and re-creates the
+  children, and fills the change history with it.
+
+The same matching makes the fields of a row's detail editable in place. It applies to a detail that shows
+its single row as a record: a detail view with no display config of its own. There, a field named like a
+param of the edit action is edited where it stands:
+
+- a param that holds ONE value, with the control the param gets in the form, as in a table cell;
+- a `multiline` or `format: 'markdown'` text param, in an editor that takes the place of the field. It is
+  saved when the member leaves the field.
+
+The edit action is the one in the edit slot of the view the detail was OPENED from, and the form is seeded
+from that view's row, not from the detail's. So the opening view must SELECT the column under the param's
+name too (a `hidden: true` column is enough): a field whose column is only in the detail stays read-only.
+Each save runs the edit action once, as for a cell, and the two consequences above apply.
 
 ### Reorder slot (drag-to-reorder)
 

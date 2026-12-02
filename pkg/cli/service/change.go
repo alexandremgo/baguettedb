@@ -48,13 +48,19 @@ func NewChangeService(bdbs bdbResolver, changes changeLog) *ChangeService {
 }
 
 // List returns the changes of the bdb ref names that match filter, newest first, at most filter.Limit batches (20 when
-// it is 0).
+// it is 0). When filter.Batch is a prefix of a batch ID, it is first replaced by the full ID, found among the recent
+// changes of the bdb.
 func (s *ChangeService) List(
 	ctx context.Context, ref string, filter domain.ChangeFilter,
 ) (domain.Bdb, []domain.ChangeBatch, error) {
 	b, err := s.bdbs.Resolve(ctx, ref)
 	if err != nil {
 		return domain.Bdb{}, nil, err
+	}
+	if filter.Batch != "" {
+		if filter.Batch, err = s.resolveBatch(ctx, b, filter.Batch); err != nil {
+			return b, nil, err
+		}
 	}
 	batches, err := s.changes.ListChanges(ctx, b.ID, filter)
 	if err != nil {
@@ -90,15 +96,9 @@ func (s *ChangeService) RevertBatch(
 	if err != nil {
 		return domain.Bdb{}, "", domain.QueryResult{}, err
 	}
-	batchID := batchRef
-	if _, err := uuid.Parse(batchRef); err != nil {
-		recent, err := s.changes.ListChanges(ctx, b.ID, domain.ChangeFilter{})
-		if err != nil {
-			return b, "", domain.QueryResult{}, fmt.Errorf("in %s: listing changes: %w", b.Name, err)
-		}
-		if batchID, err = domain.ResolveBatchID(batchRef, recent); err != nil {
-			return b, "", domain.QueryResult{}, fmt.Errorf("in %s: %w", b.Name, err)
-		}
+	batchID, err := s.resolveBatch(ctx, b, batchRef)
+	if err != nil {
+		return b, "", domain.QueryResult{}, err
 	}
 	result, err := s.changes.RevertBatch(ctx, b.ID, batchID)
 	if errors.Is(err, domain.ErrChangeNotFound) {
@@ -108,6 +108,26 @@ func (s *ChangeService) RevertBatch(
 		return b, batchID, domain.QueryResult{}, fmt.Errorf("in %s: %w", b.Name, err)
 	}
 	return b, batchID, result, nil
+}
+
+// resolveBatch returns the full ID of the batch that batchRef names in the bdb b:
+//   - when batchRef is a full ID, it is returned as it is;
+//   - when batchRef is a prefix, the result is the ID of the recent change of b that starts with it.
+//
+// It returns an error when no recent change, or more than one, starts with the prefix. Its errors name the bdb.
+func (s *ChangeService) resolveBatch(ctx context.Context, b domain.Bdb, batchRef string) (string, error) {
+	if _, err := uuid.Parse(batchRef); err == nil {
+		return batchRef, nil
+	}
+	recent, err := s.changes.ListChanges(ctx, b.ID, domain.ChangeFilter{})
+	if err != nil {
+		return "", fmt.Errorf("in %s: listing changes: %w", b.Name, err)
+	}
+	batchID, err := domain.ResolveBatchID(batchRef, recent)
+	if err != nil {
+		return "", fmt.Errorf("in %s: %w", b.Name, err)
+	}
+	return batchID, nil
 }
 
 // RevertEntry reverses the single change log entry entryID in the bdb ref names.

@@ -340,3 +340,44 @@ func TestNotesFeedSearchTakesPunctuation(t *testing.T) {
 		}
 	}
 }
+
+// TestNotesFeedTitleDropsHeadingMarker checks the title an untitled note takes from its first line: a markdown
+// heading loses its marker, whatever its level, and a line that only starts with # (a tag, seven of them) is kept
+// as written. A note with a title of its own shows it untouched.
+func TestNotesFeedTitleDropsHeadingMarker(t *testing.T) {
+	deps, userID, bdbID := applyNotes(t)
+
+	bodies := map[string]string{
+		"# Oven schedule\n\nPreheat at six.": "Oven schedule",
+		"### Proofing times":                 "Proofing times",
+		"#sourdough ideas":                   "#sourdough ideas",
+		"####### seven marks":                "####### seven marks",
+		"Plain first line\n# not a title":    "Plain first line",
+	}
+	for body := range bodies {
+		runFormula(t, deps, userID, bdbID, "capture", map[string]any{"body": body})
+	}
+	runFormula(t, deps, userID, bdbID, "capture", map[string]any{"title": "# Kept as typed", "body": "A body."})
+
+	feed := runFormula(t, deps, userID, bdbID, "notes-feed", nil)
+	titles := map[string]string{}
+	for i := range feed.Result.Rows {
+		rawBody, _ := cell(t, feed.Result, i, "body").(string)
+		title, _ := cell(t, feed.Result, i, "display_title").(string)
+		titles[rawBody] = title
+	}
+	for body, want := range bodies {
+		if got := titles[body]; got != want {
+			t.Errorf("title of %q = %q, want %q", body, got, want)
+		}
+	}
+	if got := titles["A body."]; got != "# Kept as typed" {
+		t.Errorf("title of a titled note = %q, want it as typed", got)
+	}
+
+	schedule := execSQL(t, deps, userID, bdbID,
+		"SELECT body FROM notes WHERE body LIKE '# Oven schedule%'", dbdomain.IntentQuery)
+	if v := cell(t, schedule, 0, "body"); v != "# Oven schedule\n\nPreheat at six." {
+		t.Errorf("stored body = %q, want it unchanged by the feed", v)
+	}
+}

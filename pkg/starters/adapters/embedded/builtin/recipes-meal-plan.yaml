@@ -201,6 +201,7 @@ formulas:
       columns:
         - {column: ingredients, format: markdown}
         - {column: preparation_steps, format: markdown}
+        - {column: last_cooked, format: date}
     params:
       - name: rowid
         type: integer
@@ -234,11 +235,13 @@ formulas:
         source: prompt
         optional: true
         multiline: true
+        format: markdown
       - name: preparation_steps
         type: text
         source: prompt
         optional: true
         multiline: true
+        format: markdown
       - name: source
         type: text
         source: prompt
@@ -301,11 +304,13 @@ formulas:
         source: prompt
         optional: true
         multiline: true
+        format: markdown
       - name: preparation_steps
         type: text
         source: prompt
         optional: true
         multiline: true
+        format: markdown
       - name: source
         type: text
         source: prompt
@@ -625,6 +630,8 @@ formulas:
       columns:
         - {column: ingredients, format: markdown}
         - {column: preparation_steps, format: markdown}
+        - {column: day, format: date}
+        - {column: made_on, format: date}
     params:
       - name: rowid
         type: integer

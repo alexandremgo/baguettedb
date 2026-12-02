@@ -75,11 +75,17 @@ formulas:
              -- Raw title and body ride along under the edit params' names, so the edit dialog seeds
              -- what is actually stored; the display_* columns below are what the cards render.
              n.title, n.body,
+             -- An untitled note takes its first line as title, without the marker of a markdown heading
+             -- (one to six # followed by a space): a title is shown as plain text, where "# " would print.
              CASE WHEN n.pinned = 1 THEN '📌 ' ELSE '' END
                || COALESCE(n.title,
-                           CASE WHEN INSTR(n.body, CHAR(10)) > 0
-                                THEN SUBSTR(n.body, 1, INSTR(n.body, CHAR(10)) - 1)
-                                ELSE n.body END) AS display_title,
+                           (SELECT CASE WHEN l.rest <> l.line AND l.rest LIKE ' %'
+                                             AND LENGTH(l.line) - LENGTH(l.rest) <= 6
+                                        THEN LTRIM(l.rest, ' ') ELSE l.line END
+                              FROM (SELECT f.line, LTRIM(f.line, '#') AS rest
+                                      FROM (SELECT CASE WHEN INSTR(n.body, CHAR(10)) > 0
+                                                        THEN SUBSTR(n.body, 1, INSTR(n.body, CHAR(10)) - 1)
+                                                        ELSE n.body END AS line) f) l)) AS display_title,
              -- An untitled note's first line became its display title, so the card body carries only
              -- the rest; a one-liner renders as title alone instead of repeating itself.
              CASE WHEN n.title IS NOT NULL THEN n.body
@@ -158,6 +164,7 @@ formulas:
         type: text
         source: prompt
         multiline: true
+        format: markdown
         inline: true
       - name: tags
         type: group
@@ -203,6 +210,7 @@ formulas:
         type: text
         source: prompt
         multiline: true
+        format: markdown
       - name: tags
         type: group
         source: prompt
@@ -296,6 +304,8 @@ formulas:
       mode: table
       columns:
         - {column: body, format: markdown}
+        - {column: created_at, format: date}
+        - {column: updated_at, format: date}
     attached_to: notes-feed
 
   # The research-capture convention as an action: the conclusion of a research session lands as a
@@ -320,6 +330,7 @@ formulas:
         type: text
         source: prompt
         multiline: true
+        format: markdown
         hint: the distilled answer — conclusions only, not the transcript
       - name: sources
         type: text

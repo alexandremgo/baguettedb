@@ -721,9 +721,53 @@ func TestConflictValue(t *testing.T) {
 		{int64(8), "8"},
 		{8.0, "8"},
 		{[]byte{1, 2}, "<blob, 2 bytes>"},
+		{strings.Repeat("a", 100), `"` + strings.Repeat("a", 80) + `…"`},
 	} {
 		if got := conflictValue(tt.v); got != tt.want {
 			t.Errorf("conflictValue(%#v) = %q, want %q", tt.v, got, tt.want)
 		}
+	}
+}
+
+// TestConflictValues checks how the reason of a conflict writes the expected and the live value of a column:
+//   - two short values are written whole;
+//   - two long texts are cut to excerpts taken where they start to differ, so the reason stays short;
+//   - a text against a value that is not a text is written as conflictValue writes each.
+func TestConflictValues(t *testing.T) {
+	if expected, got := conflictValues(json.Number("7"), int64(8)); expected != "7" || got != "8" {
+		t.Errorf("numbers = %s / %s, want 7 / 8", expected, got)
+	}
+	if expected, got := conflictValues("Rye", "Rye loaf"); expected != `"Rye"` || got != `"Rye loaf"` {
+		t.Errorf("short texts = %s / %s, want them whole and quoted", expected, got)
+	}
+
+	note := strings.Repeat("- [x] weigh the flour\n", 40)
+	expected, got := conflictValues(note+"- [ ] score\n"+note, note+"- [x] score\n"+note)
+	if len(expected) > 120 || len(got) > 120 {
+		t.Errorf("long texts are written in %d and %d bytes, want excerpts", len(expected), len(got))
+	}
+	if !strings.Contains(expected, `- [ ] score`) || !strings.Contains(got, `- [x] score`) {
+		t.Errorf("excerpts = %s / %s, want each to hold the line that differs", expected, got)
+	}
+
+	if expected, got := conflictValues("Rye", nil); expected != `"Rye"` || got != "NULL" {
+		t.Errorf("a text against NULL = %s / %s, want \"Rye\" / NULL", expected, got)
+	}
+}
+
+// TestConflictValueTexts checks the two values of a conflict written as text, for a reader that shows them on their
+// own: a text has no quotes and keeps its line breaks, and the other values read as in the reason.
+func TestConflictValueTexts(t *testing.T) {
+	if expected, current := conflictValueTexts("mix\nbake", "mix\nrest\nbake"); expected != "mix\nbake" ||
+		current != "mix\nrest\nbake" {
+		t.Errorf("texts = %q / %q, want them as they are", expected, current)
+	}
+	if expected, current := conflictValueTexts(json.Number("7.0"), nil); expected != "7" || current != "NULL" {
+		t.Errorf("a number against NULL = %q / %q, want 7 / NULL", expected, current)
+	}
+	long := strings.Repeat("a", 100)
+	if expected, current := conflictValueTexts(long, int64(8)); expected != strings.Repeat("a", 80)+"…" ||
+		current != "8" {
+		t.Errorf("a long text against a number = %q / %q, want the start of the text and 8", expected, current)
 	}
 }

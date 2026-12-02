@@ -179,7 +179,8 @@ func executeError(err error) error {
 	return err
 }
 
-// toQueryResult converts the databases app's result of a statement, undo, redo or revert.
+// toQueryResult converts the databases app's result of a statement, undo, redo or revert. The values of the rows that
+// it changed are reduced to what changed, as reduceChangeValues describes.
 func toQueryResult(r *dbdomain.QueryResult) domain.QueryResult {
 	result := domain.QueryResult{
 		Columns:               make([]domain.Column, len(r.Columns)),
@@ -201,9 +202,10 @@ func toQueryResult(r *dbdomain.QueryResult) domain.QueryResult {
 		result.Rows[i] = values
 	}
 	for i, ar := range r.AffectedRows {
+		oldValues, newValues := reduceChangeValues(ar.Operation, ar.OldValues, ar.NewValues)
 		result.AffectedRows[i] = domain.AffectedRow{
 			TableName: ar.TableName, RowID: ar.RowID, Operation: ar.Operation,
-			OldValues: ar.OldValues, NewValues: ar.NewValues,
+			OldValues: oldValues, NewValues: newValues,
 		}
 	}
 	return result
@@ -233,7 +235,9 @@ func (a *DatabasesApp) ListChanges(
 		byUser = &a.account.ID
 	}
 
-	listed, err := a.querySvc.ListChanges(ctx, a.account.ID, bdbID, kind, filter.Table, byUser, maxChangeEntries)
+	listed, err := a.querySvc.ListChanges(ctx, a.account.ID, bdbID,
+		dbservice.ChangeFilter{Kind: kind, TableName: filter.Table, UserID: byUser, BatchID: filter.Batch},
+		maxChangeEntries, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -246,8 +250,13 @@ func (a *DatabasesApp) ListChanges(
 			Entries: make([]domain.ChangeEntry, len(b.Entries)),
 		}
 		for j, e := range b.Entries {
+			oldValues, newValues := e.OldValues, e.NewValues
+			// A change listed by its batch keeps its values whole. Any other listing reduces them.
+			if filter.Batch == "" && e.Kind == dbdomain.ChangeKindDML {
+				oldValues, newValues = reduceChangeValues(e.Operation, e.OldValues, e.NewValues)
+			}
 			entry := domain.ChangeEntry{ID: e.ID, Operation: e.Operation, Table: e.TableName, RowID: e.RowID,
-				OldValues: e.OldValues, NewValues: e.NewValues}
+				OldValues: oldValues, NewValues: newValues}
 			if e.Kind == dbdomain.ChangeKindDDL {
 				entry.Table, entry.ObjectType, entry.Statement = e.ObjectName, e.ObjectType, e.DDLStatement
 			}
@@ -287,6 +296,37 @@ func (a *DatabasesApp) Redo(ctx context.Context, bdbID uuid.UUID, anyone bool) (
 		redo = a.querySvc.RedoLastChangeAnyone
 	}
 	return reversal(redo(ctx, a.account.ID, bdbID))
+}
+
+// reduceChangeValues reduces the old and new values of a row's change to what changed, as the databases app defines
+// it:
+//   - an update only has the columns that changed;
+//   - a text of several lines that an update changed is a domain.CutText with its length, and on the new value its
+//     diff in the unified format;
+//   - any other long text is a domain.CutText with its length and an excerpt.
+//
+// It does not modify oldValues and newValues.
+func reduceChangeValues(operation string, oldValues, newValues map[string]any) (reducedOld, reducedNew map[string]any) {
+	reduced := dbdomain.ReduceChangeValues(operation, oldValues, newValues, dbdomain.DefaultChangeValueMaxChars)
+	reducedOld, reducedNew = toCutTexts(reduced.Old), toCutTexts(reduced.New)
+	for column, diff := range reduced.Diffs {
+		if cut, ok := reducedNew[column].(domain.CutText); ok {
+			cut.Diff = dbdomain.FormatUnifiedDiff(diff.Hunks)
+			reducedNew[column] = cut
+		}
+	}
+	return reducedOld, reducedNew
+}
+
+// toCutTexts converts each text that the databases app cut, found in values, to a domain.CutText. It modifies values
+// and returns it.
+func toCutTexts(values map[string]any) map[string]any {
+	for column, v := range values {
+		if cut, ok := v.(dbdomain.TextCut); ok {
+			values[column] = domain.CutText{Length: cut.Length, Excerpt: cut.Excerpt, ExcerptStart: cut.ExcerptStart}
+		}
+	}
+	return values
 }
 
 // RevertBatch reverses every entry of the batch batchID in the bdb bdbID.

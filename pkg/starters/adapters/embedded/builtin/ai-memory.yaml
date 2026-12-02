@@ -443,6 +443,13 @@ formulas:
       - name: rowid
         type: integer
         source: selection-single
+    display:
+      mode: table
+      columns:
+        - {column: verified_at, format: date}
+        - {column: created_at, format: date}
+        - {column: updated_at, format: date}
+        - {column: age_days, label: "Age (days)"}
     attached_to: memories-list
 
 skills:

@@ -28,13 +28,16 @@
 
 ## Dependencies
 
-- After any dependency change, regenerate the lockfile from scratch (`rm -rf node_modules
-  package-lock.json && npm install`) and verify `npm ci` passes in a linux container matching CI's
-  node major (`node:24-alpine`) - a macOS `npm ci` skips other platforms' optional deps and can pass
+- After any dependency change, run `make web-lock` from the repo root: it regenerates the lockfile
+  from scratch (`rm -rf node_modules package-lock.json && npm install`) and verifies that `npm ci`
+  passes in a linux container matching CI's node major (`node:24-alpine`); `make web-lock-check`
+  runs that verification alone. A macOS `npm ci` skips other platforms' optional deps and can pass
   on a lockfile CI rejects. Then run `make notices` from the repo root and commit the regenerated
   `THIRD_PARTY_LICENSES`.
 
 ## Verifying
 
-- Run `npm run lint` and `npm run build` (`tsc -b && vite build`), as CI does. A bare `tsc --noEmit`
-  is not enough: it can pass where the project build fails.
+- Run `npm run lint`, `npm test` and `npm run build` (`tsc -b && vite build`), as CI does. A bare
+  `tsc --noEmit` is not enough: it can pass where the project build fails.
+- Unit tests are vitest files next to the code they check (`*.test.ts`), for logic that runs without a
+  browser: text in, data out. They run in node, with no DOM; a test that needs `localStorage` stubs it.

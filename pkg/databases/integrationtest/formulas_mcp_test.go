@@ -204,6 +204,59 @@ func TestMCP_CreateFormula_LabeledOptions(t *testing.T) {
 	}
 }
 
+// TestMCP_CreateFormula_ParamFormatAndColumnLabel checks over MCP that a param's markdown format, and a display
+// column's label and format, are accepted by create_formula and come back from get_formula.
+func TestMCP_CreateFormula_ParamFormatAndColumnLabel(t *testing.T) {
+	truncateAll(t)
+	userID := uuid.New().String()
+	bdbID := uuid.New().String()
+	c := setupMCPClient(t, userID)
+	seedGroceriesMCP(t, c, bdbID)
+
+	callFormulaTool(t, c, "create_formula", map[string]any{
+		"bdb_id":      bdbID,
+		"name":        "rename-ingredient",
+		"description": "Renames an ingredient.",
+		"sql":         "UPDATE groceries SET name = :name WHERE id = 1",
+		"params": []any{
+			map[string]any{"name": "name", "type": "text", "source": "prompt", "format": "markdown"},
+		},
+	})
+	action := callFormulaTool(t, c, "get_formula", map[string]any{"bdb_id": bdbID, "ref": "rename-ingredient"})
+	params, _ := action["params"].([]any)
+	if len(params) != 1 {
+		t.Fatalf("params = %v, want 1", action["params"])
+	}
+	if param, _ := params[0].(map[string]any); param["format"] != "markdown" {
+		t.Errorf("param format = %v, want markdown", param["format"])
+	}
+
+	callFormulaTool(t, c, "create_formula", map[string]any{
+		"bdb_id":      bdbID,
+		"name":        "pantry",
+		"description": "Every ingredient with its quantity.",
+		"sql":         "SELECT id AS rowid, name, quantity FROM groceries",
+		"display": map[string]any{"mode": "table", "columns": []any{
+			map[string]any{"column": "name", "label": "Ingredient"},
+			map[string]any{"column": "quantity", "format": "number", "label": "In stock"},
+		}},
+	})
+	view := callFormulaTool(t, c, "get_formula", map[string]any{"bdb_id": bdbID, "ref": "pantry"})
+	display, _ := view["display"].(map[string]any)
+	columns, _ := display["columns"].([]any)
+	if len(columns) != 2 {
+		t.Fatalf("display columns = %v, want 2", display["columns"])
+	}
+	name, _ := columns[0].(map[string]any)
+	quantity, _ := columns[1].(map[string]any)
+	if name["label"] != "Ingredient" {
+		t.Errorf("name label = %v, want Ingredient", name["label"])
+	}
+	if quantity["label"] != "In stock" || quantity["format"] != "number" {
+		t.Errorf("quantity = %v, want label In stock and format number", quantity)
+	}
+}
+
 // TestMCP_RunFormula_ConditionalRequiredness pins the two faces of a when-gated required param over
 // MCP: while its condition is false the run treats it as optional (omitted binds NULL), and while
 // it is true an omission is rejected naming the missing param.

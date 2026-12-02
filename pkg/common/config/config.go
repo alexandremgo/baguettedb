@@ -229,8 +229,9 @@ type Config struct {
 	// all entries degrade to name+type and the response's `omitted` note says so. Defaults to 20.
 	MCPDescribeBdbSchemaTableLimit int `koanf:"mcp_describe_bdb_schema_table_limit"`
 
-	// MCPAffectedValueMaxChars is the longest text value, in characters, a write tool's affected_rows carry whole. A
-	// longer one is answered as its length and an excerpt; the change log keeps it whole. Defaults to 500.
+	// MCPAffectedValueMaxChars is the limit, in characters, above which the MCP tools cut a one-line text value of a
+	// changed row: they then answer with the length of the text and an excerpt of it. A text of several lines that
+	// an update changed is answered as a diff instead. Defaults to 500.
 	MCPAffectedValueMaxChars int `koanf:"mcp_affected_value_max_chars"`
 
 	// ShutdownTimeout caps how long each HTTP server is given to drain in-flight requests after a SIGINT/SIGTERM before

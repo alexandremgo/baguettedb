@@ -1,0 +1,91 @@
+/* The resting state of an editable cell: the value, with a frame on hover and focus. The negative margin lets the
+   frame sit in the cell's padding without moving the text. */
+.display {
+  max-width: 40ch;
+  margin: calc(var(--space-1) * -1) calc(var(--space-2) * -1);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: text;
+  transition: border-color var(--duration-fast),
+    background-color var(--duration-fast);
+}
+
+/* Only where a pointer can hover: on a touch screen the state would stick to the last cell tapped. */
+@media (hover: hover) {
+  .display:hover {
+    border-color: var(--color-border-strong);
+    background-color: var(--color-surface);
+  }
+}
+
+.display:focus-visible {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: var(--ring);
+}
+
+.pending {
+  color: var(--color-text-secondary);
+}
+
+.blank {
+  color: var(--color-text-tertiary);
+}
+
+/* A cell being edited: its resting value holds the cell's size, and the control lies over it. */
+.slot {
+  position: relative;
+}
+
+/* As tall as the cell, padding included, with the control centred in it; at least as wide as the cell, and as wide
+   as the control needs beyond that, over the cells beside it. */
+.editor {
+  position: absolute;
+  top: calc(var(--space-3) * -1);
+  bottom: calc(var(--space-3) * -1);
+  left: calc(var(--space-2) * -1);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: max-content;
+  min-width: max(calc(100% + var(--space-2) * 2), 9rem);
+  text-align: left;
+  white-space: normal;
+}
+
+/* An editor in the flow, taking the place of the value it edits. */
+.flowEditor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-width: 24rem;
+}
+
+.flowEditor .failure {
+  position: static;
+  margin-top: 0;
+}
+
+/* Why a commit was refused, hanging under the control. */
+.failure {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  max-width: 24rem;
+  margin-top: calc(var(--space-1) * -1);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-destructive-subtle);
+  color: var(--color-destructive);
+  font-size: var(--text-xs);
+  white-space: normal;
+}
+
+.checkboxCell {
+  display: inline-flex;
+  align-items: center;
+}

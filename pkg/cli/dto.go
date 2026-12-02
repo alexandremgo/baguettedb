@@ -200,6 +200,9 @@ func toRowsJSON(r domain.QueryResult) ([]rowJSON, error) {
 
 // changeResultJSON is the result of a data or schema change as --json prints it: the rows a RETURNING clause
 // returned, how many rows changed, and the changed rows with their values before and after.
+//
+// The values of a changed row are reduced to what changed: an update only has the columns that changed, and a text
+// that is not printed whole is a cutTextJSON.
 type changeResultJSON struct {
 	Rows                  []rowJSON         `json:"rows"`
 	AffectedRowCount      int64             `json:"affected_row_count"`
@@ -234,7 +237,7 @@ func toChangeResultJSON(r domain.QueryResult) (changeResultJSON, error) {
 	for _, ar := range r.AffectedRows {
 		out.AffectedRows = append(out.AffectedRows, affectedRowJSON{
 			TableName: ar.TableName, RowID: ar.RowID, Operation: ar.Operation,
-			OldValues: ar.OldValues, NewValues: ar.NewValues,
+			OldValues: toValuesJSON(ar.OldValues), NewValues: toValuesJSON(ar.NewValues),
 		})
 	}
 	return out, nil
@@ -250,6 +253,40 @@ type changeBatchJSON struct {
 	ChangedAt string            `json:"changed_at"`
 	Entries   []changeEntryJSON `json:"entries"`
 	Partial   bool              `json:"partial,omitempty"`
+}
+
+// cutTextJSON replaces, in the values of a change, a text that is not printed whole. It always has the length of the
+// text, and then either a diff or an excerpt.
+//
+// A stored value is never a JSON object, so when old_values or new_values holds an object, it is a cutTextJSON.
+type cutTextJSON struct {
+	// Truncated is always true: it marks the object as a cut text.
+	Truncated bool `json:"truncated"`
+	// Length is the length of the whole text, in characters.
+	Length int `json:"length"`
+	// Diff is the diff between the old and the new text, in the unified format.
+	Diff string `json:"diff,omitempty"`
+	// Excerpt is a part of the text, and ExcerptStart the position of its first character, which starts at 1.
+	Excerpt      string `json:"excerpt,omitempty"`
+	ExcerptStart int    `json:"excerpt_start,omitempty"`
+}
+
+// toValuesJSON returns values with each domain.CutText converted to a cutTextJSON. It does not modify values.
+func toValuesJSON(values map[string]any) map[string]any {
+	if values == nil {
+		return nil
+	}
+	out := make(map[string]any, len(values))
+	for column, v := range values {
+		if cut, ok := v.(domain.CutText); ok {
+			v = cutTextJSON{
+				Truncated: true, Length: cut.Length, Diff: cut.Diff, Excerpt: cut.Excerpt,
+				ExcerptStart: cut.ExcerptStart,
+			}
+		}
+		out[column] = v
+	}
+	return out
 }
 
 // changeEntryJSON is a change log entry as --json prints it.
@@ -277,7 +314,7 @@ func toChangeBatchesJSON(batches []domain.ChangeBatch) []changeBatchJSON {
 		for j, e := range b.Entries {
 			out[i].Entries[j] = changeEntryJSON{
 				ID: e.ID, Operation: e.Operation, Table: e.Table, ObjectType: e.ObjectType, RowID: e.RowID,
-				OldValues: e.OldValues, NewValues: e.NewValues, Statement: e.Statement,
+				OldValues: toValuesJSON(e.OldValues), NewValues: toValuesJSON(e.NewValues), Statement: e.Statement,
 			}
 		}
 	}

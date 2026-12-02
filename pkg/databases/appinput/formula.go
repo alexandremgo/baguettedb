@@ -99,6 +99,7 @@ type FormulaParam struct {
 	Lookup    *FormulaLookup  `json:"lookup,omitempty"`
 	Hint      string          `json:"hint,omitempty"`
 	Multiline bool            `json:"multiline,omitempty"`
+	Format    string          `json:"format,omitempty"`
 	Inline    bool            `json:"inline,omitempty"`
 	Multiple  bool            `json:"multiple,omitempty"`
 	Options   []FormulaOption `json:"options,omitempty"`
@@ -223,12 +224,14 @@ type FormulaDisplay struct {
 	Window  *FormulaDisplayWindow  `json:"window,omitempty"`
 }
 
-// FormulaDisplayColumn assigns one result column a rendering role (title / body / check) and/or a value format
-// (markdown), or marks it hidden (dropped from the grid, kept in the row data).
+// FormulaDisplayColumn assigns one result column a rendering role (title / body / check), a value format (markdown /
+// date / number / boolean) and/or a label shown in place of its name, or marks it hidden (dropped from the grid,
+// kept in the row data).
 type FormulaDisplayColumn struct {
 	Column string `json:"column"`
 	Role   string `json:"role,omitempty"`
 	Format string `json:"format,omitempty"`
+	Label  string `json:"label,omitempty"`
 	Hidden bool   `json:"hidden,omitempty"`
 }
 
@@ -264,7 +267,7 @@ func (d *FormulaDisplay) ToDomain() *domain.FormulaDisplay {
 	for _, c := range d.Columns {
 		out.Columns = append(out.Columns, domain.FormulaDisplayColumn{
 			Column: c.Column, Role: domain.DisplayColumnRole(c.Role),
-			Format: domain.DisplayColumnFormat(c.Format), Hidden: c.Hidden,
+			Format: domain.DisplayColumnFormat(c.Format), Label: c.Label, Hidden: c.Hidden,
 		})
 	}
 	if d.Slots != nil {
@@ -318,9 +321,10 @@ func toDomainParam(p FormulaParam) domain.FormulaParam {
 	}
 	fp := domain.FormulaParam{
 		Name: p.Name, Type: p.Type, Source: domain.ParamSource(p.Source), Optional: p.Optional, Lookup: lookup,
-		Hint: p.Hint, Multiline: p.Multiline, Inline: p.Inline, Multiple: p.Multiple,
-		Options: toDomainOptions(p.Options), Default: string(p.Default), Defaults: toDomainDefaults(p.Defaults),
-		When: when,
+		Hint: p.Hint, Multiline: p.Multiline, Format: domain.ParamFormat(p.Format), Inline: p.Inline,
+		Multiple: p.Multiple, Options: toDomainOptions(p.Options), Default: string(p.Default),
+		Defaults: toDomainDefaults(p.Defaults),
+		When:     when,
 	}
 	for _, field := range p.Fields {
 		fp.Fields = append(fp.Fields, toDomainParam(field))

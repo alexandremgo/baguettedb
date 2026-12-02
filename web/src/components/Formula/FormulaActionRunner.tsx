@@ -7,9 +7,11 @@ import { Button } from "../Button";
 import { Dialog } from "../Dialog";
 import { useRunFormula } from "../../hooks/useFormulas";
 import { actionVerb, isDestructive, runSuccessMessage } from "./actions";
+import { DraftNotice } from "./DraftNotice";
+import { openFormDraft, rebaseFormDraft, useFormDraftSync } from "./formDraft";
 import { formulaTitle } from "./selectors";
 import { FormulaParamForm } from "./FormulaParamForm";
-import { buildRunParams, defaultFields, defaultedSelects, type ParamFieldValue } from "./params";
+import { buildRunParams, defaultFields, defaultedSelects, isLongTextParam } from "./params";
 import styles from "./FormulaActionRunner.module.css";
 
 interface FormulaActionRunnerProps {
@@ -24,15 +26,29 @@ export function FormulaActionRunner({ bdbId, formula, canWrite }: FormulaActionR
   const destructive = isDestructive(formula);
   const verb = actionVerb(formula);
 
-  // An untouched form holds the params' declared defaults — exactly what an omitting run binds.
-  const [fields, setFields] = useState<Record<string, ParamFieldValue>>(() => defaultFields(promptParams));
+  // An untouched form holds the params' declared defaults — exactly what an omitting run binds. A form holding
+  // long text reopens on the draft an earlier visit left, so leaving the page mid-typing loses nothing.
+  const [opened] = useState(() =>
+    promptParams.some(isLongTextParam)
+      ? openFormDraft(`${bdbId}:${formula.id}:form`, defaultFields(promptParams))
+      : null,
+  );
+  const [draft, setDraft] = useState(opened?.draft ?? null);
+  const [fields, setFields] = useState(() => opened?.initial ?? defaultFields(promptParams));
   const [confirmOpen, setConfirmOpen] = useState(false);
   const run = useRunFormula(bdbId);
+  useFormDraftSync(draft, fields);
 
   function submit() {
     run.mutate(
       { ref: formula.id, data: { params: buildRunParams(promptParams, fields) } },
-      { onSuccess: () => setConfirmOpen(false) },
+      {
+        onSuccess: () => {
+          setConfirmOpen(false);
+          // What was just submitted is no longer a draft.
+          if (draft) setDraft(rebaseFormDraft(draft, fields));
+        },
+      },
     );
   }
 
@@ -58,6 +74,24 @@ export function FormulaActionRunner({ bdbId, formula, canWrite }: FormulaActionR
 
   return (
     <div className={styles.runner}>
+      {draft?.restored && (
+        <DraftNotice
+          actions={
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setFields(draft.seeded);
+                setDraft(rebaseFormDraft(draft, draft.seeded));
+              }}
+            >
+              Discard draft
+            </Button>
+          }
+        >
+          Restored your unsaved draft.
+        </DraftNotice>
+      )}
       {promptParams.length > 0 && (
         <FormulaParamForm
           bdbId={bdbId}

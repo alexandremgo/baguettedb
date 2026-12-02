@@ -1,4 +1,4 @@
-.PHONY: docs-reference notices vulncheck build build-ui build-cli build-cli-ui release-cli webui-sync build-auth build-bdbs build-databases build-mcp-gateway run run-auth run-bdbs run-databases run-mcp-gateway test test-fresh test-integration test-integration-fresh test-all-postgres test-all-sqlite test-all test-all-fresh lint dev-up dev-down dev-clean web-setup web-dev web-pwa-dev web-build
+.PHONY: docs-reference notices vulncheck build build-ui build-cli build-cli-ui release-cli webui-sync build-auth build-bdbs build-databases build-mcp-gateway run run-auth run-bdbs run-databases run-mcp-gateway test test-fresh test-integration test-integration-fresh test-all-postgres test-all-sqlite test-all test-all-fresh lint dev-up dev-down dev-clean web-setup web-dev web-pwa-dev web-build web-test web-lock web-lock-check
 
 build:
 	go build -o bin/baguettedb ./cmd/monolith
@@ -122,8 +122,11 @@ dev-clean:
 	docker compose down -v
 	rm -rf ./local-data
 
+# web-setup installs the web app's dependencies exactly as the lockfile pins them, leaving the lockfile untouched.
+# A plain `npm install` on macOS drops other platforms' optional packages from it; web-lock is the target that
+# rewrites the lockfile.
 web-setup:
-	cd web && npm install
+	cd web && npm ci
 
 web-dev:
 	cd web && npm run dev
@@ -134,3 +137,23 @@ web-pwa-dev:
 
 web-build:
 	cd web && npm run build
+
+# web-test runs the web app's unit tests.
+web-test:
+	cd web && npm test
+
+# web-lock regenerates the web app's lockfile from scratch (an incremental install can leave transitive entries half
+# reconciled), then verifies it with web-lock-check. Run after any dependency change in web/package.json. It removes
+# web/node_modules, so a running dev server needs a restart afterwards.
+web-lock:
+	cd web && rm -rf node_modules package-lock.json && npm install
+	$(MAKE) web-lock-check
+
+# web-lock-check installs the web app's lockfile with `npm ci` in a linux container on CI's node major, from a copy of
+# the two manifests, so nothing is written to web/. A macOS `npm ci` skips other platforms' optional dependencies and
+# can pass on a lockfile CI rejects. Needs docker.
+web-lock-check:
+	docker run --rm \
+		-v "$(CURDIR)/web/package.json:/manifests/package.json:ro" \
+		-v "$(CURDIR)/web/package-lock.json:/manifests/package-lock.json:ro" \
+		node:24-alpine sh -c 'mkdir /check && cp /manifests/* /check/ && cd /check && npm ci'

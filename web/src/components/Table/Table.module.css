@@ -36,6 +36,17 @@
   background-color: var(--color-surface-hover);
 }
 
+/* A row the eye is drawn to: a tint that fades out. */
+.highlighted {
+  animation: rowHighlight 2.5s ease-out;
+}
+
+@keyframes rowHighlight {
+  from {
+    background-color: var(--color-primary-subtle);
+  }
+}
+
 .right {
   text-align: right;
 }

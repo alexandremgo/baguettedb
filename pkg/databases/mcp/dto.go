@@ -101,6 +101,19 @@ type changeConflictResult struct {
 	Reason          string                  `json:"reason"`
 	BlockedBy       []changeConflictBlocker `json:"blocked_by,omitempty"`
 	ResolutionHints []string                `json:"resolution_hints,omitempty"`
+	ChangedValue    *changedValue           `json:"changed_value,omitempty"`
+}
+
+// changedValue is the value of a row that stops an undo, a redo or a revert: the row no longer has the value that
+// the change wrote. Expected is that value, and Current is the value that the row has now.
+//
+// Both are written as text, and a long text is cut to an excerpt around the place where the two start to differ.
+type changedValue struct {
+	TableName string `json:"table_name"`
+	RowID     string `json:"row_id"`
+	Column    string `json:"column"`
+	Expected  string `json:"expected"`
+	Current   string `json:"current"`
 }
 
 // changeConflictBlocker is one _change_log entry that prevents a reversal.
@@ -146,6 +159,12 @@ func toChangeConflictResult(c *domain.ChangeConflict) changeConflictResult {
 			DDLSubtype: b.DDLSubtype,
 		}
 	}
+	var changed *changedValue
+	if v := c.ChangedValue; v != nil {
+		changed = &changedValue{
+			TableName: v.TableName, RowID: v.RowID, Column: v.Column, Expected: v.Expected, Current: v.Current,
+		}
+	}
 	return changeConflictResult{
 		Error:       domain.ErrChangeConflict.Error(),
 		ChangeLogID: c.ChangeLogID,
@@ -156,6 +175,7 @@ func toChangeConflictResult(c *domain.ChangeConflict) changeConflictResult {
 		ResolutionHints: withBlockersHint(c.ResolutionHints, c.BlockersHint(func(id string) string {
 			return fmt.Sprintf("`%s(change_log_id=%q)`", mcputil.ToolRevertChange, id)
 		})),
+		ChangedValue: changed,
 	}
 }
 
@@ -258,6 +278,7 @@ type formulaParam struct {
 	Lookup    *formulaLookupConfig `json:"lookup,omitempty"`
 	Hint      string               `json:"hint,omitempty"`
 	Multiline bool                 `json:"multiline,omitempty"`
+	Format    string               `json:"format,omitempty"`
 	Inline    bool                 `json:"inline,omitempty"`
 	Multiple  bool                 `json:"multiple,omitempty"`
 	Options   []formulaParamOption `json:"options,omitempty"`
@@ -329,6 +350,7 @@ func toFormulaParam(p domain.FormulaParam) formulaParam {
 	out := formulaParam{
 		Name: p.Name, Type: p.Type, Source: string(p.Source), Optional: p.Optional, Lookup: lookup, Hint: p.Hint,
 		Multiline: p.Multiline,
+		Format:    string(p.Format),
 		Inline:    p.Inline,
 		Multiple:  p.Multiple,
 		Options:   options,
@@ -400,6 +422,7 @@ type formulaDisplayColumnDetail struct {
 	Column string `json:"column"`
 	Role   string `json:"role,omitempty"`
 	Format string `json:"format,omitempty"`
+	Label  string `json:"label,omitempty"`
 	Hidden bool   `json:"hidden,omitempty"`
 }
 
@@ -425,7 +448,7 @@ func toFormulaDisplayDetail(d *domain.FormulaDisplay) *formulaDisplayDetail {
 	out := &formulaDisplayDetail{Mode: string(d.Mode)}
 	for _, c := range d.Columns {
 		out.Columns = append(out.Columns, formulaDisplayColumnDetail{
-			Column: c.Column, Role: string(c.Role), Format: string(c.Format), Hidden: c.Hidden,
+			Column: c.Column, Role: string(c.Role), Format: string(c.Format), Label: c.Label, Hidden: c.Hidden,
 		})
 	}
 	if !d.Slots.IsEmpty() {
@@ -528,7 +551,10 @@ func toFormulaRunResult(rr *service.FormulaRunResult, maxValueChars int) formula
 	return out
 }
 
-func toListChanges(r *domain.ListChangesResult) listChanges {
+// toListChanges converts a page of the change log. When whole is false, the values of each row are reduced as
+// trimAffectedValues describes, with maxValueChars as the limit. When whole is true, they are sent as they were
+// logged.
+func toListChanges(r *domain.ListChangesResult, whole bool, maxValueChars int) listChanges {
 	batches := make([]changeBatch, len(r.Batches))
 	for i, b := range r.Batches {
 		entries := make([]changeLogEntry, len(b.Entries))
@@ -549,6 +575,10 @@ func toListChanges(r *domain.ListChangesResult) listChanges {
 				ObjectName:   e.ObjectName,
 				DDLSubtype:   e.DDLSubtype,
 				DDLStatement: e.DDLStatement,
+			}
+			if !whole && e.Kind == domain.ChangeKindDML {
+				entries[j].OldValues, entries[j].NewValues = trimAffectedValues(
+					e.Operation, e.OldValues, e.NewValues, maxValueChars)
 			}
 			if e.DDLMetadata != nil {
 				entries[j].DDLMetadata = e.DDLMetadata

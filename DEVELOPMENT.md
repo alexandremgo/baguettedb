@@ -63,10 +63,13 @@ follow it.
 ### Web app
 
 ```bash
-make web-setup     # npm install in web/
+make web-setup     # npm ci in web/: installs what the lockfile pins, without rewriting it
 make web-dev       # Vite dev server on http://localhost:5173, proxying the API to :8080
 make web-pwa-dev   # same with the service worker enabled, for PWA testing
 make web-build     # production bundle in web/dist
+make web-test      # the web app's unit tests (vitest)
+make web-lock      # after a dependency change: regenerates web/package-lock.json from scratch, then web-lock-check
+make web-lock-check  # npm ci of web/package-lock.json in a linux container, as CI installs it (needs docker)
 ```
 
 Sign in at `http://localhost:5173`. The OAuth client the web app uses is provisioned by the auth module at

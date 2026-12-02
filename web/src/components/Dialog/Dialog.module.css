@@ -74,3 +74,24 @@
 .body {
   padding: var(--space-6);
 }
+
+/* A dialog given a height: the content fills it, and the body takes what the header leaves. Only while open: a
+   closed dialog stays out of the page. */
+.fillHeight[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.fillHeight .content {
+  flex: 1;
+  min-height: 0;
+}
+
+.fillHeight .body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  scrollbar-color: var(--color-border) transparent;
+}

@@ -15,6 +15,7 @@ import {
   buildRunParams,
   defaultFields,
   emptyParamField,
+  isLongTextParam,
   missingVisibleRequired,
   scopeRawValues,
   visibleParams,
@@ -35,9 +36,19 @@ interface QuickAddFormProps {
   /** Opens the full param dialog, seeded with the values already typed here so nothing is lost on
    *  the way. The button only renders when the action has params beyond the inline-marked ones. */
   onOpenDialog: (typed: Record<string, unknown>) => void;
+  /** The name each param shows under, given its real name: the view's own naming of its columns. */
+  labelFor: (name: string) => string;
 }
 
-export function QuickAddForm({ bdbId, action, params, selection, run, onOpenDialog }: QuickAddFormProps) {
+export function QuickAddForm({
+  bdbId,
+  action,
+  params,
+  selection,
+  run,
+  onOpenDialog,
+  labelFor,
+}: QuickAddFormProps) {
   // The action's full param list backs condition evaluation: an inline field may gate on a
   // controller the compact bar doesn't render, whose default still decides the condition.
   const allParams = promptParamsOf(action);
@@ -50,7 +61,7 @@ export function QuickAddForm({ bdbId, action, params, selection, run, onOpenDial
 
   // A textarea can't share a row: the form stacks, the entry takes the full width, and the buttons
   // drop to their own line beneath it.
-  const hasMultiline = shown.some((p) => p.type === "text" && p.multiline);
+  const hasMultiline = shown.some(isLongTextParam);
 
   const missingRequired = missingVisibleRequired(allParams, fields);
 
@@ -112,7 +123,7 @@ export function QuickAddForm({ bdbId, action, params, selection, run, onOpenDial
           type="text"
           className={styles.pillInput}
           placeholder={`${formulaTitle(action)}…`}
-          aria-label={pillParam.name}
+          aria-label={labelFor(pillParam.name)}
           value={fields[pillParam.name]?.raw ?? ""}
           onChange={(e) =>
             setFields((f) => ({
@@ -164,20 +175,22 @@ export function QuickAddForm({ bdbId, action, params, selection, run, onOpenDial
             .trim()}
           // The compact bar shows no hint text; for a checkbox — whose meaning is otherwise only its
           // slug — hovering reveals the name and the authored hint.
-          title={param.type === "boolean" && param.hint ? `${param.name}: ${param.hint}` : undefined}
+          title={param.type === "boolean" && param.hint ? `${labelFor(param.name)}: ${param.hint}` : undefined}
         >
           <span className={styles.label}>
-            {param.name}
+            {labelFor(param.name)}
             {param.optional && <span className={styles.optional}> optional</span>}
           </span>
           <FieldControl
             bdbId={bdbId}
             param={param}
+            label={labelFor(param.name)}
             value={fields[param.name]?.raw ?? ""}
             values={fields[param.name]?.values}
             hideBlankOption={param.default != null && param.options != null}
             scopeValues={scopeRawValues(param, allParams, fields)}
             rows={3}
+            compactMarkdownEditor
             fullWidthLookup
             onChange={(raw) =>
               setFields((f) => ({ ...f, [param.name]: { ...(f[param.name] ?? emptyParamField), raw } }))

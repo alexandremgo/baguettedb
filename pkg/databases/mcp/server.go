@@ -12,9 +12,10 @@ import (
 
 // Options tunes how the tools shape their answers.
 type Options struct {
-	// AffectedValueMaxChars is the longest text value, in characters, a write tool's affected_rows carry whole: a
-	// longer one is answered as its length and an excerpt, and stays whole in the change log. Zero or negative
-	// selects the default (500).
+	// AffectedValueMaxChars is the limit, in characters, above which a one-line text value is cut in a tool's answer:
+	// the answer then has the length of the text and an excerpt of it. Zero or negative selects the default (500).
+	//
+	// A text of several lines that an update changed is not concerned: it is answered as a diff.
 	AffectedValueMaxChars int
 }
 

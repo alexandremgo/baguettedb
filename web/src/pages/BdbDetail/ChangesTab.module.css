@@ -1,0 +1,332 @@
+.container {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.intro {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+.mine {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* Puts the icon of a button next to its text. */
+.withIcon {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.error {
+  color: var(--color-destructive);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item + .item {
+  border-top: 1px solid var(--color-border);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+}
+
+/* The line of a change. It is a button that opens the change. */
+.summary {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-1) 0;
+  text-align: left;
+  font-size: var(--text-sm);
+  color: var(--color-text);
+}
+
+.chevron {
+  flex-shrink: 0;
+  color: var(--color-text-tertiary);
+}
+
+/* The text of a change: what was done, then who did it and when. They are side by side when there is room, and
+   one under the other when there is not. */
+.text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
+
+.what {
+  flex: 1 1 16rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.badge {
+  margin-left: var(--space-2);
+}
+
+.who {
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.refused {
+  margin: 0 var(--space-3) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-destructive-subtle);
+  color: var(--color-destructive-text);
+  font-size: var(--text-sm);
+}
+
+.refused p {
+  margin: 0;
+}
+
+.reason {
+  margin-top: var(--space-1);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
+/* The value that stopped a revert: a line that names it, then its two versions, each under a label. */
+.changedValue {
+  margin-top: var(--space-2);
+}
+
+.changedValue dl {
+  margin: var(--space-1) 0 0;
+}
+
+.changedValue dt {
+  margin-top: var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+}
+
+/* A value keeps its line breaks. It uses the normal colours of the page, so it reads as text and not as a part of
+   the warning. */
+.changedValue dd {
+  margin: var(--space-1) 0 0;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--text-xs);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.entries {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: 0 var(--space-3) var(--space-3) calc(var(--space-3) + 16px + var(--space-3));
+}
+
+.entry {
+  width: 100%;
+  min-width: 0;
+}
+
+.entryTitle {
+  margin-bottom: var(--space-1);
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+}
+
+.values {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-xs);
+  table-layout: fixed;
+}
+
+.values th {
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+  font-weight: var(--weight-medium);
+  text-align: left;
+}
+
+.values td {
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.values tr:last-child td {
+  border-bottom: none;
+}
+
+.values th:first-child,
+.column {
+  width: 9rem;
+  font-family: var(--font-mono);
+  color: var(--color-text-secondary);
+}
+
+/* The change of a long text, shown under the table of the short values: the name of the column, then the diff. */
+.longValue {
+  margin-top: var(--space-2);
+  font-size: var(--text-xs);
+}
+
+.longName {
+  padding: 0 var(--space-2);
+  font-family: var(--font-mono);
+  color: var(--color-text-secondary);
+}
+
+.none {
+  color: var(--color-text-tertiary);
+}
+
+.diffNote {
+  margin: var(--space-1) 0 0;
+  padding: 0 var(--space-2);
+  color: var(--color-text-secondary);
+}
+
+/* A diff: its lines one under the other, the removed lines with a red tint and the added lines with a green one.
+   The tints are mixed from the full colours, because the subtle colours are too pale to tell one line from the
+   next. */
+.diff {
+  margin: var(--space-1) 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.line {
+  display: flex;
+  gap: var(--space-2);
+  padding: 0 var(--space-2);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.removed {
+  background-color: color-mix(in srgb, var(--color-destructive) 16%, transparent);
+}
+
+.added {
+  background-color: color-mix(in srgb, var(--color-success) 18%, transparent);
+}
+
+.sign {
+  flex-shrink: 0;
+  width: 1ch;
+  font-family: var(--font-mono);
+  color: var(--color-text-tertiary);
+  user-select: none;
+}
+
+.removed .sign {
+  color: var(--color-destructive-text);
+}
+
+.added .sign {
+  color: var(--color-success-text);
+}
+
+/* An empty line keeps its height. */
+.lineText {
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-height: calc(1em * var(--leading-normal));
+}
+
+/* A fold: the number of unchanged lines that are not shown at this place. It is a button that shows them. */
+.fold {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-1) var(--space-2);
+  background-color: var(--color-surface-secondary);
+  color: var(--color-text-secondary);
+  font-size: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fold:hover {
+  background-color: var(--color-surface-hover);
+  color: var(--color-text);
+}
+
+/* The line that says the whole text could not be loaded. */
+.wholeError {
+  margin: var(--space-1) var(--space-2);
+  color: var(--color-destructive);
+}
+
+.statement {
+  margin: 0;
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.more {
+  display: flex;
+  justify-content: center;
+}
+
+.end {
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
+/* On a phone, the values need the width: an opened change starts at the edge of the card, and the column of names
+   is narrower. */
+@media (max-width: 640px) {
+  .entries {
+    padding-left: var(--space-3);
+  }
+
+  .values th:first-child,
+  .column {
+    width: 6.5rem;
+  }
+}

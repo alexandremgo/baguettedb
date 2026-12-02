@@ -73,6 +73,9 @@ type QueryResult struct {
 
 // AffectedRow is a row a write changed, with its values before and after (OldValues empty for an insert, NewValues
 // for a delete).
+//
+// The values are reduced to what changed: an update only has the columns that changed, and a text that is not given
+// whole is a CutText.
 type AffectedRow struct {
 	TableName string
 	RowID     string

@@ -69,7 +69,7 @@ Executes a single read-only SELECT statement. Multi-statement input is not suppo
 
 ### execute_data
 
-Writes data: executes one or more DML statements (INSERT, UPDATE, DELETE) atomically. Multiple statements separated by ';' run in a single transaction; if any fails the whole request is rolled back. All statements share one batch_id and produce a single undo entry. The answer's affected_rows give each changed row's old and new values: for an update, of the columns that changed only; and a text value over 500 characters as an object {truncated, length, excerpt, excerpt_start} (the excerpt sits at the change; list_changes returns the whole value). The statement and affected-row caps are listed in get_docs(topic: 'sql') and named in a refusal. For schema changes use execute_schema; for read-only queries use execute_query. Edit a long text value in place with text_patch(text, old, new) or text_replace_between(text, start, end, new) instead of rewriting it whole. JSON values bind and store as TEXT, with the full JSON1 set usable in DML. BLOB values cannot be stored (keep binary as base64 or hex text) — engine capabilities and rules in get_docs(topic: 'sql'). To keep a value out of the SQL text, write a named placeholder (:name) and give its value in params: text then arrives exactly as given, quotes, backslashes and line breaks included, with nothing to escape.
+Writes data: executes one or more DML statements (INSERT, UPDATE, DELETE) atomically. Multiple statements separated by ';' run in a single transaction; if any fails the whole request is rolled back. All statements share one batch_id and produce a single undo entry. The answer's affected_rows give each changed row's old and new values: for an update, of the columns that changed only. A text of several lines that an update changed comes as an object {truncated, length} that carries, on the new value, a diff of the changed lines in unified format. Any other text value over 500 characters comes as an object {truncated, length, excerpt, excerpt_start} (the excerpt sits at the change). list_changes with this answer's batch_id returns the whole values. The statement and affected-row caps are listed in get_docs(topic: 'sql') and named in a refusal. For schema changes use execute_schema; for read-only queries use execute_query. Edit a long text value in place with text_patch(text, old, new) or text_replace_between(text, start, end, new) instead of rewriting it whole. JSON values bind and store as TEXT, with the full JSON1 set usable in DML. BLOB values cannot be stored (keep binary as base64 or hex text) — engine capabilities and rules in get_docs(topic: 'sql'). To keep a value out of the SQL text, write a named placeholder (:name) and give its value in params: text then arrives exactly as given, quotes, backslashes and line breaks included, with nothing to escape.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -90,11 +90,12 @@ Executes one or more DDL statements (CREATE/ALTER/DROP TABLE/INDEX/VIEW/TRIGGER)
 
 ### list_changes
 
-Lists recent changes (data and schema) in this bdb, grouped by batch. By default returns changes from all users; pass user_id to scope to one author, kind ('DML' or 'DDL') to filter by category, or table_name to filter to a single table (matches DML target tables and DDL object names). Each entry carries id (change_log_id), batch_id, and kind; pass id or batch_id to revert_change to undo a specific change. Entries written by undo, redo, or revert record the statement that ran (a column restored by undo appears as its ADD COLUMN). Note: virtual tables (e.g. FTS5) are captured only at the DDL level — direct row writes bypass the change log, and undo of DROP returns an empty vtable to be rebuilt from the source.
+Lists recent changes (data and schema) in this bdb, grouped by batch. By default returns changes from all users; pass user_id to scope to one author, kind ('DML' or 'DDL') to filter by category, or table_name to filter to a single table (matches DML target tables and DDL object names). Each entry carries id (change_log_id), batch_id, and kind; pass id or batch_id to revert_change to undo a specific change. Row values come reduced, as in a write's answer: for an update the columns that changed only, a changed text of several lines as a diff, another long text as an excerpt. Pass batch_id to get one change with the whole old and new values of its rows. Entries written by undo, redo, or revert record the statement that ran (a column restored by undo appears as its ADD COLUMN). Note: virtual tables (e.g. FTS5) are captured only at the DDL level — direct row writes bypass the change log, and undo of DROP returns an empty vtable to be rebuilt from the source.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `bdb_id` | string | yes | Bdb ID |
+| `batch_id` | string | no | UUID — returns one change alone, with the whole old and new values of its rows |
 | `kind` | string | no | 'DML' for data changes, 'DDL' for schema changes; omit to return both |
 | `limit` | string | no | Max number of entries to return (default 20, max 100) |
 | `table_name` | string | no | Filter to a single table (DML target or DDL object name) |
@@ -180,10 +181,11 @@ Creates a formula: saved SQL with parameters, kept in the bdb under a name, that
 
 `display` fields:
 
-- `columns` (array of object): Per-column presentation, one entry per result column: a role and/or format, or hidden.
+- `columns` (array of object): Per-column presentation, one entry per result column: a role, a format and/or a label, or hidden.
   - `column` (string, required)
-  - `format` (string, one of `markdown`)
+  - `format` (string, one of `markdown`, `date`, `number`, `boolean`)
   - `hidden` (boolean)
+  - `label` (string): Shown in place of the column's name (a table header, a record's field name).
   - `role` (string, one of `title`, `body`, `check`, `group`, `day`)
 - `mode` (string, one of `table`, `checklist`, `cards`, `board`, `calendar`)
 - `slots` (object): Interaction slots, each naming a formula ATTACHED to this view (name or UUID).
@@ -210,6 +212,7 @@ Creates a formula: saved SQL with parameters, kept in the bdb under a name, that
 - `default` (string): Value an omitted optional param binds, in string form, coerced to the type; on a multi-select only the literal 'all'.
 - `defaults` (array): A multi-select's declared subset — the values an omitted param binds.
 - `fields` (array of object): Group-only: the per-row schema — scalar prompt/lookup entries, no nested groups.
+- `format` (string, one of `markdown`): Display-only: the value is markdown, edited in the app's markdown editor (prompt text params only).
 - `hint` (string): Display-only input placeholder; never affects binding.
 - `inline` (boolean): Display-only: places the param in the add slot's quick-add form.
 - `lookup` (object): Required for source 'lookup': a picker over `table` — label_column shown, value_column bound.

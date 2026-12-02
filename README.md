@@ -25,7 +25,8 @@ can use the same bdbs through the Data API.
   rewriting the query, and gets the same result every time. The web app shows it as a view or an action: a filtered
   list, a summary, an "add" form, a one-click action.
 - **Skills**: instructions stored in the bdb that teach agents how it is meant to be used.
-- **Every change logged and undoable**: undo and redo, revert one change or a whole batch, a change log per bdb.
+- **Every change logged and undoable**: undo and redo, revert one change or a whole batch, a change log per bdb. The
+  web app lists it in a Changes tab, with what each change touched.
 - **One database per topic**, created blank or from one of ten starters, such as kanban, groceries or workouts.
 - **Your data on your machine**: with `bdb`, every bdb is a file in one folder you own (`~/.baguettedb`).
 - **Encrypted at rest**: each bdb has a key of its own (SQLCipher), wrapped by one key that stays with you.
