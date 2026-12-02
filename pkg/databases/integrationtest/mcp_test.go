@@ -1261,6 +1261,60 @@ func TestMCP_RevertChange_ConflictPayload(t *testing.T) {
 	}
 }
 
+// TestMCP_RevertChange_ConflictCutsLongText verifies that a refused revert of a long text does not answer with the
+// two whole texts: its answer stays short, and shows the excerpt of each text around the place where they differ.
+func TestMCP_RevertChange_ConflictCutsLongText(t *testing.T) {
+	truncateAll(t)
+	userID := uuid.New().String()
+	bdbID := uuid.New().String()
+	c := setupMCPClient(t, userID)
+
+	steps := make([]string, 120)
+	for i := range steps {
+		steps[i] = fmt.Sprintf("step %d", i+1)
+	}
+	callTool(t, c, "execute_schema", map[string]any{
+		"bdb_id": bdbID, "sql": "CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT)",
+	})
+	callTool(t, c, "execute_data", map[string]any{
+		"bdb_id": bdbID, "sql": "INSERT INTO notes (body) VALUES (:body)",
+		"params": map[string]any{"body": strings.Join(steps, "\n")},
+	})
+	first := parseToolJSON(t, callTool(t, c, "execute_data", map[string]any{
+		"bdb_id": bdbID, "sql": "UPDATE notes SET body = text_patch(body, 'step 60', 'rest the dough') WHERE id = 1",
+	}))
+	callTool(t, c, "execute_data", map[string]any{
+		"bdb_id": bdbID,
+		"sql":    "UPDATE notes SET body = text_patch(body, 'rest the dough', 'fold twice') WHERE id = 1",
+	})
+
+	result := callTool(t, c, "revert_change", map[string]any{"bdb_id": bdbID, "batch_id": first["batch_id"]})
+	if !result.IsError {
+		t.Fatalf("revert_change of the first update must be refused, got %v", result.Content)
+	}
+	answer := toolResultText(result)
+	if len(answer) > 1500 {
+		t.Errorf("the refusal is %d bytes long, want it short: %s", len(answer), answer)
+	}
+	conflict := parseToolJSON(t, result)
+	reason, _ := conflict["reason"].(string)
+	if !strings.Contains(reason, "rest the dough") || !strings.Contains(reason, "fold twice") ||
+		!strings.Contains(reason, "…") || strings.Contains(reason, "step 1\\n") {
+		t.Errorf("reason = %q, want the excerpts around the change, cut on both sides", reason)
+	}
+
+	// The same two values come as fields too, with their line breaks.
+	changed, _ := conflict["changed_value"].(map[string]any)
+	expected, _ := changed["expected"].(string)
+	current, _ := changed["current"].(string)
+	if changed["table_name"] != "notes" || changed["row_id"] != "1" || changed["column"] != "body" {
+		t.Errorf("changed_value = %v, want the body of row 1 in notes", changed)
+	}
+	if !strings.Contains(expected, "\nrest the dough\n") || !strings.Contains(current, "\nfold twice\n") {
+		t.Errorf("expected = %q, current = %q; want the line each text has, with its line breaks", expected, current)
+	}
+}
+
 func TestMCP_UndoLastChange_NothingToUndo(t *testing.T) {
 	truncateAll(t)
 	userID := uuid.New().String()

@@ -363,6 +363,19 @@ type changeConflictResponse struct {
 	Reason          string                       `json:"reason"`
 	BlockedBy       []changeConflictBlockerEntry `json:"blocked_by,omitempty"`
 	ResolutionHints []string                     `json:"resolution_hints,omitempty"`
+	ChangedValue    *changedValueResponse        `json:"changed_value,omitempty"`
+}
+
+// changedValueResponse is the value of a row that stops an undo, a redo or a revert: the row no longer has the value
+// that the change wrote. Expected is that value, and Current is the value that the row has now.
+//
+// Both are written as text, and a long text is cut to an excerpt around the place where the two start to differ.
+type changedValueResponse struct {
+	TableName string `json:"table_name"`
+	RowID     string `json:"row_id"`
+	Column    string `json:"column"`
+	Expected  string `json:"expected"`
+	Current   string `json:"current"`
 }
 
 // changeConflictBlockerEntry is one entry in the blocker list — the
@@ -403,6 +416,12 @@ func toChangeConflictResponse(c *domain.ChangeConflict) changeConflictResponse {
 			DDLSubtype: b.DDLSubtype,
 		}
 	}
+	var changedValue *changedValueResponse
+	if v := c.ChangedValue; v != nil {
+		changedValue = &changedValueResponse{
+			TableName: v.TableName, RowID: v.RowID, Column: v.Column, Expected: v.Expected, Current: v.Current,
+		}
+	}
 	return changeConflictResponse{
 		Error:           domain.ErrChangeConflict.Error(),
 		ChangeLogID:     c.ChangeLogID,
@@ -411,6 +430,7 @@ func toChangeConflictResponse(c *domain.ChangeConflict) changeConflictResponse {
 		Reason:          c.Reason,
 		BlockedBy:       blockers,
 		ResolutionHints: withBlockersHint(c.ResolutionHints, c.BlockersHint(nil)),
+		ChangedValue:    changedValue,
 	}
 }
 

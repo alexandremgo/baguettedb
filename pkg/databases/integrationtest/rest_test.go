@@ -2480,6 +2480,11 @@ func TestUndo_ConflictDetection(t *testing.T) {
 	if blocker["changed_by"] != bob || blocker["operation"] != "UPDATE" {
 		t.Errorf("blocker = %v, want Bob's UPDATE", blocker)
 	}
+	changed, _ := body["changed_value"].(map[string]any)
+	if changed["table_name"] != "items" || changed["row_id"] != "1" || changed["column"] != "name" ||
+		changed["expected"] != "bread" || changed["current"] != "cheese" {
+		t.Errorf("changed_value = %v, want the name of row 1 in items, expected bread and now cheese", changed)
+	}
 
 	_, selectResp := testutil.DoRequest(t, router, http.MethodPost, dbPath(bdbID, "query"), userToken(t, alice),
 		map[string]string{"sql": "SELECT name FROM items WHERE id = 1"})

@@ -4,6 +4,7 @@ import { useState } from "react";
 import {
   type ChangeBatch,
   type ChangeConflict,
+  type ChangedValue,
   type ChangeEntry,
   conflictOf,
   type DiffLine,
@@ -178,6 +179,24 @@ function EntryDetail({ entry }: { entry: ChangeEntry }) {
   );
 }
 
+/** The value that stopped a revert: which column of which row, what the change wrote there, and what the row has
+ *  now. */
+function ChangedValueDetail({ value }: { value: ChangedValue }) {
+  return (
+    <div className={styles.changedValue}>
+      <p>
+        Column <code>{value.column}</code> of row {value.row_id} in <code>{value.table_name}</code>:
+      </p>
+      <dl>
+        <dt>This change wrote</dt>
+        <dd>{value.expected}</dd>
+        <dt>The row now has</dt>
+        <dd>{value.current}</dd>
+      </dl>
+    </div>
+  );
+}
+
 /** How many rows a change shows when opened before it asks to show them all. */
 const entriesShown = 20;
 
@@ -324,7 +343,11 @@ export function ChangesTab({ bdbId, members }: ChangesTabProps) {
                         .map((hint) => (
                           <p key={hint}>{hint}</p>
                         ))}
-                      <p className={styles.reason}>{refused.conflict.reason}</p>
+                      {refused.conflict.changed_value ? (
+                        <ChangedValueDetail value={refused.conflict.changed_value} />
+                      ) : (
+                        <p className={styles.reason}>{refused.conflict.reason}</p>
+                      )}
                     </div>
                   )}
 

@@ -101,6 +101,19 @@ type changeConflictResult struct {
 	Reason          string                  `json:"reason"`
 	BlockedBy       []changeConflictBlocker `json:"blocked_by,omitempty"`
 	ResolutionHints []string                `json:"resolution_hints,omitempty"`
+	ChangedValue    *changedValue           `json:"changed_value,omitempty"`
+}
+
+// changedValue is the value of a row that stops an undo, a redo or a revert: the row no longer has the value that
+// the change wrote. Expected is that value, and Current is the value that the row has now.
+//
+// Both are written as text, and a long text is cut to an excerpt around the place where the two start to differ.
+type changedValue struct {
+	TableName string `json:"table_name"`
+	RowID     string `json:"row_id"`
+	Column    string `json:"column"`
+	Expected  string `json:"expected"`
+	Current   string `json:"current"`
 }
 
 // changeConflictBlocker is one _change_log entry that prevents a reversal.
@@ -146,6 +159,12 @@ func toChangeConflictResult(c *domain.ChangeConflict) changeConflictResult {
 			DDLSubtype: b.DDLSubtype,
 		}
 	}
+	var changed *changedValue
+	if v := c.ChangedValue; v != nil {
+		changed = &changedValue{
+			TableName: v.TableName, RowID: v.RowID, Column: v.Column, Expected: v.Expected, Current: v.Current,
+		}
+	}
 	return changeConflictResult{
 		Error:       domain.ErrChangeConflict.Error(),
 		ChangeLogID: c.ChangeLogID,
@@ -156,6 +175,7 @@ func toChangeConflictResult(c *domain.ChangeConflict) changeConflictResult {
 		ResolutionHints: withBlockersHint(c.ResolutionHints, c.BlockersHint(func(id string) string {
 			return fmt.Sprintf("`%s(change_log_id=%q)`", mcputil.ToolRevertChange, id)
 		})),
+		ChangedValue: changed,
 	}
 }
 

@@ -32,6 +32,8 @@ var ErrChangeConflict = errors.New("change conflict: state has moved since this 
 //   - ResolutionHints: advisory text aimed at agents/owners, naming no tool or
 //     endpoint so every surface can show it ("Revert the newer change to the row
 //     first."). The hint naming the blockers is BlockersHint's, worded per surface.
+//   - ChangedValue: when the conflict is a value of a row that changed, that value. It is nil for the other
+//     conflicts (a deleted row, a schema change).
 type ChangeConflict struct {
 	ChangeLogID     int64
 	Kind            ChangeKind
@@ -39,6 +41,25 @@ type ChangeConflict struct {
 	Reason          string
 	BlockedBy       []ChangeLogEntry
 	ResolutionHints []string
+	ChangedValue    *ConflictingValue
+}
+
+// ConflictingValue is the value of a row that stops an undo, a redo or a revert: the row no longer has the value
+// that the change wrote.
+//
+// It holds the same information as the Reason of the conflict, as separate fields, so a reader can show the two
+// values without parsing a sentence.
+type ConflictingValue struct {
+	TableName string
+	RowID     string
+	Column    string
+	// Expected is the value that the change wrote, and Current is the value that the row has now. Both are written
+	// as text: a text value as it is, NULL for a missing value, a number in its shortest form.
+	//
+	// A long text is cut to an excerpt, with "…" where the text continues. The two excerpts are taken at the same
+	// place: where the two texts start to differ.
+	Expected string
+	Current  string
 }
 
 // maxHintBlockers is how many blocking entries BlockersHint names before summing up the rest.

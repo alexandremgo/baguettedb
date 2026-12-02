@@ -97,6 +97,22 @@ export interface ChangeConflict {
   resolution_hints?: string[];
   /** The newer changes in the way. */
   blocked_by?: { id: number; batch_id: string }[];
+  /** When the conflict is a value of a row that changed, that value. */
+  changed_value?: ChangedValue;
+}
+
+/**
+ * The value of a row that stops an undo, a redo or a revert: the row no longer has the value that the change wrote.
+ *
+ * `expected` is the value that the change wrote and `current` the value that the row has now. Both are text, and a
+ * long text is cut to an excerpt around the place where the two start to differ.
+ */
+export interface ChangedValue {
+  table_name: string;
+  row_id: string;
+  column: string;
+  expected: string;
+  current: string;
 }
 
 const base = (bdbId: string) => `/api/databases/v1/bdbs/${bdbId}/database/changes`;

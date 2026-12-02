@@ -268,3 +268,29 @@ func TestCommonPrefixChars(t *testing.T) {
 		}
 	}
 }
+
+// TestTextExcerpts checks the excerpts of two texts:
+//   - a short text is returned whole;
+//   - the excerpts of two long texts are taken where the texts start to differ, with "…" where a text continues;
+//   - characters are counted, not bytes.
+func TestTextExcerpts(t *testing.T) {
+	if a, b := TextExcerpts("Rye", "Rye loaf", 20); a != "Rye" || b != "Rye loaf" {
+		t.Errorf("short texts = %q / %q, want them whole", a, b)
+	}
+
+	start, end := strings.Repeat("a", 100), strings.Repeat("z", 100)
+	a, b := TextExcerpts(start+"old"+end, start+"new"+end, 10)
+	if a != "…aaaaaoldzz…" || b != "…aaaaanewzz…" {
+		t.Errorf("excerpts = %q / %q, want the ten characters around the change on each side", a, b)
+	}
+
+	a, b = TextExcerpts("mix "+end, "fold "+end, 6)
+	if a != "mix zz…" || b != "fold z…" {
+		t.Errorf("excerpts at the start = %q / %q, want no … before them", a, b)
+	}
+
+	a, b = TextExcerpts(start+"🥖🥖", start+"🥖é", 4)
+	if a != "…aa🥖🥖" || b != "…aa🥖é" {
+		t.Errorf("excerpts at the end = %q / %q, want four characters and no … after them", a, b)
+	}
+}

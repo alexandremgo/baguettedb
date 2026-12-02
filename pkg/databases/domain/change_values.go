@@ -192,6 +192,37 @@ func cutLongText(v any, center, maxChars int) any {
 	return TextCut{Length: len(chars), Excerpt: string(chars[start:end]), ExcerptStart: start + 1}
 }
 
+// TextExcerpts returns an excerpt of textA and an excerpt of textB, each of at most maxChars characters. Both are
+// taken at the same place: around the first character where the two texts differ.
+//
+// A text that has at most maxChars characters is returned whole. An excerpt has "…" on each side where the text
+// continues.
+func TextExcerpts(textA, textB string, maxChars int) (excerptA, excerptB string) {
+	center := commonPrefixChars(textA, textB)
+	return excerptAround(textA, center, maxChars), excerptAround(textB, center, maxChars)
+}
+
+// excerptAround returns the part of text of at most maxChars characters around the character at offset center
+// (counted from 0), with "…" on each side where the text continues. It returns text whole when it is short enough.
+func excerptAround(text string, center, maxChars int) string {
+	chars := []rune(text)
+	if len(chars) <= maxChars {
+		return text
+	}
+	// The excerpt stays inside the text: it starts with the text when the center is near the start, and ends with
+	// it when the center is near the end.
+	start := max(min(center-maxChars/2, len(chars)-maxChars), 0)
+	end := start + maxChars
+	excerpt := string(chars[start:end])
+	if start > 0 {
+		excerpt = "…" + excerpt
+	}
+	if end < len(chars) {
+		excerpt += "…"
+	}
+	return excerpt
+}
+
 // isLongText reports whether v is a text longer than maxChars characters.
 func isLongText(v any, maxChars int) bool {
 	text, ok := v.(string)

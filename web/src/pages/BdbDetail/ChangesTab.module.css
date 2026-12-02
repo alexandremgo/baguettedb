@@ -115,6 +115,33 @@
   overflow-wrap: anywhere;
 }
 
+/* The value that stopped a revert: a line naming it, then the two versions, each under its label. */
+.changedValue {
+  margin-top: var(--space-2);
+}
+
+.changedValue dl {
+  margin: var(--space-1) 0 0;
+}
+
+.changedValue dt {
+  margin-top: var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+}
+
+/* A value keeps its line breaks, on the page's own colours so it reads as text and not as part of the warning. */
+.changedValue dd {
+  margin: var(--space-1) 0 0;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--text-xs);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .entries {
   display: flex;
   flex-direction: column;

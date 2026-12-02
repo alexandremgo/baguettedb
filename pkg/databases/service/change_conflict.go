@@ -213,23 +213,77 @@ func (s *QueryService) rowStillAsRecorded(
 			return s.buildSchemaDriftConflict(ctx, exec, databaseID, e, k)
 		}
 		if !domain.ValuesEqual(cur, e.NewValues[k]) {
+			expected, got := conflictValues(e.NewValues[k], cur)
 			reason := fmt.Sprintf("row %s in %q column %q has changed (expected %s, got %s)",
-				e.RowID, e.TableName, k, conflictValue(e.NewValues[k]), conflictValue(cur))
-			return s.buildDMLConflict(ctx, exec, databaseID, e, reason, hint)
+				e.RowID, e.TableName, k, expected, got)
+			conflict, err := s.buildDMLConflict(ctx, exec, databaseID, e, reason, hint)
+			if err != nil {
+				return nil, err
+			}
+			expectedText, currentText := conflictValueTexts(e.NewValues[k], cur)
+			conflict.ChangedValue = &domain.ConflictingValue{
+				TableName: e.TableName, RowID: e.RowID, Column: k, Expected: expectedText, Current: currentText,
+			}
+			return conflict, nil
 		}
 	}
 	return nil, nil
 }
 
-// conflictValue spells a recorded or live column value for a conflict's reason: NULL for a missing value, text quoted,
-// a number in its shortest form whatever its recorded spelling (a recorded 7.0 reads 7, as the live 7 does), a blob by
-// its size, and a recorded JSON array or object as its JSON text.
+// conflictValueMaxChars is the maximum number of characters of a text value in the reason of a conflict. A longer
+// text is cut to an excerpt.
+const conflictValueMaxChars = 80
+
+// conflictValueTexts writes the expected value and the live value of a column as text, for a conflict.
+//
+// When both values are text, a long one is cut to an excerpt, and the two excerpts are taken at the same place:
+// where the two texts start to differ. The conflict then shows the difference, not two whole texts.
+//
+// Any other value is written as conflictValue writes it, a text without its quotes.
+func conflictValueTexts(expected, live any) (string, string) {
+	expectedText, expectedIsText := expected.(string)
+	liveText, liveIsText := live.(string)
+	if expectedIsText && liveIsText {
+		return domain.TextExcerpts(expectedText, liveText, conflictValueMaxChars)
+	}
+	unquoted := func(v any) string {
+		if text, ok := v.(string); ok {
+			// With no other text to compare it with, the excerpt of a long text is its start.
+			start, _ := domain.TextExcerpts(text, "", conflictValueMaxChars)
+			return start
+		}
+		return conflictValue(v)
+	}
+	return unquoted(expected), unquoted(live)
+}
+
+// conflictValues writes the expected value and the live value of a column for the reason of a conflict. They are
+// the texts of conflictValueTexts, with a text value in quotes.
+func conflictValues(expected, live any) (string, string) {
+	expectedText, liveText := conflictValueTexts(expected, live)
+	if _, ok := expected.(string); ok {
+		expectedText = strconv.Quote(expectedText)
+	}
+	if _, ok := live.(string); ok {
+		liveText = strconv.Quote(liveText)
+	}
+	return expectedText, liveText
+}
+
+// conflictValue writes one column value for the reason of a conflict:
+//   - a missing value is NULL;
+//   - a text is quoted, and cut to its first conflictValueMaxChars characters when it is longer;
+//   - a number is in its shortest form, whatever its recorded spelling (a recorded 7.0 reads 7, like the live 7);
+//   - a blob is its size;
+//   - a recorded JSON array or object is its JSON text.
 func conflictValue(v any) string {
 	switch v := v.(type) {
 	case nil:
 		return "NULL"
 	case string:
-		return strconv.Quote(v)
+		// With nothing to compare it with, the excerpt of a long text is its start.
+		start, _ := domain.TextExcerpts(v, "", conflictValueMaxChars)
+		return strconv.Quote(start)
 	case json.Number:
 		if n, err := v.Int64(); err == nil {
 			return strconv.FormatInt(n, 10)
