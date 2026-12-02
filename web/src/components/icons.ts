@@ -30,6 +30,7 @@ export {
   Pencil,
   Plus,
   Redo2,
+  RefreshCw,
   Rows3,
   ShieldCheck,
   SquareKanban,

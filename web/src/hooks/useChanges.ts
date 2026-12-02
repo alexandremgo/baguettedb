@@ -4,13 +4,19 @@ import { getWholeChange, listChanges, redoLastChange, revertChangeBatch, undoLas
 /** The number of entries asked for in one page of the change log. */
 const pageSize = 50;
 
-/** useChanges reads a bdb's change log page by page, newest first. */
+/**
+ * useChanges reads a bdb's change log page by page, newest first.
+ *
+ * It reads the log again each time it mounts. A save made anywhere else in the app adds a change, and the list
+ * would otherwise keep showing what it had loaded before.
+ */
 export function useChanges(bdbId: string) {
   return useInfiniteQuery({
     queryKey: ["changes", bdbId],
     queryFn: ({ pageParam }) => listChanges(bdbId, pageSize, pageParam),
     initialPageParam: undefined as number | undefined,
     getNextPageParam: (last) => last.next_before,
+    refetchOnMount: "always",
   });
 }
 

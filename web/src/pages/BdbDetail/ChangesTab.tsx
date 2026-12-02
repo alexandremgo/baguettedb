@@ -16,7 +16,15 @@ import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { Card } from "../../components/Card";
 import { EmptyState } from "../../components/EmptyState";
-import { ChevronDown, ChevronRight, History, Redo2, Undo2, UnfoldVertical } from "../../components/icons";
+import {
+  ChevronDown,
+  ChevronRight,
+  History,
+  Redo2,
+  RefreshCw,
+  Undo2,
+  UnfoldVertical,
+} from "../../components/icons";
 import { SkeletonRows } from "../../components/Skeleton";
 import { useToast } from "../../components/Toast";
 import { useChanges, useReverseChange, useWholeChange } from "../../hooks/useChanges";
@@ -47,8 +55,16 @@ function formatWhen(iso: string): string {
   return Number.isNaN(date.getTime()) ? iso : whenFormat.format(date);
 }
 
+/**
+ * Returns a message from the server with its first letter in upper case. The server writes its error messages in
+ * lower case ("nothing to undo"), which reads wrong when the tab shows one on its own.
+ */
+function asSentence(message: string): string {
+  return message.charAt(0).toUpperCase() + message.slice(1);
+}
+
 function messageOf(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
+  return error instanceof Error ? asSentence(error.message) : fallback;
 }
 
 const signs = { same: " ", removed: "−", added: "+" } as const;
@@ -377,7 +393,10 @@ export function ChangesTab({ bdbId, members }: ChangesTabProps) {
     setRefused(null);
     action.mutate(undefined, {
       onSuccess: () => toast(done, "success"),
-      onError: (error) => toast(conflictOf(error)?.reason ?? messageOf(error, failed), "error"),
+      onError: (error) => {
+        const reason = conflictOf(error)?.reason;
+        toast(reason ? asSentence(reason) : messageOf(error, failed), "error");
+      },
     });
   }
 
@@ -405,6 +424,17 @@ export function ChangesTab({ bdbId, members }: ChangesTabProps) {
           The changes of the last 7 days. Reverting one adds a new change that puts things back.
         </p>
         <div className={styles.mine}>
+          <Button
+            size="sm"
+            variant="secondary"
+            aria-label="Refresh"
+            title="Refresh"
+            // The pages already loaded are all read again. Loading an older page is not a refresh.
+            loading={changes.isRefetching && !changes.isFetchingNextPage}
+            onClick={() => void changes.refetch()}
+          >
+            <RefreshCw size={14} aria-hidden="true" />
+          </Button>
           <Button
             size="sm"
             variant="secondary"
@@ -498,7 +528,7 @@ export function ChangesTab({ bdbId, members }: ChangesTabProps) {
                       {refused.conflict.changed_value ? (
                         <ChangedValueDetail value={refused.conflict.changed_value} />
                       ) : (
-                        <p className={styles.reason}>{refused.conflict.reason}</p>
+                        <p className={styles.reason}>{asSentence(refused.conflict.reason)}</p>
                       )}
                     </div>
                   )}
