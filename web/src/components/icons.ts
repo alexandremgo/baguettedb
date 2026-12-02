@@ -36,6 +36,7 @@ export {
   Sun,
   Table2,
   Undo2,
+  UnfoldVertical,
   Users,
   X,
 } from "lucide-react";

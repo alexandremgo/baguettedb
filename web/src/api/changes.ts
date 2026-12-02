@@ -127,6 +127,29 @@ export function listChanges(bdbId: string, limit: number, before?: number): Prom
   return get<ChangesPage>(`${base(bdbId)}?${query}`);
 }
 
+/** The maximum number of pages read to get one change whole. A change larger than that is returned in part. */
+const wholeChangeMaxPages = 20;
+
+/**
+ * Reads one change by its batch id, and returns its entries with all their values whole. The list only has the
+ * reduced values, so this is how a reader gets the full text of a long value.
+ *
+ * A change larger than a page comes in several pages, which are read one after the other.
+ */
+export async function getWholeChange(bdbId: string, batchId: string): Promise<ChangeEntry[]> {
+  const entries: ChangeEntry[] = [];
+  let before: number | undefined;
+  for (let page = 0; page < wholeChangeMaxPages; page++) {
+    const query = new URLSearchParams({ batch_id: batchId, limit: "100" });
+    if (before !== undefined) query.set("before", String(before));
+    const result = await get<ChangesPage>(`${base(bdbId)}?${query}`);
+    entries.push(...result.batches.flatMap((batch) => batch.entries));
+    if (result.next_before === undefined) break;
+    before = result.next_before;
+  }
+  return entries;
+}
+
 /** Reverts every entry of the given batch (for example one formula run). The revert is itself a new batch. */
 export function revertChangeBatch(bdbId: string, batchId: string): Promise<QueryResult> {
   return post<QueryResult>(`${base(bdbId)}/batch/${encodeURIComponent(batchId)}/revert`);

@@ -1,5 +1,5 @@
-import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { listChanges, redoLastChange, revertChangeBatch, undoLastChange } from "../api/changes";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { getWholeChange, listChanges, redoLastChange, revertChangeBatch, undoLastChange } from "../api/changes";
 
 /** The number of entries asked for in one page of the change log. */
 const pageSize = 50;
@@ -11,6 +11,21 @@ export function useChanges(bdbId: string) {
     queryFn: ({ pageParam }) => listChanges(bdbId, pageSize, pageParam),
     initialPageParam: undefined as number | undefined,
     getNextPageParam: (last) => last.next_before,
+  });
+}
+
+/**
+ * useWholeChange reads the entries of one change with all their values whole. It only makes the request once
+ * `enabled` is true, so the whole values are loaded when the reader asks for them and not before.
+ *
+ * A recorded change never changes, so its whole values are kept for as long as the page is open.
+ */
+export function useWholeChange(bdbId: string, batchId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["changes", bdbId, "whole", batchId],
+    queryFn: () => getWholeChange(bdbId, batchId),
+    enabled,
+    staleTime: Infinity,
   });
 }
 
