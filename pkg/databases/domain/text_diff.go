@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 )
@@ -270,4 +271,47 @@ func DiffHunks(lines []DiffLine, context int) []DiffHunk {
 		}
 	}
 	return hunks
+}
+
+// FormatUnifiedDiff writes hunks in the unified diff format, the one `git diff` prints. Each hunk starts with a
+// header "@@ -oldStart,oldCount +newStart,newCount @@". Then each line starts with a space when it is unchanged,
+// with "-" when it is removed and with "+" when it is added.
+//
+// As in the unified format, a side that has no line in a hunk gives the line before the hunk as its start: an
+// addition at the top of a text has "-0,0".
+func FormatUnifiedDiff(hunks []DiffHunk) string {
+	var out strings.Builder
+	for i, hunk := range hunks {
+		oldCount, newCount := 0, 0
+		for _, line := range hunk.Lines {
+			if line.Kind != DiffLineAdded {
+				oldCount++
+			}
+			if line.Kind != DiffLineRemoved {
+				newCount++
+			}
+		}
+		oldStart, newStart := hunk.OldStart, hunk.NewStart
+		if oldCount == 0 {
+			oldStart--
+		}
+		if newCount == 0 {
+			newStart--
+		}
+		if i > 0 {
+			out.WriteByte('\n')
+		}
+		fmt.Fprintf(&out, "@@ -%d,%d +%d,%d @@", oldStart, oldCount, newStart, newCount)
+		for _, line := range hunk.Lines {
+			sign := " "
+			switch line.Kind {
+			case DiffLineRemoved:
+				sign = "-"
+			case DiffLineAdded:
+				sign = "+"
+			}
+			out.WriteString("\n" + sign + line.Text)
+		}
+	}
+	return out.String()
 }

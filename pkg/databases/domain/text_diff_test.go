@@ -266,3 +266,29 @@ func TestDiffHunks(t *testing.T) {
 		}
 	})
 }
+
+// TestFormatUnifiedDiff checks the text written for a diff: one header per hunk with the start and the number of
+// lines on each side, then the lines with their sign.
+func TestFormatUnifiedDiff(t *testing.T) {
+	recipe := steps(20)
+	edited := slices.Clone(recipe)
+	edited[14] = "score"
+	edited = slices.Delete(edited, 2, 3)
+	lines, ok := DiffLines(strings.Join(recipe, "\n"), strings.Join(edited, "\n"))
+	if !ok {
+		t.Fatal("DiffLines gave up")
+	}
+
+	got := FormatUnifiedDiff(DiffHunks(lines, 1))
+	want := "@@ -2,3 +2,2 @@\n step 2\n-step 3\n step 4\n" +
+		"@@ -14,3 +13,3 @@\n step 14\n-step 15\n+score\n step 16"
+	if got != want {
+		t.Errorf("unified diff =\n%s\nwant\n%s", got, want)
+	}
+
+	// A text that was empty has no old line: the hunk starts after line 0 of the old text.
+	added, _ := DiffLines("", "mix\nbake")
+	if got, want := FormatUnifiedDiff(DiffHunks(added, 3)), "@@ -0,0 +1,2 @@\n+mix\n+bake"; got != want {
+		t.Errorf("unified diff of an addition to an empty text = %q, want %q", got, want)
+	}
+}

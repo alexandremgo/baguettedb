@@ -70,9 +70,11 @@ func registerTools(
 					"statements separated by ';' run in a single transaction; if any fails the whole request is "+
 					"rolled back. All statements share one batch_id and produce a single undo entry. The answer's "+
 					"affected_rows give each changed row's old and new values: for an update, of the columns that "+
-					"changed only; and a text value over "+strconv.Itoa(opts.AffectedValueMaxChars)+" characters "+
-					"as an object {truncated, length, excerpt, excerpt_start} (the excerpt sits at the change; "+
-					mcputil.ToolListChanges+" returns the whole value). The statement "+
+					"changed only. A text of several lines that an update changed comes as an object {truncated, "+
+					"length} that carries, on the new value, a diff of the changed lines in unified format. Any "+
+					"other text value over "+strconv.Itoa(opts.AffectedValueMaxChars)+" characters comes as an "+
+					"object {truncated, length, excerpt, excerpt_start} (the excerpt sits at the change). "+
+					mcputil.ToolListChanges+" with this answer's batch_id returns the whole values. The statement "+
 					"and affected-row caps are listed in "+mcputil.ToolGetDocs+"(topic: 'sql') and named in a "+
 					"refusal. For schema changes use "+
 					mcputil.ToolExecuteSchema+"; for read-only queries use "+mcputil.ToolExecuteQuery+". Edit a "+
@@ -96,7 +98,10 @@ func registerTools(
 					"changes from all users; pass user_id to scope to one author, kind ('DML' or 'DDL') to filter "+
 					"by category, or table_name to filter to a single table (matches DML target tables and DDL "+
 					"object names). Each entry carries id (change_log_id), batch_id, and kind; pass id or "+
-					"batch_id to revert_change to undo a specific change. Entries written by undo, redo, or revert "+
+					"batch_id to revert_change to undo a specific change. Row values come reduced, as in a write's "+
+					"answer: for an update the columns that changed only, a changed text of several lines as a "+
+					"diff, another long text as an excerpt. Pass batch_id to get one change with the whole old "+
+					"and new values of its rows. Entries written by undo, redo, or revert "+
 					"record the statement that ran (a column restored by undo appears as its ADD COLUMN). "+
 					"Note: virtual tables (e.g. FTS5) are captured only at the DDL level — direct row writes bypass "+
 					"the change log, and undo of DROP returns an empty vtable to be rebuilt from the source."),
@@ -108,11 +113,11 @@ func registerTools(
 			mcplib.WithString("user_id",
 				mcplib.Description("UUID — scopes results to changes by this user; omit to return all users")),
 			mcplib.WithString("batch_id",
-				mcplib.Description("UUID — returns one change alone: the entries of the batch with this ID")),
+				mcplib.Description("UUID — returns one change alone, with the whole old and new values of its rows")),
 			mcplib.WithString("limit",
 				mcplib.Description("Max number of entries to return (default 20, max 100)")),
 		),
-		listChangesHandler(querySvc, logger),
+		listChangesHandler(querySvc, opts.AffectedValueMaxChars, logger),
 	)
 
 	s.AddTool(
@@ -366,7 +371,9 @@ func executeSchemaHandler(
 	}
 }
 
-func listChangesHandler(querySvc *service.QueryService, logger zerolog.Logger) mcpserver.ToolHandlerFunc {
+func listChangesHandler(
+	querySvc *service.QueryService, maxValueChars int, logger zerolog.Logger,
+) mcpserver.ToolHandlerFunc {
 	return func(ctx context.Context, request mcplib.CallToolRequest) (*mcplib.CallToolResult, error) {
 		ctx, span := tracer.Start(ctx, "mcp.list_changes")
 		defer span.End()
@@ -424,7 +431,8 @@ func listChangesHandler(querySvc *service.QueryService, logger zerolog.Logger) m
 			return mcplib.NewToolResultError(fmt.Sprintf("list changes failed: %v", err)), nil
 		}
 
-		return marshalToJSON(toListChanges(result))
+		// When the caller asks for one change by its batch ID, its values are sent whole.
+		return marshalToJSON(toListChanges(result, batchID != "", maxValueChars))
 	}
 }
 

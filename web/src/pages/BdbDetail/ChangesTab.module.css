@@ -168,7 +168,82 @@
   color: var(--color-text-secondary);
 }
 
+/* A long text's change, under the table of the short values: the column's name, then its lines. */
+.longValue {
+  margin-top: var(--space-2);
+  font-size: var(--text-xs);
+}
+
+.longName {
+  padding: 0 var(--space-2);
+  font-family: var(--font-mono);
+  color: var(--color-text-secondary);
+}
+
 .none {
+  color: var(--color-text-tertiary);
+}
+
+.diffNote {
+  margin: var(--space-1) 0 0;
+  padding: 0 var(--space-2);
+  color: var(--color-text-secondary);
+}
+
+/* A long text's change: its lines one under the other, the removed ones tinted red and the added ones green. The
+   tints are mixed from the full colours: the subtle ones are too pale to tell a line from its neighbours. */
+.diff {
+  margin: var(--space-1) 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.line {
+  display: flex;
+  gap: var(--space-2);
+  padding: 0 var(--space-2);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.removed {
+  background-color: color-mix(in srgb, var(--color-destructive) 16%, transparent);
+}
+
+.added {
+  background-color: color-mix(in srgb, var(--color-success) 18%, transparent);
+}
+
+.sign {
+  flex-shrink: 0;
+  width: 1ch;
+  font-family: var(--font-mono);
+  color: var(--color-text-tertiary);
+  user-select: none;
+}
+
+.removed .sign {
+  color: var(--color-destructive-text);
+}
+
+.added .sign {
+  color: var(--color-success-text);
+}
+
+/* An empty line keeps its height. */
+.lineText {
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-height: calc(1em * var(--leading-normal));
+}
+
+/* In place of a run of unchanged lines left out: how many they are. */
+.fold {
+  padding: var(--space-0-5) var(--space-2);
+  background-color: var(--color-surface-secondary);
   color: var(--color-text-tertiary);
 }
 
@@ -204,6 +279,6 @@
 
   .values th:first-child,
   .column {
-    width: 5.5rem;
+    width: 6.5rem;
   }
 }

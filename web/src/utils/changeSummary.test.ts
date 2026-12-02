@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChangeBatch, ChangeEntry } from "../api/changes";
-import { changedColumns, formatChangeValue, joinBatches, summarizeBatch } from "./changeSummary";
+import { changedColumns, changeValueText, joinBatches, summarizeBatch } from "./changeSummary";
 
 let nextId = 1;
 
@@ -54,6 +54,30 @@ describe("changedColumns", () => {
     expect(changedColumns(entry)).toEqual(["name"]);
     const changed = row("UPDATE", "loaves", { tags: '["dark"]' }, { tags: ["dark", "seeded"] });
     expect(changedColumns(changed)).toEqual(["tags"]);
+  });
+
+  it("counts a column that has a diff, even when its two cut values have the same length", () => {
+    const cut = { truncated: true, length: 120 };
+    const entry: ChangeEntry = {
+      ...row("UPDATE", "notes", { body: cut }, { body: cut }),
+      text_diffs: {
+        body: {
+          old_lines: 9,
+          new_lines: 9,
+          hunks: [
+            {
+              old_start: 4,
+              new_start: 4,
+              lines: [
+                { kind: "removed", text: "- [ ] score" },
+                { kind: "added", text: "- [x] score" },
+              ],
+            },
+          ],
+        },
+      },
+    };
+    expect(changedColumns(entry)).toEqual(["body"]);
   });
 
   it("compares lists and objects by their content", () => {
@@ -131,22 +155,16 @@ describe("summarizeBatch", () => {
   });
 });
 
-describe("formatChangeValue", () => {
+describe("changeValueText", () => {
   it("writes text as it is and a list as JSON", () => {
-    expect(formatChangeValue("rye")).toBe("rye");
-    expect(formatChangeValue(850)).toBe("850");
-    expect(formatChangeValue(["dark", "seeded"])).toBe('["dark","seeded"]');
+    expect(changeValueText("rye")).toBe("rye");
+    expect(changeValueText(850)).toBe("850");
+    expect(changeValueText(["dark", "seeded"])).toBe('["dark","seeded"]');
   });
 
   it("gives nothing for a missing value", () => {
-    expect(formatChangeValue(null)).toBe("");
-    expect(formatChangeValue(undefined)).toBe("");
-  });
-
-  it("cuts a long value", () => {
-    const shown = formatChangeValue("crumb ".repeat(60));
-    expect(shown.length).toBe(161);
-    expect(shown.endsWith("…")).toBe(true);
+    expect(changeValueText(null)).toBe("");
+    expect(changeValueText(undefined)).toBe("");
   });
 });
 

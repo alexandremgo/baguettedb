@@ -1,7 +1,14 @@
 /** The changes of a bdb: what was written lately, by whom, with the ways to take a change back. */
 
 import { useState } from "react";
-import { type ChangeBatch, type ChangeConflict, type ChangeEntry, conflictOf } from "../../api/changes";
+import {
+  type ChangeBatch,
+  type ChangeConflict,
+  type ChangeEntry,
+  conflictOf,
+  type DiffLine,
+  type TextDiff,
+} from "../../api/changes";
 import type { Member } from "../../api/bdbs";
 import { useAuth } from "../../auth";
 import { Badge } from "../../components/Badge";
@@ -12,7 +19,8 @@ import { ChevronDown, ChevronRight, History, Redo2, Undo2 } from "../../componen
 import { SkeletonRows } from "../../components/Skeleton";
 import { useToast } from "../../components/Toast";
 import { useChanges, useReverseChange } from "../../hooks/useChanges";
-import { changedColumns, formatChangeValue, joinBatches, summarizeBatch } from "../../utils/changeSummary";
+import { changedColumns, changeValueText, joinBatches, summarizeBatch } from "../../utils/changeSummary";
+import { diffParts, isCutValue, type DiffPart } from "../../utils/textDiff";
 import styles from "./ChangesTab.module.css";
 
 interface ChangesTabProps {
@@ -42,6 +50,63 @@ function messageOf(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
 }
 
+const signs = { same: " ", removed: "−", added: "+" } as const;
+
+function DiffLineRow({ line }: { line: DiffLine }) {
+  const Line = line.kind === "removed" ? "del" : line.kind === "added" ? "ins" : "div";
+  return (
+    <Line className={[styles.line, styles[line.kind]].join(" ")}>
+      <span className={styles.sign} aria-hidden="true">
+        {signs[line.kind]}
+      </span>
+      <span className={styles.lineText}>{line.text}</span>
+    </Line>
+  );
+}
+
+/** The lines of a comparison: a removed line as a deletion, an added one as an insertion, and in place of the kept
+ *  lines left out, how many they are. */
+function DiffLines({ parts }: { parts: DiffPart[] }) {
+  return (
+    <div className={styles.diff}>
+      {parts.map((part, at) =>
+        part.kind === "fold" ? (
+          <div key={at} className={styles.fold}>
+            {part.count === 1 ? "1 unchanged line" : `${part.count} unchanged lines`}
+          </div>
+        ) : (
+          <DiffLineRow key={at} line={part} />
+        ),
+      )}
+    </div>
+  );
+}
+
+/**
+ * What an update changed in a long text: the lines it removed and added, with those around them. A text the server
+ * did not compare, one long line or one rewritten throughout, shows the passage of each version around the first
+ * change, and says so.
+ */
+function TextChange({ diff, before, after }: { diff?: TextDiff; before: unknown; after: unknown }) {
+  if (diff) return <DiffLines parts={diffParts(diff)} />;
+  const sides: DiffLine[] = [
+    { kind: "removed" as const, text: changeValueText(before) },
+    { kind: "added" as const, text: changeValueText(after) },
+  ].filter((side) => side.text !== "");
+  return (
+    <>
+      <p className={styles.diffNote}>Only the passage around the first change is shown.</p>
+      <DiffLines parts={sides} />
+    </>
+  );
+}
+
+/** One value of a row, a missing one as a dash. */
+function Value({ value }: { value: unknown }) {
+  const text = changeValueText(value);
+  return text === "" ? <span className={styles.none}>—</span> : text;
+}
+
 /** The before and after of one row, or the statement of one schema change. */
 function EntryDetail({ entry }: { entry: ChangeEntry }) {
   if (entry.kind === "DDL") {
@@ -55,19 +120,27 @@ function EntryDetail({ entry }: { entry: ChangeEntry }) {
       </div>
     );
   }
+  const isUpdate = entry.operation === "UPDATE";
   // An update shows what it changed; an insert or a delete, the whole row.
-  const columns =
-    entry.operation === "UPDATE" ? changedColumns(entry) : Object.keys(entry.new_values ?? entry.old_values ?? {});
-  const value = (values: Record<string, unknown> | undefined, column: string) => {
-    const text = formatChangeValue(values?.[column]);
-    return text === "" ? <span className={styles.none}>—</span> : text;
-  };
+  const values = (isUpdate ? changedColumns(entry) : Object.keys(entry.new_values ?? entry.old_values ?? {})).map(
+    (column) => ({
+      column,
+      before: entry.old_values?.[column],
+      after: entry.new_values?.[column],
+      diff: entry.text_diffs?.[column],
+    }),
+  );
+  // A long text an update changed shows its lines one under the other, below the values short enough to read side
+  // by side.
+  const compared = (value: (typeof values)[number]) =>
+    isUpdate && (value.diff !== undefined || isCutValue(value.before) || isCutValue(value.after));
+  const beside = values.filter((value) => !compared(value));
   return (
     <div className={styles.entry}>
       <div className={styles.entryTitle}>
         {operationLabels[entry.operation] ?? entry.operation} row {entry.row_id} in {entry.table_name}
       </div>
-      {columns.length > 0 && (
+      {beside.length > 0 && (
         <table className={styles.values}>
           <thead>
             <tr>
@@ -77,16 +150,30 @@ function EntryDetail({ entry }: { entry: ChangeEntry }) {
             </tr>
           </thead>
           <tbody>
-            {columns.map((column) => (
+            {beside.map(({ column, before, after }) => (
               <tr key={column}>
                 <td className={styles.column}>{column}</td>
-                {entry.operation !== "INSERT" && <td>{value(entry.old_values, column)}</td>}
-                {entry.operation !== "DELETE" && <td>{value(entry.new_values, column)}</td>}
+                {entry.operation !== "INSERT" && (
+                  <td>
+                    <Value value={before} />
+                  </td>
+                )}
+                {entry.operation !== "DELETE" && (
+                  <td>
+                    <Value value={after} />
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
         </table>
       )}
+      {values.filter(compared).map(({ column, before, after, diff }) => (
+        <div key={column} className={styles.longValue}>
+          <div className={styles.longName}>{column}</div>
+          <TextChange diff={diff} before={before} after={after} />
+        </div>
+      ))}
     </div>
   );
 }

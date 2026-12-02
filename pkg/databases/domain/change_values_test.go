@@ -58,9 +58,11 @@ func TestReduceChangeValues_UnchangedUpdateShowsNothing(t *testing.T) {
 	}
 }
 
-// TestReduceChangeValues_DiffsALongTextOfSeveralLines checks that a long text an update changed is cut on both sides
-// and comes with its comparison: the changed lines, three kept lines around them, and the size of both texts.
-func TestReduceChangeValues_DiffsALongTextOfSeveralLines(t *testing.T) {
+// TestReduceChangeValues_DiffsATextOfSeveralLines checks that a text of several lines changed by an update gets a
+// diff:
+//   - the old and the new text are each replaced by a TextCut with only its length;
+//   - the diff has the changed lines, three unchanged lines around them, and the number of lines of both texts.
+func TestReduceChangeValues_DiffsATextOfSeveralLines(t *testing.T) {
 	recipe := steps(100)
 	edited := append([]string{}, recipe...)
 	edited[49] = "rest the dough"
@@ -69,13 +71,9 @@ func TestReduceChangeValues_DiffsALongTextOfSeveralLines(t *testing.T) {
 
 	reduced := ReduceChangeValues(ChangeOpUpdate, oldValues, newValues, 500)
 
-	for side, tc := range map[string]struct {
-		got        any
-		wantLength int
-	}{"old": {reduced.Old["body"], 791}, "new": {reduced.New["body"], 798}} {
-		if cut, ok := tc.got.(TextCut); !ok || cut.Length != tc.wantLength || cut.Excerpt == "" {
-			t.Errorf("%s body = %#v, want a cut text of %d characters with an excerpt", side, tc.got, tc.wantLength)
-		}
+	if reduced.Old["body"] != (TextCut{Length: 791}) || reduced.New["body"] != (TextCut{Length: 798}) {
+		t.Errorf("bodies = %#v / %#v, want cut texts with only their lengths, 791 and 798", reduced.Old["body"],
+			reduced.New["body"])
 	}
 	diff, ok := reduced.Diffs["body"]
 	if !ok || len(diff.Hunks) != 1 {
@@ -93,8 +91,39 @@ func TestReduceChangeValues_DiffsALongTextOfSeveralLines(t *testing.T) {
 	}
 }
 
-// TestReduceChangeValues_NoDiffWhenItWouldWeighMore checks the texts whose comparison is left out, the excerpt
-// standing alone: a text of one long line, and a text rewritten throughout.
+// TestReduceChangeValues_DiffsAShortTextOfSeveralLines checks that the diff does not depend on the length of the
+// text: a short text of several lines gets one too.
+func TestReduceChangeValues_DiffsAShortTextOfSeveralLines(t *testing.T) {
+	reduced := ReduceChangeValues(ChangeOpUpdate, map[string]any{"body": "mix\nbake"},
+		map[string]any{"body": "mix\nrest\nbake"}, 500)
+
+	diff, ok := reduced.Diffs["body"]
+	if !ok || len(diff.Hunks) != 1 || diff.OldLines != 2 || diff.NewLines != 3 {
+		t.Fatalf("diffs = %+v, want one hunk between a text of 2 lines and a text of 3", reduced.Diffs)
+	}
+	want := []string{" mix", "+rest", " bake"}
+	if got := patch(diff.Hunks[0].Lines); !reflect.DeepEqual(got, want) {
+		t.Errorf("hunk = %q, want %q", got, want)
+	}
+	if reduced.Old["body"] != (TextCut{Length: 8}) || reduced.New["body"] != (TextCut{Length: 13}) {
+		t.Errorf("bodies = %#v / %#v, want cut texts with only their lengths, 8 and 13", reduced.Old["body"],
+			reduced.New["body"])
+	}
+}
+
+// TestReduceChangeValues_OneLineTextHasNoDiff checks that a text of one line is sent as it is when it is short: its
+// diff would only repeat the two values.
+func TestReduceChangeValues_OneLineTextHasNoDiff(t *testing.T) {
+	reduced := ReduceChangeValues(ChangeOpUpdate, map[string]any{"title": "Rye"}, map[string]any{"title": "Rye loaf"},
+		500)
+
+	if reduced.Diffs != nil || reduced.Old["title"] != "Rye" || reduced.New["title"] != "Rye loaf" {
+		t.Errorf("reduced = %+v, want the two titles whole and no diff", reduced)
+	}
+}
+
+// TestReduceChangeValues_NoDiffWhenItWouldWeighMore checks the two cases where a long text has no diff and is cut
+// to an excerpt instead: a text of one long line, and a text of several lines rewritten from start to end.
 func TestReduceChangeValues_NoDiffWhenItWouldWeighMore(t *testing.T) {
 	recipe := strings.Join(steps(300), "\n")
 	tests := []struct {
@@ -111,8 +140,8 @@ func TestReduceChangeValues_NoDiffWhenItWouldWeighMore(t *testing.T) {
 			if len(reduced.Diffs) != 0 {
 				t.Errorf("diffs = %+v, want none", reduced.Diffs)
 			}
-			if _, ok := reduced.New["body"].(TextCut); !ok {
-				t.Errorf("new body = %T, want a cut text", reduced.New["body"])
+			if cut, ok := reduced.New["body"].(TextCut); !ok || cut.Excerpt == "" {
+				t.Errorf("new body = %#v, want a cut text with an excerpt", reduced.New["body"])
 			}
 		})
 	}

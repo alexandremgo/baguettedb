@@ -186,11 +186,13 @@ func (h *Handler) ExecuteSchema(w http.ResponseWriter, r *http.Request) {
 //   - kind (optional): "DML" or "DDL"; omit to return both
 //   - table_name (optional): scope to one table (matches DML.table_name or DDL.object_name)
 //   - user_id (optional): scope to changes by this user; omit to return the full audit view
-//   - batch_id (optional): scope to the entries of one change
+//   - batch_id (optional): returns only the entries of this change, with their whole values
 //   - limit (optional, default 20, max 100): the most entries one page holds
 //   - before (optional): a previous page's next_before, to read the page that follows it
 //
 // The response carries next_before while older entries remain.
+//
+// Without batch_id, the values of each row are reduced to what changed (see changeLogEntryResponse).
 //
 // Note: virtual tables (e.g. FTS5) are captured only at the DDL level — direct row writes bypass the change log,
 // and undo of DROP returns an empty vtable to be rebuilt from the source.
@@ -255,7 +257,8 @@ func (h *Handler) ListChanges(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httputil.RespondJSON(w, http.StatusOK, toListChangesResponse(result))
+	// When the caller asks for one change by its batch ID, its values are sent whole.
+	httputil.RespondJSON(w, http.StatusOK, toListChangesResponse(result, batchID != ""))
 }
 
 // UndoLastChange handles POST /api/databases/v1/bdbs/{bdbID}/database/changes/undo.

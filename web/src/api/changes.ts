@@ -3,7 +3,51 @@
 import { ApiError, get, post } from "./client";
 import type { QueryResult } from "./databases";
 
-/** One recorded change: a row written (DML) or a statement that changed the schema (DDL). */
+/**
+ * A text that the list does not send whole. It always has the length of the text. It has an excerpt too, except
+ * when the entry has a diff for this column in `text_diffs`.
+ */
+export interface CutValue {
+  truncated: true;
+  /** The length of the whole text, in characters. */
+  length: number;
+  /** A part of the text: around the first change for an update, the start of the text otherwise. */
+  excerpt?: string;
+  /** The position of the first character of the excerpt in the text. It starts at 1. */
+  excerpt_start?: number;
+}
+
+/** One line of a text's comparison: kept, removed from the old text, or added by the new one. */
+export interface DiffLine {
+  kind: "same" | "removed" | "added";
+  text: string;
+}
+
+/** A passage of a text's comparison: one change or several close to each other, with the kept lines around them. */
+export interface DiffHunk {
+  /** The line numbers, counted from 1, at which the passage begins in the old and in the new text. */
+  old_start: number;
+  new_start: number;
+  lines: DiffLine[];
+}
+
+/** The comparison of a column's old and new text, reduced to its changes. */
+export interface TextDiff {
+  /** The number of lines of the whole old and new text. */
+  old_lines: number;
+  new_lines: number;
+  hunks: DiffHunk[];
+}
+
+/**
+ * One recorded change: a row written (DML) or a statement that changed the schema (DDL).
+ *
+ * The list reduces the values of a row to what changed:
+ * - an update only has the columns that changed;
+ * - a text of several lines that an update changed has its diff in `text_diffs`, and its old and new values are
+ *   each a CutValue with only the length;
+ * - any other text that is too long is a CutValue with an excerpt.
+ */
 export interface ChangeEntry {
   id: number;
   batch_id: string;
@@ -20,6 +64,8 @@ export interface ChangeEntry {
   old_values?: Record<string, unknown>;
   /** The row after the change; absent for a delete. */
   new_values?: Record<string, unknown>;
+  /** For each text column that has a diff, the diff between its old and new text. */
+  text_diffs?: Record<string, TextDiff>;
   /** TABLE, INDEX, VIEW or TRIGGER. */
   object_type?: string;
   object_name?: string;

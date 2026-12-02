@@ -3,57 +3,73 @@ package domain
 import (
 	"maps"
 	"reflect"
+	"strings"
 	"unicode/utf8"
 )
 
-// TextCutExcerptChars is the length, in characters, of the excerpt a cut text keeps.
+// DefaultChangeValueMaxChars is the default limit, in characters, above which a text is cut when the values of a
+// change are reduced.
+const DefaultChangeValueMaxChars = 500
+
+// TextCutExcerptChars is the length, in characters, of the excerpt of a cut text.
 const TextCutExcerptChars = 200
 
-// diffContextLines is how many kept lines a text's diff shows before and after each change.
+// TextDiffMaxChars is the maximum size of a diff, counted as the characters of all the lines of its hunks. A bigger
+// diff is not returned: it would be about as heavy as the two texts it compares.
+const TextDiffMaxChars = 2000
+
+// diffContextLines is the number of unchanged lines that a diff shows before and after each change.
 const diffContextLines = 3
 
-// TextCut stands in a row's reduced values for a text longer than they carry whole.
+// TextCut replaces a text that is not sent whole in the reduced values of a change.
 type TextCut struct {
-	// Length is the length of the whole value, in characters.
+	// Length is the length of the whole text, in characters.
 	Length int
-	// Excerpt is a passage of the value: around the first character that changed when the row was updated, from the
-	// start of the value otherwise.
+	// Excerpt is a part of the text. For an update, it is taken around the first character that changed. For an
+	// insert or a delete, it is the start of the text.
+	//
+	// Excerpt is empty when the change has a diff for this column: the diff already shows what changed.
 	Excerpt string
-	// ExcerptStart is the position of the excerpt's first character in the value, counted from 1 as SQL's substr()
-	// counts.
+	// ExcerptStart is the position of the first character of Excerpt in the text. It starts at 1, like SQL's
+	// substr(). It is 0 when Excerpt is empty.
 	ExcerptStart int
 }
 
-// TextDiff is the comparison of a column's old and new text, reduced to its changes.
+// TextDiff is the diff between the old and the new text of a column. It only holds the hunks, not the unchanged
+// lines far from a change.
 type TextDiff struct {
 	Hunks []DiffHunk
-	// OldLines and NewLines are the number of lines of the whole old and new text.
+	// OldLines and NewLines are the total number of lines of the old and of the new text.
 	OldLines, NewLines int
 }
 
-// ReducedValues is what the change of a row shows of its values: shorter than the logged ones, for an answer that
-// tells what changed without carrying every value whole.
+// ReducedValues holds the values of a row's change, reduced to what changed.
 type ReducedValues struct {
-	// Old and New hold the row's values before and after the change. A text too long to carry whole is a TextCut.
+	// Old and New are the values of the row before and after the change. A text that is not sent whole is a TextCut.
 	Old, New map[string]any
-	// Diffs holds, by column, the line-by-line comparison of the long texts an update changed. A column whose texts
-	// were not compared has none, and the map is nil when no column has one.
+	// Diffs has, for each text column that has a diff, the diff between its old and new text. It is nil when no
+	// column has a diff.
 	Diffs map[string]TextDiff
 }
 
-// ReduceChangeValues returns what the change of a row shows of its old and new values, shortened from the logged
-// ones.
+// ReduceChangeValues reduces the old and new values of a row's change to what changed. It does not modify oldValues
+// and newValues.
 //
-// For an update, only the columns whose value changed are kept: a column absent from one side counts as changed.
+// For an update, it only keeps the columns that changed. A column that is only in oldValues or only in newValues
+// counts as changed.
 //
-// In every operation, a text longer than maxChars characters is replaced by a TextCut. Its excerpt is centred on the
-// first character that differs between the old and the new text when both are text, and starts the value otherwise.
+// A text of several lines that an update changed gets a diff:
+//   - the diff goes in Diffs;
+//   - the old and the new text are each replaced by a TextCut with only its Length.
 //
-// A long text an update changed is also compared with its old version line by line. The comparison is returned when
-// its changed lines and those around them hold no more than twice maxChars characters, what the two texts would
-// weigh at most if carried whole: a text of one long line, or one rewritten throughout, has none.
+// The diff is not used when it is bigger than TextDiffMaxChars, or when the two texts are too different to be
+// compared. The text is then handled like any other text.
 //
-// The maps passed in are left untouched; a side with nothing left to show comes back nil.
+// Any other text longer than maxChars characters is replaced by a TextCut with an excerpt:
+//   - for an update, the excerpt is around the first character that differs between the old and the new text;
+//   - for an insert or a delete, the excerpt is the start of the text.
+//
+// Old or New is nil when it has no value left.
 func ReduceChangeValues(operation string, oldValues, newValues map[string]any, maxChars int) ReducedValues {
 	reduced := ReducedValues{Old: maps.Clone(oldValues), New: maps.Clone(newValues)}
 	if operation == ChangeOpUpdate {
@@ -67,20 +83,26 @@ func ReduceChangeValues(operation string, oldValues, newValues map[string]any, m
 
 	for column, oldValue := range reduced.Old {
 		newValue, inNew := reduced.New[column]
-		// The position of the change only serves to place an excerpt, so it is looked for when a side gets cut.
-		center := 0
-		if isLongText(oldValue, maxChars) || isLongText(newValue, maxChars) {
-			oldText, oldIsText := oldValue.(string)
-			newText, newIsText := newValue.(string)
-			if oldIsText && newIsText {
-				center = commonPrefixChars(oldText, newText)
-				if diff, ok := diffWithin(oldText, newText, 2*maxChars); ok {
-					if reduced.Diffs == nil {
-						reduced.Diffs = make(map[string]TextDiff)
-					}
-					reduced.Diffs[column] = diff
+		oldText, oldIsText := oldValue.(string)
+		newText, newIsText := newValue.(string)
+		bothText := oldIsText && newIsText
+
+		if bothText && (strings.Contains(oldText, "\n") || strings.Contains(newText, "\n")) {
+			if diff, ok := diffWithin(oldText, newText, TextDiffMaxChars); ok {
+				if reduced.Diffs == nil {
+					reduced.Diffs = make(map[string]TextDiff)
 				}
+				reduced.Diffs[column] = diff
+				reduced.Old[column] = TextCut{Length: utf8.RuneCountInString(oldText)}
+				reduced.New[column] = TextCut{Length: utf8.RuneCountInString(newText)}
+				continue
 			}
+		}
+
+		// The excerpts of the old and of the new text are taken at the same place: where the two texts start to differ.
+		center := 0
+		if bothText && (isLongText(oldValue, maxChars) || isLongText(newValue, maxChars)) {
+			center = commonPrefixChars(oldText, newText)
 		}
 		reduced.Old[column] = cutLongText(oldValue, center, maxChars)
 		if inNew {
@@ -88,8 +110,8 @@ func ReduceChangeValues(operation string, oldValues, newValues map[string]any, m
 		}
 	}
 	for column, newValue := range reduced.New {
-		// A column logged on the new side only (every column of an insert) has no old text to compare with: its
-		// excerpt starts the value. The other columns were cut together with their old value above.
+		// A column that is only in New (every column of an insert) has no old text: its excerpt is the start of the
+		// text. The other columns were handled in the loop above.
 		if _, ok := reduced.Old[column]; !ok {
 			reduced.New[column] = cutLongText(newValue, 0, maxChars)
 		}
@@ -120,9 +142,12 @@ func sameRecordedValue(a, b any) bool {
 	return false
 }
 
-// diffWithin compares two texts line by line and returns their changes with the lines around them. The second result
-// is false when the texts could not be compared, when nothing changed, or when the lines to show hold more than
-// maxChars characters.
+// diffWithin computes the diff between two texts, with diffContextLines unchanged lines around each change.
+//
+// The second result is false when the diff cannot be used:
+//   - the two texts are too different to be compared;
+//   - nothing changed;
+//   - the lines of the hunks have more than maxChars characters in total.
 func diffWithin(oldText, newText string, maxChars int) (TextDiff, bool) {
 	lines, ok := DiffLines(oldText, newText)
 	if !ok {

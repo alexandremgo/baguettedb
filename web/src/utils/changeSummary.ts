@@ -2,6 +2,7 @@
  *  does not know which action made a change, only what changed. */
 
 import type { ChangeBatch, ChangeEntry } from "../api/changes";
+import { cutValueText, isCutValue } from "./textDiff";
 
 /** Whether two recorded values are the same. A value stored from a JSON function is recorded as a list or an
  *  object on one side and as the text holding that JSON on the other: those are one value. */
@@ -16,11 +17,19 @@ function sameValue(a: unknown, b: unknown): boolean {
   }
 }
 
-/** The columns an update changed: those whose value differs between the row before and after. */
+/**
+ * The columns an update changed: those that have a diff, and those whose value is not the same before and after.
+ *
+ * A column with a diff is checked first, because its two values can look the same: each is a cut value with only
+ * the length of the text, and an edit can leave the length unchanged.
+ */
 export function changedColumns(entry: ChangeEntry): string[] {
   const before = entry.old_values ?? {};
   const after = entry.new_values ?? {};
-  return Object.keys(after).filter((column) => !sameValue(before[column], after[column]));
+  const columns = [...new Set([...Object.keys(before), ...Object.keys(after)])];
+  return columns.filter(
+    (column) => entry.text_diffs?.[column] !== undefined || !sameValue(before[column], after[column]),
+  );
 }
 
 function rows(count: number): string {
@@ -98,15 +107,12 @@ export function summarizeBatch(batch: ChangeBatch): string {
   return shown.charAt(0).toUpperCase() + shown.slice(1) + more;
 }
 
-/** The longest value shown whole; a longer one is cut. */
-const maxValueLength = 160;
-
-/** Writes a recorded value for reading: text as it is, a list or an object as JSON, cut when long. Null and a
- *  missing value give an empty string, for the caller to show its own placeholder. */
-export function formatChangeValue(value: unknown): string {
+/** Writes a recorded value as text: text as it is, a cut text as its passage, a list or an object as JSON. Null
+ *  and a missing value give an empty string, for the caller to show its own placeholder. */
+export function changeValueText(value: unknown): string {
   if (value === null || value === undefined) return "";
-  const text = typeof value === "string" ? value : typeof value === "object" ? JSON.stringify(value) : String(value);
-  return text.length > maxValueLength ? `${text.slice(0, maxValueLength)}…` : text;
+  if (isCutValue(value)) return cutValueText(value);
+  return typeof value === "string" ? value : typeof value === "object" ? JSON.stringify(value) : String(value);
 }
 
 /** Joins the batches of consecutive pages: a batch larger than a page comes in pieces, one after the other, under

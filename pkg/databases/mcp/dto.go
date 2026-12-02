@@ -531,7 +531,10 @@ func toFormulaRunResult(rr *service.FormulaRunResult, maxValueChars int) formula
 	return out
 }
 
-func toListChanges(r *domain.ListChangesResult) listChanges {
+// toListChanges converts a page of the change log. When whole is false, the values of each row are reduced as
+// trimAffectedValues describes, with maxValueChars as the limit. When whole is true, they are sent as they were
+// logged.
+func toListChanges(r *domain.ListChangesResult, whole bool, maxValueChars int) listChanges {
 	batches := make([]changeBatch, len(r.Batches))
 	for i, b := range r.Batches {
 		entries := make([]changeLogEntry, len(b.Entries))
@@ -552,6 +555,10 @@ func toListChanges(r *domain.ListChangesResult) listChanges {
 				ObjectName:   e.ObjectName,
 				DDLSubtype:   e.DDLSubtype,
 				DDLStatement: e.DDLStatement,
+			}
+			if !whole && e.Kind == domain.ChangeKindDML {
+				entries[j].OldValues, entries[j].NewValues = trimAffectedValues(
+					e.Operation, e.OldValues, e.NewValues, maxValueChars)
 			}
 			if e.DDLMetadata != nil {
 				entries[j].DDLMetadata = e.DDLMetadata

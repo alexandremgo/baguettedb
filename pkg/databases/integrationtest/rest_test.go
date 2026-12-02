@@ -1704,6 +1704,98 @@ func TestListChanges_FilterByBatch(t *testing.T) {
 	}
 }
 
+// TestListChanges_ReducesValues verifies that the changes list reduces the values of a row:
+//   - an update only has the columns that changed;
+//   - a text of several lines that an update changed is replaced by its length, and comes with its diff;
+//   - a long text of an inserted row is cut, and its excerpt is the start of the text.
+//
+// It also verifies that the same change, read by its batch ID, has all its values whole and no diff.
+func TestListChanges_ReducesValues(t *testing.T) {
+	truncateAll(t)
+	router := setupRouter(t)
+	userID := uuid.New().String()
+	bdbID := uuid.New().String()
+
+	steps := make([]string, 80)
+	for i := range steps {
+		steps[i] = fmt.Sprintf("step %d", i+1)
+	}
+	body := strings.Join(steps, "\n")
+	steps[39] = "rest the dough"
+	edited := strings.Join(steps, "\n")
+
+	testutil.DoRequest(t, router, http.MethodPost, dbPath(bdbID, "schema"),
+		userToken(t, userID),
+		map[string]string{"sql": "CREATE TABLE notes (id INTEGER PRIMARY KEY, title TEXT, body TEXT)"})
+	testutil.DoRequest(t, router, http.MethodPost, dbPath(bdbID, "data"),
+		userToken(t, userID),
+		map[string]any{
+			"sql":  "INSERT INTO notes (title, body) VALUES ('Rye', ?)",
+			"args": []map[string]any{{"type": "text", "value": body}},
+		})
+	_, updated := testutil.DoRequest(t, router, http.MethodPost, dbPath(bdbID, "data"),
+		userToken(t, userID),
+		map[string]any{
+			"sql":  "UPDATE notes SET title = 'Rye loaf', body = ?",
+			"args": []map[string]any{{"type": "text", "value": edited}},
+		})
+	batchID, _ := updated["batch_id"].(string)
+	if batchID == "" {
+		t.Fatalf("the update's response carries no batch_id: %v", updated)
+	}
+
+	_, resp := testutil.DoRequest(t, router, http.MethodGet, dbPath(bdbID, "changes?kind=DML"),
+		userToken(t, userID), nil)
+	batches := resp["batches"].([]any)
+	if len(batches) != 2 {
+		t.Fatalf("the list returned %d batches, want the update and the insert", len(batches))
+	}
+	update := batches[0].(map[string]any)["entries"].([]any)[0].(map[string]any)
+	insert := batches[1].(map[string]any)["entries"].([]any)[0].(map[string]any)
+
+	oldValues, newValues := update["old_values"].(map[string]any), update["new_values"].(map[string]any)
+	if len(oldValues) != 2 || len(newValues) != 2 || oldValues["title"] != "Rye" || newValues["title"] != "Rye loaf" {
+		t.Errorf("update values = %v / %v, want the title and the body alone, the title whole", oldValues, newValues)
+	}
+	cut, _ := newValues["body"].(map[string]any)
+	if cut["truncated"] != true || cut["length"] != float64(len(edited)) || len(cut) != 2 {
+		t.Errorf("update new body = %v, want a cut value with its length (%d) alone", newValues["body"], len(edited))
+	}
+	diffs, _ := update["text_diffs"].(map[string]any)
+	diff, _ := diffs["body"].(map[string]any)
+	hunks, _ := diff["hunks"].([]any)
+	if diff["old_lines"] != float64(80) || diff["new_lines"] != float64(80) || len(hunks) != 1 {
+		t.Fatalf("update text_diffs = %v, want one hunk for the body of two 80-line texts", update["text_diffs"])
+	}
+	hunk := hunks[0].(map[string]any)
+	var patch []string
+	for _, raw := range hunk["lines"].([]any) {
+		line := raw.(map[string]any)
+		patch = append(patch, line["kind"].(string)+" "+line["text"].(string))
+	}
+	want := []string{"same step 37", "same step 38", "same step 39", "removed step 40", "added rest the dough",
+		"same step 41", "same step 42", "same step 43"}
+	if hunk["old_start"] != float64(37) || hunk["new_start"] != float64(37) || !slices.Equal(patch, want) {
+		t.Errorf("hunk = %v at %v/%v, want %v at 37/37", patch, hunk["old_start"], hunk["new_start"], want)
+	}
+
+	inserted, _ := insert["new_values"].(map[string]any)
+	cut, _ = inserted["body"].(map[string]any)
+	if len(inserted) != 3 || cut["truncated"] != true || cut["excerpt_start"] != float64(1) ||
+		insert["text_diffs"] != nil {
+		t.Errorf("insert = %v, want every column, the body cut from its start, and no comparison", insert)
+	}
+
+	_, resp = testutil.DoRequest(t, router, http.MethodGet, dbPath(bdbID, "changes?batch_id="+batchID),
+		userToken(t, userID), nil)
+	whole := resp["batches"].([]any)[0].(map[string]any)["entries"].([]any)[0].(map[string]any)
+	oldValues, newValues = whole["old_values"].(map[string]any), whole["new_values"].(map[string]any)
+	if len(oldValues) != 3 || oldValues["body"] != body || newValues["body"] != edited || whole["text_diffs"] != nil {
+		t.Errorf("by batch ID: %d old columns, bodies of %T and %T, text_diffs %v; want every column, both bodies "+
+			"whole and no comparison", len(oldValues), oldValues["body"], newValues["body"], whole["text_diffs"])
+	}
+}
+
 func TestListChanges_Limit(t *testing.T) {
 	truncateAll(t)
 	router := setupRouter(t)

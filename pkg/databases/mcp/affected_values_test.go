@@ -101,3 +101,20 @@ func TestTrimAffectedValues_InsertAndDeleteCutFromTheStart(t *testing.T) {
 		}
 	}
 }
+
+// TestTrimAffectedValues_DiffsATextOfSeveralLines verifies that a text of several lines changed by an update is
+// answered as a cut value on both sides, with its length, and on the new side the diff in the unified format.
+func TestTrimAffectedValues_DiffsATextOfSeveralLines(t *testing.T) {
+	oldValues := map[string]any{"body": "mix\nshape\nbake"}
+	newValues := map[string]any{"body": "mix\nfold\nbake"}
+
+	gotOld, gotNew := trimAffectedValues(domain.ChangeOpUpdate, oldValues, newValues, 500)
+
+	if want := (cutValue{Truncated: true, Length: 14}); gotOld["body"] != want {
+		t.Errorf("old body = %+v, want %+v", gotOld["body"], want)
+	}
+	want := cutValue{Truncated: true, Length: 13, Diff: "@@ -1,3 +1,3 @@\n mix\n-shape\n+fold\n bake"}
+	if gotNew["body"] != want {
+		t.Errorf("new body = %+v, want %+v", gotNew["body"], want)
+	}
+}

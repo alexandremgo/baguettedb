@@ -98,26 +98,78 @@ type affectedRowResponse struct {
 	NewValues map[string]any `json:"new_values,omitempty"`
 }
 
+// cutValueResponse replaces a text that is not sent whole in the changes list. It always gives the length of the
+// text. It also gives an excerpt of it, except when the entry has a diff for this column in TextDiffs.
+//
+// A stored value is never a JSON object, so when old_values or new_values holds an object, it is a cutValueResponse.
+type cutValueResponse struct {
+	// Truncated is always true: it marks the object as a cut value.
+	Truncated bool `json:"truncated"`
+	// Length is the length of the whole value, in characters.
+	Length int `json:"length"`
+	// Excerpt is a part of the value. For an update, it is taken around the first character that changed. For an
+	// insert or a delete, it is the start of the value.
+	Excerpt string `json:"excerpt,omitempty"`
+	// ExcerptStart is the position of the first character of Excerpt in the value. It starts at 1.
+	ExcerptStart int `json:"excerpt_start,omitempty"`
+}
+
+// diffLineResponse is one line of a diff. Kind is "same", "removed" or "added".
+type diffLineResponse struct {
+	Kind string `json:"kind"`
+	Text string `json:"text"`
+}
+
+// diffHunkResponse is one hunk of a diff: the lines that changed, with a few unchanged lines before and after them.
+// Two changes close to each other are in the same hunk.
+//
+// OldStart and NewStart are the line numbers (starting at 1) where the hunk begins in the old and in the new text.
+type diffHunkResponse struct {
+	OldStart int                `json:"old_start"`
+	NewStart int                `json:"new_start"`
+	Lines    []diffLineResponse `json:"lines"`
+}
+
+// textDiffResponse is the diff between the old and the new text of a column. It only holds the hunks, not the
+// unchanged lines far from a change.
+//
+// OldLines and NewLines are the total number of lines of the old and of the new text. With the hunks' start lines,
+// a client can compute how many unchanged lines are before, between and after the hunks.
+type textDiffResponse struct {
+	OldLines int                `json:"old_lines"`
+	NewLines int                `json:"new_lines"`
+	Hunks    []diffHunkResponse `json:"hunks"`
+}
+
 // changeLogEntryResponse represents a single _change_log entry in API responses. DML and DDL share this shape: DML
 // rows populate TableName / RowID / OldValues / NewValues; DDL rows populate ObjectType / ObjectName / DDLSubtype /
 // DDLStatement / DDLMetadata. The Kind discriminator tells the client which subset to read.
+//
+// In the changes list, the values of a row are reduced to what changed:
+//   - an update only has the columns that changed;
+//   - a text of several lines that an update changed has its diff in TextDiffs, and its old and new values are
+//     each replaced by a cutValueResponse with only the length;
+//   - any other text that is too long is replaced by a cutValueResponse with an excerpt.
+//
+// When a change is read by its batch ID, all its values are sent whole and TextDiffs is empty.
 type changeLogEntryResponse struct {
-	ID           int64          `json:"id"`
-	BatchID      string         `json:"batch_id"`
-	Kind         string         `json:"kind"`
-	Operation    string         `json:"operation"`
-	Origin       string         `json:"origin"`
-	ChangedBy    string         `json:"changed_by"`
-	ChangedAt    time.Time      `json:"changed_at"`
-	TableName    string         `json:"table_name,omitempty"`
-	RowID        string         `json:"row_id,omitempty"`
-	OldValues    map[string]any `json:"old_values,omitempty"`
-	NewValues    map[string]any `json:"new_values,omitempty"`
-	ObjectType   string         `json:"object_type,omitempty"`
-	ObjectName   string         `json:"object_name,omitempty"`
-	DDLSubtype   string         `json:"ddl_subtype,omitempty"`
-	DDLStatement string         `json:"ddl_statement,omitempty"`
-	DDLMetadata  any            `json:"ddl_metadata,omitempty"`
+	ID           int64                       `json:"id"`
+	BatchID      string                      `json:"batch_id"`
+	Kind         string                      `json:"kind"`
+	Operation    string                      `json:"operation"`
+	Origin       string                      `json:"origin"`
+	ChangedBy    string                      `json:"changed_by"`
+	ChangedAt    time.Time                   `json:"changed_at"`
+	TableName    string                      `json:"table_name,omitempty"`
+	RowID        string                      `json:"row_id,omitempty"`
+	OldValues    map[string]any              `json:"old_values,omitempty"`
+	NewValues    map[string]any              `json:"new_values,omitempty"`
+	TextDiffs    map[string]textDiffResponse `json:"text_diffs,omitempty"`
+	ObjectType   string                      `json:"object_type,omitempty"`
+	ObjectName   string                      `json:"object_name,omitempty"`
+	DDLSubtype   string                      `json:"ddl_subtype,omitempty"`
+	DDLStatement string                      `json:"ddl_statement,omitempty"`
+	DDLMetadata  any                         `json:"ddl_metadata,omitempty"`
 }
 
 // changeBatchResponse groups change-log entries that share a batch_id.
@@ -370,11 +422,21 @@ func withBlockersHint(hints []string, hint string) []string {
 	return append(slices.Clone(hints), hint)
 }
 
-func toListChangesResponse(r *domain.ListChangesResult) listChangesResponse {
+// toListChangesResponse converts a page of the change log. When whole is false, the values of each row are reduced
+// (see changeLogEntryResponse). When whole is true, they are sent as they were logged.
+func toListChangesResponse(r *domain.ListChangesResult, whole bool) listChangesResponse {
 	batches := make([]changeBatchResponse, len(r.Batches))
 	for i, b := range r.Batches {
 		entries := make([]changeLogEntryResponse, len(b.Entries))
 		for j, e := range b.Entries {
+			oldValues, newValues := e.OldValues, e.NewValues
+			var textDiffs map[string]textDiffResponse
+			if !whole && e.Kind == domain.ChangeKindDML {
+				reduced := domain.ReduceChangeValues(e.Operation, e.OldValues, e.NewValues,
+					domain.DefaultChangeValueMaxChars)
+				oldValues, newValues = toCutValueResponses(reduced.Old), toCutValueResponses(reduced.New)
+				textDiffs = toTextDiffResponses(reduced.Diffs)
+			}
 			entries[j] = changeLogEntryResponse{
 				ID:           e.ID,
 				BatchID:      e.BatchID,
@@ -385,8 +447,9 @@ func toListChangesResponse(r *domain.ListChangesResult) listChangesResponse {
 				ChangedAt:    e.ChangedAt,
 				TableName:    e.TableName,
 				RowID:        e.RowID,
-				OldValues:    e.OldValues,
-				NewValues:    e.NewValues,
+				OldValues:    oldValues,
+				NewValues:    newValues,
+				TextDiffs:    textDiffs,
 				ObjectType:   e.ObjectType,
 				ObjectName:   e.ObjectName,
 				DDLSubtype:   e.DDLSubtype,
@@ -406,6 +469,39 @@ func toListChangesResponse(r *domain.ListChangesResult) listChangesResponse {
 		}
 	}
 	return listChangesResponse{Batches: batches, NextBefore: r.NextBefore}
+}
+
+// toCutValueResponses converts each domain.TextCut found in values to a cutValueResponse. It modifies values and
+// returns it.
+func toCutValueResponses(values map[string]any) map[string]any {
+	for column, v := range values {
+		if cut, ok := v.(domain.TextCut); ok {
+			values[column] = cutValueResponse{
+				Truncated: true, Length: cut.Length, Excerpt: cut.Excerpt, ExcerptStart: cut.ExcerptStart,
+			}
+		}
+	}
+	return values
+}
+
+// toTextDiffResponses converts the diffs of a row, keyed by column. It returns nil when there is no diff.
+func toTextDiffResponses(diffs map[string]domain.TextDiff) map[string]textDiffResponse {
+	if len(diffs) == 0 {
+		return nil
+	}
+	responses := make(map[string]textDiffResponse, len(diffs))
+	for column, diff := range diffs {
+		hunks := make([]diffHunkResponse, len(diff.Hunks))
+		for i, hunk := range diff.Hunks {
+			lines := make([]diffLineResponse, len(hunk.Lines))
+			for j, line := range hunk.Lines {
+				lines[j] = diffLineResponse{Kind: string(line.Kind), Text: line.Text}
+			}
+			hunks[i] = diffHunkResponse{OldStart: hunk.OldStart, NewStart: hunk.NewStart, Lines: lines}
+		}
+		responses[column] = textDiffResponse{OldLines: diff.OldLines, NewLines: diff.NewLines, Hunks: hunks}
+	}
+	return responses
 }
 
 // formulaLookupConfig names the table and columns a lookup parameter's options come from:
