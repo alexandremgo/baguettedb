@@ -51,12 +51,30 @@ type ChangeEntry struct {
 	ObjectType string
 
 	// RowID, OldValues and NewValues describe a row change: OldValues is empty for an insert, NewValues for a delete.
+	//
+	// In a listing, the values are reduced to what changed: an update only has the columns that changed, and a text
+	// that is not given whole is a CutText. A change listed by its batch has all its values whole.
 	RowID     string
 	OldValues map[string]any
 	NewValues map[string]any
 
 	// Statement is the SQL of a schema change.
 	Statement string
+}
+
+// CutText replaces, in the values of a listed change, a text that is not given whole. It always has the length of
+// the text, and then either a diff or an excerpt.
+type CutText struct {
+	// Length is the length of the whole text, in characters.
+	Length int
+	// Diff is the diff between the old and the new text, in the unified format. It is only set on the new value of
+	// an update, for a text of several lines.
+	Diff string
+	// Excerpt is a part of the text. For an update, it is taken around the first character that changed. For an
+	// insert or a delete, it is the start of the text. It is empty when the change has a diff.
+	Excerpt string
+	// ExcerptStart is the position of the first character of Excerpt in the text. It starts at 1.
+	ExcerptStart int
 }
 
 // ChangeFilter narrows a change listing: to one table, one kind of change, the caller's own changes, one batch, and
