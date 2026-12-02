@@ -332,6 +332,19 @@ edited one replaced: one run, one undo. Two consequences when writing the action
   submitted rows differ from the stored ones. Unguarded, every cell save deletes and re-creates the
   children, and fills the change history with it.
 
+The same matching makes the fields of a row's detail editable in place. It applies to a detail that shows
+its single row as a record: a detail view with no display config of its own. There, a field named like a
+param of the edit action is edited where it stands:
+
+- a param that holds ONE value, with the control the param gets in the form, as in a table cell;
+- a `multiline` or `format: 'markdown'` text param, in an editor that takes the place of the field. It is
+  saved when the member leaves the field.
+
+The edit action is the one in the edit slot of the view the detail was OPENED from, and the form is seeded
+from that view's row, not from the detail's. So the opening view must SELECT the column under the param's
+name too (a `hidden: true` column is enough): a field whose column is only in the detail stays read-only.
+Each save runs the edit action once, as for a cell, and the two consequences above apply.
+
 ### Reorder slot (drag-to-reorder)
 
 `slots.reorder` (checklist, cards, board, or calendar mode, non-paginated views only) enables

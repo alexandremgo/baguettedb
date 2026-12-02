@@ -166,6 +166,19 @@ Entries carry a kind (`DML` or `DDL`). Undo/redo stacks are per-user; use `list_
 `batch_id`) rather than editing platform tables, which is denied anyway. Owner-only
 `undo_last_change_anyone` / `redo_last_change_anyone` operate across users.
 
+A write's answer and `list_changes` give the old and new values of each changed row, reduced to what
+changed:
+
+- an update only has the columns that changed;
+- a text of several lines that an update changed comes as its length and a diff of its changed lines, in
+  unified format;
+- any other long text comes as its length and an excerpt: around the change for an update, the start of the
+  text for an insert or a delete.
+
+To read the whole old and new values of one change, ask `list_changes` for that change by its batch id
+(`batch_id`, or `--batch` on the command line). A write's answer carries the batch id. On the command line, the
+values are printed with `--json`.
+
 BLOB values cannot be stored: the change log records each row's values as JSON, which has no binary type, so any
 write carrying a non-NULL BLOB, whatever the column's declared type, is refused with a clear error. Keep binary in
 a TEXT column as base64 or hex. A BLOB produced by an expression in `execute_query` (`x'00ff'`,
