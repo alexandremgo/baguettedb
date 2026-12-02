@@ -1,4 +1,4 @@
-/** The changes of a bdb: what was written lately, by whom, with the ways to take a change back. */
+/** The Changes tab of a bdb: the recent changes, who made them, and the buttons to undo, redo or revert one. */
 
 import { useState } from "react";
 import {
@@ -65,8 +65,8 @@ function DiffLineRow({ line }: { line: DiffLine }) {
   );
 }
 
-/** The lines of a comparison: a removed line as a deletion, an added one as an insertion, and in place of the kept
- *  lines left out, how many they are. */
+/** Shows the parts of a diff: a removed line in red, an added line in green, and for a fold the number of
+ *  unchanged lines that it stands for. */
 function DiffLines({ parts }: { parts: DiffPart[] }) {
   return (
     <div className={styles.diff}>
@@ -84,9 +84,10 @@ function DiffLines({ parts }: { parts: DiffPart[] }) {
 }
 
 /**
- * What an update changed in a long text: the lines it removed and added, with those around them. A text the server
- * did not compare, one long line or one rewritten throughout, shows the passage of each version around the first
- * change, and says so.
+ * Shows what an update changed in a text.
+ *
+ * With a diff, it shows the diff. Without one (a long text of one line, or a text rewritten from start to end), it
+ * shows the excerpt of the old and of the new text around the first change, with a line that says so.
  */
 function TextChange({ diff, before, after }: { diff?: TextDiff; before: unknown; after: unknown }) {
   if (diff) return <DiffLines parts={diffParts(diff)} />;
@@ -102,13 +103,13 @@ function TextChange({ diff, before, after }: { diff?: TextDiff; before: unknown;
   );
 }
 
-/** One value of a row, a missing one as a dash. */
+/** Shows one value of a row. A missing value is shown as a dash. */
 function Value({ value }: { value: unknown }) {
   const text = changeValueText(value);
   return text === "" ? <span className={styles.none}>—</span> : text;
 }
 
-/** The before and after of one row, or the statement of one schema change. */
+/** Shows one entry of a change: the values of a row before and after, or the statement of a schema change. */
 function EntryDetail({ entry }: { entry: ChangeEntry }) {
   if (entry.kind === "DDL") {
     return (
@@ -122,7 +123,7 @@ function EntryDetail({ entry }: { entry: ChangeEntry }) {
     );
   }
   const isUpdate = entry.operation === "UPDATE";
-  // An update shows what it changed; an insert or a delete, the whole row.
+  // An update shows the columns that it changed. An insert or a delete shows every column of the row.
   const values = (isUpdate ? changedColumns(entry) : Object.keys(entry.new_values ?? entry.old_values ?? {})).map(
     (column) => ({
       column,
@@ -131,8 +132,8 @@ function EntryDetail({ entry }: { entry: ChangeEntry }) {
       diff: entry.text_diffs?.[column],
     }),
   );
-  // A long text an update changed shows its lines one under the other, below the values short enough to read side
-  // by side.
+  // A text that an update changed, and that has a diff or is cut, is shown on the full width, under the table.
+  // The other values are short enough to be read side by side in the table.
   const compared = (value: (typeof values)[number]) =>
     isUpdate && (value.diff !== undefined || isCutValue(value.before) || isCutValue(value.after));
   const beside = values.filter((value) => !compared(value));
@@ -179,8 +180,8 @@ function EntryDetail({ entry }: { entry: ChangeEntry }) {
   );
 }
 
-/** The value that stopped a revert: which column of which row, what the change wrote there, and what the row has
- *  now. */
+/** Shows the value that stopped a revert: the column and the row, the value that the change wrote, and the value
+ *  that the row has now. */
 function ChangedValueDetail({ value }: { value: ChangedValue }) {
   return (
     <div className={styles.changedValue}>
@@ -197,7 +198,7 @@ function ChangedValueDetail({ value }: { value: ChangedValue }) {
   );
 }
 
-/** How many rows a change shows when opened before it asks to show them all. */
+/** The number of rows that an opened change shows at first. A button then shows the others. */
 const entriesShown = 20;
 
 export function ChangesTab({ bdbId, members }: ChangesTabProps) {
@@ -207,7 +208,7 @@ export function ChangesTab({ bdbId, members }: ChangesTabProps) {
   const { undo, redo, revert } = useReverseChange(bdbId);
   const [openBatch, setOpenBatch] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
-  // The revert the server last refused, with why, shown under the change it was asked for.
+  // The last revert that the server refused, with its conflict. It is shown under the change that was to revert.
   const [refused, setRefused] = useState<{ batchId: string; conflict: ChangeConflict } | null>(null);
 
   const batches = joinBatches((changes.data?.pages ?? []).map((page) => page.batches));
@@ -220,7 +221,7 @@ export function ChangesTab({ bdbId, members }: ChangesTabProps) {
     return name || member?.email || "A former member";
   }
 
-  /** Runs an undo or a redo, and says how it went. */
+  /** Runs an undo or a redo, then shows a toast with the result. */
   function reverseMine(action: typeof undo, done: string, failed: string) {
     setRefused(null);
     action.mutate(undefined, {
@@ -337,7 +338,7 @@ export function ChangesTab({ bdbId, members }: ChangesTabProps) {
                   {refused?.batchId === batch.batch_id && (
                     <div className={styles.refused} role="alert">
                       <p>This change can't be reverted as things are: something it wrote has changed since.</p>
-                      {/* The hint listing the entries in the way by number is left out: the list marks them. */}
+                      {/* The hint that lists the blocking entries by number is not shown: the list marks them. */}
                       {(refused.conflict.resolution_hints ?? [])
                         .filter((hint) => !hint.startsWith("Blocked by"))
                         .map((hint) => (

@@ -98,8 +98,10 @@ func TestRun_Changes_List(t *testing.T) {
 	}
 }
 
-// TestRun_Changes_List_Batch checks that --batch lists one change alone, named by its full ID or by a prefix of it,
-// that an ID no change has lists nothing and says so, and that a prefix matching no change fails.
+// TestRun_Changes_List_Batch checks the --batch flag of the change listing:
+//   - it lists only the change that has this ID, given in full or as a prefix;
+//   - an ID that no change has lists nothing, with a note on stderr;
+//   - a prefix that matches no change is an error.
 func TestRun_Changes_List_Batch(t *testing.T) {
 	dataDir, _ := newBdbWithPlaces(t)
 

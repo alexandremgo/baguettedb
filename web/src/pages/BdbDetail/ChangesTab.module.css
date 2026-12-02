@@ -23,7 +23,7 @@
   gap: var(--space-2);
 }
 
-/* A button's icon beside its text. */
+/* Puts the icon of a button next to its text. */
 .withIcon {
   display: inline-flex;
   align-items: center;
@@ -51,7 +51,7 @@
   padding: var(--space-2) var(--space-3);
 }
 
-/* The line of a change, which opens it. */
+/* The line of a change. It is a button that opens the change. */
 .summary {
   flex: 1;
   min-width: 0;
@@ -69,7 +69,8 @@
   color: var(--color-text-tertiary);
 }
 
-/* What was done, then who and when: side by side where they fit, the second under the first where they don't. */
+/* The text of a change: what was done, then who did it and when. They are side by side when there is room, and
+   one under the other when there is not. */
 .text {
   flex: 1;
   min-width: 0;
@@ -115,7 +116,7 @@
   overflow-wrap: anywhere;
 }
 
-/* The value that stopped a revert: a line naming it, then the two versions, each under its label. */
+/* The value that stopped a revert: a line that names it, then its two versions, each under a label. */
 .changedValue {
   margin-top: var(--space-2);
 }
@@ -130,7 +131,8 @@
   font-weight: var(--weight-medium);
 }
 
-/* A value keeps its line breaks, on the page's own colours so it reads as text and not as part of the warning. */
+/* A value keeps its line breaks. It uses the normal colours of the page, so it reads as text and not as a part of
+   the warning. */
 .changedValue dd {
   margin: var(--space-1) 0 0;
   padding: var(--space-1) var(--space-2);
@@ -195,7 +197,7 @@
   color: var(--color-text-secondary);
 }
 
-/* A long text's change, under the table of the short values: the column's name, then its lines. */
+/* The change of a long text, shown under the table of the short values: the name of the column, then the diff. */
 .longValue {
   margin-top: var(--space-2);
   font-size: var(--text-xs);
@@ -217,8 +219,9 @@
   color: var(--color-text-secondary);
 }
 
-/* A long text's change: its lines one under the other, the removed ones tinted red and the added ones green. The
-   tints are mixed from the full colours: the subtle ones are too pale to tell a line from its neighbours. */
+/* A diff: its lines one under the other, the removed lines with a red tint and the added lines with a green one.
+   The tints are mixed from the full colours, because the subtle colours are too pale to tell one line from the
+   next. */
 .diff {
   margin: var(--space-1) 0;
   border: 1px solid var(--color-border);
@@ -267,7 +270,7 @@
   min-height: calc(1em * var(--leading-normal));
 }
 
-/* In place of a run of unchanged lines left out: how many they are. */
+/* A fold: the number of unchanged lines that are not shown at this place. */
 .fold {
   padding: var(--space-0-5) var(--space-2);
   background-color: var(--color-surface-secondary);
@@ -297,8 +300,8 @@
   text-align: center;
 }
 
-/* On a phone the values get the width: the opened change starts at the card's edge, under a narrower column of
-   names. */
+/* On a phone, the values need the width: an opened change starts at the edge of the card, and the column of names
+   is narrower. */
 @media (max-width: 640px) {
   .entries {
     padding-left: var(--space-3);

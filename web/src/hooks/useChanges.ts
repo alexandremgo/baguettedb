@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { listChanges, redoLastChange, revertChangeBatch, undoLastChange } from "../api/changes";
 
-/** How many entries one page of the change log asks for. */
+/** The number of entries asked for in one page of the change log. */
 const pageSize = 50;
 
 /** useChanges reads a bdb's change log page by page, newest first. */
@@ -14,8 +14,12 @@ export function useChanges(bdbId: string) {
   });
 }
 
-/** useReverseChange gives the three ways of reversing a change: undoing or redoing one's own last one, and
- *  reverting a given batch. Each rewrites rows, so everything read from the bdb is loaded again after it. */
+/**
+ * useReverseChange returns the three mutations that reverse a change: undo my last change, redo it, and revert a
+ * given batch.
+ *
+ * Each of them writes rows, so everything that was read from the bdb is loaded again when it succeeds.
+ */
 export function useReverseChange(bdbId: string) {
   const queryClient = useQueryClient();
   const reloadBdb = () => queryClient.invalidateQueries({ predicate: (query) => query.queryKey.includes(bdbId) });

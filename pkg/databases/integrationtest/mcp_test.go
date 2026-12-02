@@ -221,8 +221,8 @@ func TestMCP_ListChanges_KindFilter(t *testing.T) {
 	}
 }
 
-// TestMCP_ListChanges_ByBatch verifies that list_changes with a batch_id returns that change alone, and refuses a
-// value that is not an ID.
+// TestMCP_ListChanges_ByBatch verifies that list_changes with a batch_id returns only the change that has this ID,
+// and returns an error when the value is not an ID.
 func TestMCP_ListChanges_ByBatch(t *testing.T) {
 	truncateAll(t)
 	userID := uuid.New().String()

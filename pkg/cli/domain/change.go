@@ -65,7 +65,8 @@ type ChangeFilter struct {
 	Table string
 	Kind  string
 	Mine  bool
-	// Batch names one batch: its full ID, or a prefix of it matching one of the bdb's recent changes.
+	// Batch selects one batch. It is the full ID of the batch, or a prefix of the ID of one of the bdb's recent
+	// changes.
 	Batch string
 	Limit int
 }

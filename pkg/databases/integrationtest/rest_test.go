@@ -1651,8 +1651,10 @@ func TestListChanges_FilterByTable(t *testing.T) {
 	}
 }
 
-// TestListChanges_FilterByBatch verifies that batch_id returns one change alone, with every entry it wrote, that an
-// ID no change has returns none, and that a value that is not an ID is refused.
+// TestListChanges_FilterByBatch verifies the batch_id filter of the changes list:
+//   - it returns only the change that has this ID, with all its entries;
+//   - an ID that no change has returns an empty list;
+//   - a value that is not an ID is refused.
 func TestListChanges_FilterByBatch(t *testing.T) {
 	truncateAll(t)
 	router := setupRouter(t)

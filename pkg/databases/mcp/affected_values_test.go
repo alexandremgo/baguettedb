@@ -102,8 +102,9 @@ func TestTrimAffectedValues_InsertAndDeleteCutFromTheStart(t *testing.T) {
 	}
 }
 
-// TestTrimAffectedValues_DiffsATextOfSeveralLines verifies that a text of several lines changed by an update is
-// answered as a cut value on both sides, with its length, and on the new side the diff in the unified format.
+// TestTrimAffectedValues_DiffsATextOfSeveralLines verifies the answer for a text of several lines that an update
+// changed: the old and the new value are each a cutValue with the length of the text, and the new one also has the
+// diff in the unified format.
 func TestTrimAffectedValues_DiffsATextOfSeveralLines(t *testing.T) {
 	oldValues := map[string]any{"body": "mix\nshape\nbake"}
 	newValues := map[string]any{"body": "mix\nfold\nbake"}

@@ -158,8 +158,12 @@ func TestMCP_AffectedRows_SmallAnswerWholeByBatch(t *testing.T) {
 }
 
 // TestMCP_AffectedRows_DiffOfSeveralLines checks what a write tool answers when an update changes a text of several
-// lines: the new value has the diff of the changed lines in the unified format, the old value only its length, and
-// neither has an excerpt. list_changes answers the same.
+// lines:
+//   - the new value has the diff of the changed lines, in the unified format;
+//   - the old value only has its length;
+//   - neither has an excerpt.
+//
+// It also checks that list_changes answers the same.
 func TestMCP_AffectedRows_DiffOfSeveralLines(t *testing.T) {
 	truncateAll(t)
 	userID, bdbID := uuid.New().String(), uuid.New().String()

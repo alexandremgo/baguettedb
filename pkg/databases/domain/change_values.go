@@ -126,9 +126,10 @@ func ReduceChangeValues(operation string, oldValues, newValues map[string]any, m
 	return reduced
 }
 
-// sameRecordedValue reports whether two values recorded for one column are the same value. A value stored from a
-// JSON function is recorded as an array or an object on one side and as the text holding that JSON on the other:
-// those are one value.
+// sameRecordedValue reports whether two values recorded for the same column are the same value.
+//
+// Two values that are deeply equal are the same. So are a JSON array or object and the text of that JSON: the change
+// log can record a value stored from a JSON function as an array on one side and as text on the other.
 func sameRecordedValue(a, b any) bool {
 	if reflect.DeepEqual(a, b) {
 		return true
@@ -176,8 +177,8 @@ func diffWithin(oldText, newText string, maxChars int) (TextDiff, bool) {
 	return diff, chars <= maxChars
 }
 
-// cutLongText returns v as it is unless it is a text longer than maxChars characters, which it replaces by a TextCut
-// whose excerpt is centred on the character at offset center (counted from 0).
+// cutLongText returns v unchanged, except when v is a text longer than maxChars characters. It then returns a
+// TextCut, with an excerpt taken around the character at offset center (counted from 0).
 func cutLongText(v any, center, maxChars int) any {
 	if !isLongText(v, maxChars) {
 		return v
@@ -226,12 +227,13 @@ func excerptAround(text string, center, maxChars int) string {
 // isLongText reports whether v is a text longer than maxChars characters.
 func isLongText(v any, maxChars int) bool {
 	text, ok := v.(string)
-	// A text has at least as many bytes as characters, so one within the limit in bytes needs no counting.
+	// A text has at least as many bytes as characters. So when its bytes are within the limit, its characters are
+	// too, and they do not need to be counted.
 	return ok && len(text) > maxChars && utf8.RuneCountInString(text) > maxChars
 }
 
-// commonPrefixChars returns how many leading characters a and b share: the offset, counted from 0, of the first
-// character that differs.
+// commonPrefixChars returns the number of characters that a and b have in common at their start. It is also the
+// offset (counted from 0) of the first character that differs.
 func commonPrefixChars(a, b string) int {
 	count := 0
 	for len(a) > 0 && len(b) > 0 {

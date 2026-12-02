@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// patch writes a comparison the way a patch does: a sign, then the line.
+// patch writes each line of a diff as a patch does: a sign (" ", "-" or "+"), then the text of the line.
 func patch(lines []DiffLine) []string {
 	signs := map[DiffLineKind]string{DiffLineSame: " ", DiffLineRemoved: "-", DiffLineAdded: "+"}
 	out := make([]string, len(lines))
@@ -17,7 +17,7 @@ func patch(lines []DiffLine) []string {
 	return out
 }
 
-// steps returns a recipe of count numbered steps, one a line.
+// steps returns count lines, "step 1" to "step <count>", to build a text of several lines.
 func steps(count int) []string {
 	lines := make([]string, count)
 	for i := range lines {
@@ -26,8 +26,10 @@ func steps(count int) []string {
 	return lines
 }
 
-// TestStepsDown pins how the furthest path on a diagonal takes its last step: down from the diagonal above or right
-// from the diagonal below, whichever leaves it further, with only one of them in reach on the outermost diagonals.
+// TestStepsDown checks which step stepsDown chooses to get onto a diagonal:
+//   - down from the diagonal above, or right from the diagonal below, whichever lands further;
+//   - right when both land at the same place;
+//   - the only possible one on the two outermost diagonals.
 func TestStepsDown(t *testing.T) {
 	// reach[offset+j] is the x reached on diagonal j, for j from -3 to 3.
 	const offset = 3
@@ -54,8 +56,8 @@ func TestStepsDown(t *testing.T) {
 	}
 }
 
-// TestCommonEnds checks the lines two texts share at their start and at their end, the second never counting a
-// line the first already did.
+// TestCommonEnds checks the number of lines that two texts have in common at their start and at their end, and that
+// a line counted at the start is not counted again at the end.
 func TestCommonEnds(t *testing.T) {
 	tests := []struct {
 		name           string
@@ -78,9 +80,10 @@ func TestCommonEnds(t *testing.T) {
 	}
 }
 
-// TestDiffLines checks the comparison of two texts line by line: a changed line comes as its old version removed
-// then its new one added, a rewritten passage as all its old lines then all its new ones, and changes far apart
-// are each found where they are.
+// TestDiffLines checks the diff between two texts:
+//   - a line that changed is its old version, removed, then its new version, added;
+//   - when several lines in a row changed, all the removed lines come before the added ones;
+//   - two changes far from each other are each found at their place.
 func TestDiffLines(t *testing.T) {
 	tests := []struct {
 		name          string
@@ -132,8 +135,8 @@ func TestDiffLines(t *testing.T) {
 	}
 }
 
-// TestDiffLines_RebuildsBothTexts checks that a comparison loses nothing: its kept and removed lines are the old
-// text, its kept and added lines the new one, whatever the two texts share.
+// TestDiffLines_RebuildsBothTexts checks that a diff loses no line, on many generated pairs of texts: its unchanged
+// and removed lines are the old text, and its unchanged and added lines are the new text.
 func TestDiffLines_RebuildsBothTexts(t *testing.T) {
 	words := []string{"mix", "fold", "rest", "shape", "score", "bake", "cool", ""}
 	// A fixed sequence stands in for chance, so a failure repeats.
@@ -171,8 +174,8 @@ func TestDiffLines_RebuildsBothTexts(t *testing.T) {
 	}
 }
 
-// TestDiffLines_FarApartEditsInALongText checks that two edits at the two ends of a very long text are compared:
-// the cost follows what changed, not the length of the texts.
+// TestDiffLines_FarApartEditsInALongText checks that two edits at the two ends of a very long text get a diff: the
+// cost of the search depends on how much changed, not on the length of the texts.
 func TestDiffLines_FarApartEditsInALongText(t *testing.T) {
 	before := steps(50_000)
 	after := slices.Clone(before)
@@ -189,7 +192,8 @@ func TestDiffLines_FarApartEditsInALongText(t *testing.T) {
 	}
 }
 
-// TestDiffLines_GivesUpOnTextsTooFarApart checks that two long texts with nothing in common are not compared.
+// TestDiffLines_GivesUpOnTextsTooFarApart checks that DiffLines returns no diff for two long texts that have no
+// line in common.
 func TestDiffLines_GivesUpOnTextsTooFarApart(t *testing.T) {
 	before := strings.Join(steps(maxDiffSteps), "\n")
 	after := strings.ReplaceAll(before, "step", "stage")
@@ -198,8 +202,10 @@ func TestDiffLines_GivesUpOnTextsTooFarApart(t *testing.T) {
 	}
 }
 
-// TestDiffHunks checks how the changes of a comparison are gathered: each with the kept lines around it, at the
-// position it has in each text, two close changes in one hunk and two distant ones apart.
+// TestDiffHunks checks how the changes of a diff are grouped into hunks:
+//   - a hunk has the change and the unchanged lines around it, and starts at the right line of each text;
+//   - two changes close to each other are in one hunk;
+//   - two changes far from each other are in two hunks.
 func TestDiffHunks(t *testing.T) {
 	recipe := steps(20)
 	edit := func(change func(lines []string) []string) []DiffLine {
@@ -267,8 +273,8 @@ func TestDiffHunks(t *testing.T) {
 	})
 }
 
-// TestFormatUnifiedDiff checks the text written for a diff: one header per hunk with the start and the number of
-// lines on each side, then the lines with their sign.
+// TestFormatUnifiedDiff checks the unified format of a diff: each hunk has a header with the start and the number
+// of lines on each side, then its lines, each with its sign.
 func TestFormatUnifiedDiff(t *testing.T) {
 	recipe := steps(20)
 	edited := slices.Clone(recipe)

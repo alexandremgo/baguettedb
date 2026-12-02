@@ -243,7 +243,7 @@ export function BdbDetail() {
             { id: "tables", label: "Tables", Icon: Table2 },
             { id: "skills", label: "Skills", Icon: BookOpen },
             { id: "access", label: "Access", Icon: ShieldCheck },
-            // Taking a change back is a write: the tab is for the members who can make one.
+            // Undoing or reverting a change writes to the bdb, so the tab is only shown to members who can write.
             ...(bdbCanWrite(bdb) ? [{ id: "changes", label: "Changes", Icon: History }] : []),
           ] as { id: TabId; label: string; Icon: typeof SquareKanban }[]
         ).map((tab) => (
@@ -252,7 +252,7 @@ export function BdbDetail() {
             className={[styles.tab, activeTab === tab.id ? styles.tabActive : ""].join(" ")}
             onClick={(e) => {
               setActiveTab(tab.id);
-              // Brings a tab cut by the bar's edge fully into view.
+              // Scrolls the bar so that the tab is fully visible, when the edge of the bar was cutting it.
               e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
             }}
           >

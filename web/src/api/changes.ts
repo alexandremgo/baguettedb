@@ -17,23 +17,25 @@ export interface CutValue {
   excerpt_start?: number;
 }
 
-/** One line of a text's comparison: kept, removed from the old text, or added by the new one. */
+/** One line of a diff: a line that is unchanged, removed from the old text, or added in the new text. */
 export interface DiffLine {
   kind: "same" | "removed" | "added";
   text: string;
 }
 
-/** A passage of a text's comparison: one change or several close to each other, with the kept lines around them. */
+/** One hunk of a diff: the lines that changed, with a few unchanged lines before and after them. Two changes close
+ *  to each other are in the same hunk. */
 export interface DiffHunk {
-  /** The line numbers, counted from 1, at which the passage begins in the old and in the new text. */
+  /** The line numbers (starting at 1) where the hunk begins in the old and in the new text. */
   old_start: number;
   new_start: number;
   lines: DiffLine[];
 }
 
-/** The comparison of a column's old and new text, reduced to its changes. */
+/** The diff between the old and the new text of a column. It only has the hunks, not the unchanged lines far from
+ *  a change. */
 export interface TextDiff {
-  /** The number of lines of the whole old and new text. */
+  /** The total number of lines of the old and of the new text. */
   old_lines: number;
   new_lines: number;
   hunks: DiffHunk[];
@@ -54,7 +56,7 @@ export interface ChangeEntry {
   kind: "DML" | "DDL";
   /** INSERT, UPDATE or DELETE for a row; CREATE, DROP or ALTER for the schema. */
   operation: string;
-  /** How the entry came about: a direct change, or the writes of an undo, a redo or a revert. */
+  /** Where the entry comes from: a direct change, or what an undo, a redo or a revert wrote. */
   origin: "change" | "undo" | "redo" | "revert";
   changed_by: string;
   changed_at: string;
@@ -75,7 +77,7 @@ export interface ChangeEntry {
   ddl_metadata?: { ColumnName?: string; NewColumnName?: string; NewTableName?: string } | null;
 }
 
-/** The entries one request wrote: one save, one run of an action, one statement. */
+/** The entries that one request wrote: one save, one run of an action, or one statement. */
 export interface ChangeBatch {
   batch_id: string;
   kind: "DML" | "DDL";
@@ -87,15 +89,15 @@ export interface ChangeBatch {
 
 export interface ChangesPage {
   batches: ChangeBatch[];
-  /** Where the next page starts; absent on the page reaching the oldest entry. */
+  /** The value to pass as `before` to get the next page. It is absent on the last page. */
   next_before?: number;
 }
 
-/** What a refused undo, redo or revert says about why. */
+/** What the server answers when it refuses an undo, a redo or a revert. */
 export interface ChangeConflict {
   reason: string;
   resolution_hints?: string[];
-  /** The newer changes in the way. */
+  /** The newer changes that block this one. */
   blocked_by?: { id: number; batch_id: string }[];
   /** When the conflict is a value of a row that changed, that value. */
   changed_value?: ChangedValue;
@@ -117,14 +119,15 @@ export interface ChangedValue {
 
 const base = (bdbId: string) => `/api/databases/v1/bdbs/${bdbId}/database/changes`;
 
-/** Reads one page of the change log, newest first: the entries older than `before`, or the latest ones. */
+/** Reads one page of the change log, newest first. With `before`, the page has the entries older than that id.
+ *  Without it, the page has the latest entries. */
 export function listChanges(bdbId: string, limit: number, before?: number): Promise<ChangesPage> {
   const query = new URLSearchParams({ limit: String(limit) });
   if (before !== undefined) query.set("before", String(before));
   return get<ChangesPage>(`${base(bdbId)}?${query}`);
 }
 
-/** Reverts every change of the given batch (e.g. one formula run), as a new inverse batch. */
+/** Reverts every entry of the given batch (for example one formula run). The revert is itself a new batch. */
 export function revertChangeBatch(bdbId: string, batchId: string): Promise<QueryResult> {
   return post<QueryResult>(`${base(bdbId)}/batch/${encodeURIComponent(batchId)}/revert`);
 }
@@ -139,7 +142,7 @@ export function redoLastChange(bdbId: string): Promise<QueryResult> {
   return post<QueryResult>(`${base(bdbId)}/redo`);
 }
 
-/** The conflict a refused undo, redo or revert reports, or null for any other error. */
+/** Returns the conflict that a refused undo, redo or revert reports. It returns null for any other error. */
 export function conflictOf(error: unknown): ChangeConflict | null {
   if (!(error instanceof ApiError) || error.status !== 409) return null;
   const body = error.body as Partial<ChangeConflict> | undefined;

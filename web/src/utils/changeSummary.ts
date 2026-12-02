@@ -1,11 +1,15 @@
-/** Puts a recorded change into words: what a save did, read from the rows and statements it wrote. The change log
- *  does not know which action made a change, only what changed. */
+/** Describes a recorded change in words, from the rows and the statements that it wrote. The change log knows what
+ *  changed, not which action made the change, so a summary cannot name the action. */
 
 import type { ChangeBatch, ChangeEntry } from "../api/changes";
 import { cutValueText, isCutValue } from "./textDiff";
 
-/** Whether two recorded values are the same. A value stored from a JSON function is recorded as a list or an
- *  object on one side and as the text holding that JSON on the other: those are one value. */
+/**
+ * Tells whether two recorded values are the same.
+ *
+ * A list or an object and the text of that JSON are the same value: the change log can record a value stored from a
+ * JSON function as a list on one side and as text on the other.
+ */
 function sameValue(a: unknown, b: unknown): boolean {
   if (JSON.stringify(a) === JSON.stringify(b)) return true;
   const [text, json] = typeof a === "string" ? [a, b] : [b, a];
@@ -36,7 +40,8 @@ function rows(count: number): string {
   return count === 1 ? "1 row" : `${count} rows`;
 }
 
-/** What a statement did to the schema, as a sentence without its capital. */
+/** Describes what a statement did to the schema. The sentence starts with a lowercase letter, so it can follow
+ *  another one. */
 function schemaChange(entry: ChangeEntry): string {
   const kind = (entry.object_type ?? "object").toLowerCase();
   const name = entry.object_name ?? "";
@@ -61,7 +66,8 @@ function schemaChange(entry: ChangeEntry): string {
   }
 }
 
-/** What the rows written to one table by one kind of operation amount to, as a sentence without its capital. */
+/** Describes the rows that one kind of operation wrote to one table. The sentence starts with a lowercase letter,
+ *  so it can follow another one. */
 function rowChange(operation: string, table: string, entries: ChangeEntry[]): string {
   switch (operation) {
     case "INSERT":
@@ -76,15 +82,17 @@ function rowChange(operation: string, table: string, entries: ChangeEntry[]): st
   }
 }
 
-/** The most parts of a change a summary names before it says there is more. */
+/** The maximum number of parts that a summary names. When a change has more, the summary says how many more. */
 const maxParts = 3;
 
 /**
- * Sums up a batch in one line: its schema changes first, then its row changes grouped by table and by what was done
- * to the rows, in the order they happened. An update names the columns it changed when they are few.
+ * Summarizes a batch in one line:
+ * - its schema changes come first;
+ * - then its row changes, grouped by table and by operation, in the order they happened;
+ * - an update names the columns that it changed, when there are few of them.
  */
 export function summarizeBatch(batch: ChangeBatch): string {
-  // The log lists a batch's entries newest first.
+  // The entries of a batch come newest first. They are reversed to read in the order they happened.
   const entries = [...batch.entries].reverse();
   const parts = entries.filter((entry) => entry.kind === "DDL").map(schemaChange);
 
@@ -107,16 +115,22 @@ export function summarizeBatch(batch: ChangeBatch): string {
   return shown.charAt(0).toUpperCase() + shown.slice(1) + more;
 }
 
-/** Writes a recorded value as text: text as it is, a cut text as its passage, a list or an object as JSON. Null
- *  and a missing value give an empty string, for the caller to show its own placeholder. */
+/**
+ * Returns a recorded value as text:
+ * - a text is returned as it is;
+ * - a cut text is its excerpt;
+ * - a list or an object is its JSON.
+ *
+ * Null and a missing value give an empty string, so the caller can show its own placeholder.
+ */
 export function changeValueText(value: unknown): string {
   if (value === null || value === undefined) return "";
   if (isCutValue(value)) return cutValueText(value);
   return typeof value === "string" ? value : typeof value === "object" ? JSON.stringify(value) : String(value);
 }
 
-/** Joins the batches of consecutive pages: a batch larger than a page comes in pieces, one after the other, under
- *  the same batch id. */
+/** Joins the batches of several pages into one list. A batch that is larger than a page comes in pieces, one after
+ *  the other, with the same batch id: the pieces are merged into one batch. */
 export function joinBatches(pages: ChangeBatch[][]): ChangeBatch[] {
   const joined: ChangeBatch[] = [];
   for (const batch of pages.flat()) {

@@ -7,8 +7,10 @@ import (
 	"testing"
 )
 
-// TestReduceChangeValues_UpdateKeepsChangedColumns checks that an update shows the columns whose value changed alone,
-// a column logged on one side only counting as changed, and that the logged maps are left untouched.
+// TestReduceChangeValues_UpdateKeepsChangedColumns checks the columns kept for an update:
+//   - only the columns whose value changed are kept;
+//   - a column that is only in the old values, or only in the new ones, counts as changed;
+//   - the maps passed in are not modified.
 func TestReduceChangeValues_UpdateKeepsChangedColumns(t *testing.T) {
 	oldValues := map[string]any{"id": json.Number("3"), "title": "Rye", "grams": json.Number("800"), "legacy": "x"}
 	newValues := map[string]any{"id": json.Number("3"), "title": "Rye loaf", "grams": json.Number("800")}
@@ -28,8 +30,8 @@ func TestReduceChangeValues_UpdateKeepsChangedColumns(t *testing.T) {
 	}
 }
 
-// TestReduceChangeValues_JSONRecordedTwoWaysIsUnchanged checks that a value stored from a JSON function, recorded as
-// a list on one side and as the text holding it on the other, does not count as changed.
+// TestReduceChangeValues_JSONRecordedTwoWaysIsUnchanged checks a value stored from a JSON function. The change log
+// can record it as a list on one side and as the text of that list on the other: it must not count as changed.
 func TestReduceChangeValues_JSONRecordedTwoWaysIsUnchanged(t *testing.T) {
 	oldValues := map[string]any{"tags": []any{"dark", "seeded"}, "title": "Rye"}
 	newValues := map[string]any{"tags": `["dark", "seeded"]`, "title": "Rye loaf"}
@@ -47,7 +49,8 @@ func TestReduceChangeValues_JSONRecordedTwoWaysIsUnchanged(t *testing.T) {
 	}
 }
 
-// TestReduceChangeValues_UnchangedUpdateShowsNothing checks that an update that changed no value shows neither side.
+// TestReduceChangeValues_UnchangedUpdateShowsNothing checks that an update that changed no value has no old value
+// and no new value left.
 func TestReduceChangeValues_UnchangedUpdateShowsNothing(t *testing.T) {
 	values := map[string]any{"id": json.Number("1"), "title": "Rye"}
 
@@ -147,8 +150,9 @@ func TestReduceChangeValues_NoDiffWhenItWouldWeighMore(t *testing.T) {
 	}
 }
 
-// TestReduceChangeValues_CutsLongTextAroundTheChange checks that a long text an update changed is replaced on both
-// sides by a cut giving its full length and an excerpt that holds the first changed character.
+// TestReduceChangeValues_CutsLongTextAroundTheChange checks a long text of one line that an update changed. Its old
+// and new values are each replaced by a TextCut, with the full length of the text and an excerpt that has the first
+// character that changed.
 func TestReduceChangeValues_CutsLongTextAroundTheChange(t *testing.T) {
 	before, after := strings.Repeat("a", 1000), strings.Repeat("z", 1000)
 	oldValues := map[string]any{"body": before + "old" + after}
@@ -181,9 +185,10 @@ func TestReduceChangeValues_CutsLongTextAroundTheChange(t *testing.T) {
 	}
 }
 
-// TestReduceChangeValues_InsertAndDeleteCutFromTheStart checks that an inserted or deleted row keeps every column,
-// with a long text cut to an excerpt that starts the value and no comparison, and that characters, not bytes, are
-// counted.
+// TestReduceChangeValues_InsertAndDeleteCutFromTheStart checks the values of an inserted and of a deleted row:
+//   - every column is kept;
+//   - a long text is cut to an excerpt that is the start of the text, and has no diff;
+//   - lengths are counted in characters, not in bytes.
 func TestReduceChangeValues_InsertAndDeleteCutFromTheStart(t *testing.T) {
 	long := "é🥖" + strings.Repeat("b\n", 300)
 	values := map[string]any{"id": json.Number("7"), "body": long}
@@ -210,7 +215,8 @@ func TestReduceChangeValues_InsertAndDeleteCutFromTheStart(t *testing.T) {
 	}
 }
 
-// TestCutLongText checks where the excerpt sits and that it never exceeds the limit it stands in for.
+// TestCutLongText checks where the excerpt of a cut text is taken, and that the excerpt is never longer than the
+// limit above which a text is cut.
 func TestCutLongText(t *testing.T) {
 	text := strings.Repeat("0123456789", 100)
 	for _, tc := range []struct {
@@ -249,7 +255,8 @@ func TestCutLongText(t *testing.T) {
 	}
 }
 
-// TestCommonPrefixChars checks that the shared prefix is counted in characters and stops at the first difference.
+// TestCommonPrefixChars checks that the common start of two texts is counted in characters, and stops at the first
+// character that differs.
 func TestCommonPrefixChars(t *testing.T) {
 	for _, tc := range []struct {
 		a, b string

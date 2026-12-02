@@ -714,21 +714,22 @@ func toInt64(v domain.TypedValue) int64 {
 	return 0
 }
 
-// ChangeFilter narrows a listing of the change log. Its fields compose, and a field left at its zero value does not
-// narrow the listing.
+// ChangeFilter selects the entries that a listing of the change log returns. An entry must match every field that
+// is set. A field left at its zero value is ignored.
 type ChangeFilter struct {
-	// Kind keeps the changes to rows (DML) or to the schema (DDL).
+	// Kind selects the changes to rows (DML) or the changes to the schema (DDL).
 	Kind domain.ChangeKind
-	// TableName keeps the changes to one table: to its rows, and to the schema object of that name.
+	// TableName selects the changes to one table: the changes to its rows, and the schema changes of the object
+	// that has this name.
 	TableName string
-	// UserID keeps the changes one member made.
+	// UserID selects the changes made by one member.
 	UserID *uuid.UUID
-	// BatchID keeps the entries of one change: what one write, undo, redo or revert did.
+	// BatchID selects the entries of one change: everything that one write, undo, redo or revert did.
 	BatchID string
 }
 
-// ListChanges returns one page of _change_log entries grouped by batch, newest first, those filter keeps. Reads the
-// unified _change_log table and returns both DML and DDL entries.
+// ListChanges returns one page of _change_log entries that match filter, grouped by batch, newest first. It reads the
+// unified _change_log table, which has both the DML and the DDL entries.
 //
 // limit caps the page's entries (default 20, max 100). before, when positive, starts the page at the entries older
 // than that ID: a page's NextBefore, to read the one that follows it.

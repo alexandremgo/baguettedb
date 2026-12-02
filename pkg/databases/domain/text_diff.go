@@ -6,36 +6,41 @@ import (
 	"strings"
 )
 
-// DiffLineKind tells what a comparison of two texts found of a line.
+// DiffLineKind is what happened to a line between two versions of a text: it is unchanged, removed or added.
 type DiffLineKind string
 
 const (
-	// DiffLineSame marks a line both texts hold.
+	// DiffLineSame is a line that is in both texts.
 	DiffLineSame DiffLineKind = "same"
-	// DiffLineRemoved marks a line of the old text the new one lacks.
+	// DiffLineRemoved is a line that is in the old text and not in the new one.
 	DiffLineRemoved DiffLineKind = "removed"
-	// DiffLineAdded marks a line of the new text the old one lacks.
+	// DiffLineAdded is a line that is in the new text and not in the old one.
 	DiffLineAdded DiffLineKind = "added"
 )
 
-// DiffLine is one line of a comparison of two texts.
+// DiffLine is one line of the diff between two texts.
 type DiffLine struct {
 	Kind DiffLineKind
 	Text string
 }
 
-// maxDiffSteps is the most lines, removed and added together, a comparison follows before it gives up. The search
-// keeps, for each of them, how far it got on every path: memory grows with the square of this number.
+// maxDiffSteps is the maximum number of removed and added lines, counted together, that DiffLines accepts. When two
+// texts differ by more lines than that, DiffLines stops and returns no diff.
+//
+// The search keeps some data for each of these lines, so its memory grows with the square of this number.
 const maxDiffSteps = 1000
 
-// DiffLines tells, line by line, what turns the text before into the text after: the lines kept, removed and added,
-// in reading order, with as few removed and added as can be. A changed line comes as its old version removed, then
-// its new version added, and so does a run of changed lines.
+// DiffLines computes the diff between two texts, line by line. It returns every line of both texts, in reading
+// order, each marked as unchanged, removed or added. The diff has as few removed and added lines as possible.
 //
-// The second result is false when the texts differ by more than maxDiffSteps lines: no comparison is returned.
+// A line that changed is returned as two lines: its old version, removed, then its new version, added. When several
+// lines in a row changed, all the removed lines come first, then all the added lines.
+//
+// The second result is false when the two texts differ by more than maxDiffSteps lines. No diff is returned then.
 func DiffLines(before, after string) ([]DiffLine, bool) {
 	a, b := splitLines(before), splitLines(after)
-	// The lines both texts start and end with take no searching: only what lies between them does.
+	// The lines that both texts have at their start and at their end are unchanged. Only the lines between them need
+	// to be searched.
 	prefix, suffix := commonEnds(a, b)
 	midA, midB := a[prefix:len(a)-suffix], b[prefix:len(b)-suffix]
 
@@ -55,7 +60,8 @@ func DiffLines(before, after string) ([]DiffLine, bool) {
 	return lines, true
 }
 
-// splitLines returns the lines of text. An empty text has none, where splitting it would give one empty line.
+// splitLines returns the lines of text. It returns no line for an empty text, where strings.Split would return one
+// empty line.
 func splitLines(text string) []string {
 	if text == "" {
 		return nil
@@ -63,7 +69,8 @@ func splitLines(text string) []string {
 	return strings.Split(text, "\n")
 }
 
-// commonEnds returns how many lines a and b share at their start, and how many at their end past those.
+// commonEnds returns the number of lines that a and b have in common at their start (prefix) and at their end
+// (suffix). A line counted in prefix is not counted again in suffix.
 func commonEnds(a, b []string) (prefix, suffix int) {
 	shorter := min(len(a), len(b))
 	for prefix < shorter && a[prefix] == b[prefix] {
@@ -112,11 +119,13 @@ func stepsDown(reach []int, offset, k, d int) bool {
 	return reach[offset+k+1] > reach[offset+k-1]
 }
 
-// searchShortestEdit looks for the path with the fewest removed and added lines between a and b. It returns, for
-// each number of steps d it tried, how far the paths with d-1 steps got on the diagonals -d-1 to d+1: the x reached
-// on diagonal k sits at index k+d+1. The path itself is read from these, last step first.
+// searchShortestEdit searches for the path with the fewest removed and added lines between a and b.
 //
-// The second result is false when no path of at most maxDiffSteps steps exists.
+// It returns the trace of the search: one slice for each round d that it ran. That slice is a copy of what the paths
+// with d-1 steps had reached, on the diagonals -d-1 to d+1. In it, the x reached on diagonal k is at index k+d+1.
+// The path is read from this trace, from its last step back to its first.
+//
+// The second result is false when there is no path with at most maxDiffSteps steps.
 func searchShortestEdit(a, b []string) ([][]int, bool) {
 	limit := min(len(a)+len(b), maxDiffSteps)
 	offset := limit + 1
@@ -161,8 +170,8 @@ func searchShortestEdit(a, b []string) ([][]int, bool) {
 	return nil, false
 }
 
-// walkBack reads the path a search found, from the end of both texts to their start, and returns its lines in
-// reading order.
+// walkBack reads the path that a search found, from its trace. It goes from the end of both texts back to their
+// start, and returns the lines of the diff in reading order.
 func walkBack(a, b []string, trace [][]int) []DiffLine {
 	var lines []DiffLine
 	x, y := len(a), len(b)
@@ -178,7 +187,7 @@ func walkBack(a, b []string, trace [][]int) []DiffLine {
 		previousX := before[offset+previousK]
 		previousY := previousX - previousK
 
-		// The slide that ended the step, back to where the step right or down landed.
+		// Goes back along the slide that ended this step, to the point where the step right or down landed.
 		slideStart := previousX + 1
 		if down {
 			slideStart = previousX
@@ -187,7 +196,7 @@ func walkBack(a, b []string, trace [][]int) []DiffLine {
 			x, y = x-1, y-1
 			lines = append(lines, DiffLine{Kind: DiffLineSame, Text: a[x]})
 		}
-		// The first round takes no step: it only slides from the start.
+		// Round 0 has no step: it only slides from the start.
 		if d > 0 {
 			if down {
 				lines = append(lines, DiffLine{Kind: DiffLineAdded, Text: b[previousY]})
@@ -201,8 +210,8 @@ func walkBack(a, b []string, trace [][]int) []DiffLine {
 	return lines
 }
 
-// removedFirst reorders each run of removed and added lines so that the removed ones come first, each kind in the
-// order it had. The lines are reordered in place and returned.
+// removedFirst reorders lines so that, in each run of removed and added lines, the removed lines come first. The
+// removed lines keep their order, and so do the added lines. It modifies lines and returns it.
 func removedFirst(lines []DiffLine) []DiffLine {
 	for start := 0; start < len(lines); {
 		if lines[start].Kind == DiffLineSame {
@@ -228,7 +237,8 @@ func removedFirst(lines []DiffLine) []DiffLine {
 	return lines
 }
 
-// DiffHunk is a passage of a comparison: one change or several close to each other, with the kept lines around them.
+// DiffHunk is one hunk of a diff: the lines that changed, with a few unchanged lines before and after them. Two
+// changes close to each other are in the same hunk.
 type DiffHunk struct {
 	// OldStart and NewStart are the line numbers, counted from 1, at which the hunk begins in the old and in the new
 	// text. They differ once an earlier hunk has added or removed lines.
@@ -236,11 +246,14 @@ type DiffHunk struct {
 	Lines              []DiffLine
 }
 
-// DiffHunks gathers the changes of a comparison into hunks: each removed or added line with up to context kept lines
-// before and after it. Changes whose kept lines touch or overlap share a hunk, and the kept lines further from any
-// change are left out. A comparison with no change gives no hunk.
+// DiffHunks groups the changes of a diff into hunks. Each hunk has the removed and added lines, with at most context
+// unchanged lines before and after each of them.
+//
+// Two changes are in the same hunk when their unchanged lines touch or overlap. The unchanged lines that are far
+// from any change are in no hunk. A diff with no change has no hunk.
 func DiffHunks(lines []DiffLine, context int) []DiffHunk {
-	// inHunk[i] tells whether line i goes in a hunk: it is a change, or a kept line within context lines of one.
+	// inHunk[i] is true when line i goes in a hunk: line i is a change, or it is an unchanged line at most context
+	// lines away from a change.
 	inHunk := make([]bool, len(lines))
 	for i, line := range lines {
 		if line.Kind == DiffLineSame {
@@ -277,8 +290,8 @@ func DiffHunks(lines []DiffLine, context int) []DiffHunk {
 // header "@@ -oldStart,oldCount +newStart,newCount @@". Then each line starts with a space when it is unchanged,
 // with "-" when it is removed and with "+" when it is added.
 //
-// As in the unified format, a side that has no line in a hunk gives the line before the hunk as its start: an
-// addition at the top of a text has "-0,0".
+// When a hunk has no line on one side, the start written for that side is the line before the hunk, as the unified
+// format wants. For example, lines added to an empty text have "-0,0".
 func FormatUnifiedDiff(hunks []DiffHunk) string {
 	var out strings.Builder
 	for i, hunk := range hunks {

@@ -48,7 +48,8 @@ func NewChangeService(bdbs bdbResolver, changes changeLog) *ChangeService {
 }
 
 // List returns the changes of the bdb ref names that match filter, newest first, at most filter.Limit batches (20 when
-// it is 0). A filter.Batch that is a prefix is resolved among the bdb's recent changes first.
+// it is 0). When filter.Batch is a prefix of a batch ID, it is first replaced by the full ID, found among the recent
+// changes of the bdb.
 func (s *ChangeService) List(
 	ctx context.Context, ref string, filter domain.ChangeFilter,
 ) (domain.Bdb, []domain.ChangeBatch, error) {
@@ -109,8 +110,11 @@ func (s *ChangeService) RevertBatch(
 	return b, batchID, result, nil
 }
 
-// resolveBatch returns the full ID of the batch batchRef names in the bdb b: batchRef itself when it is a full ID,
-// else the ID of the one recent change of b it is a prefix of. Its errors name the bdb.
+// resolveBatch returns the full ID of the batch that batchRef names in the bdb b:
+//   - when batchRef is a full ID, it is returned as it is;
+//   - when batchRef is a prefix, the result is the ID of the recent change of b that starts with it.
+//
+// It returns an error when no recent change, or more than one, starts with the prefix. Its errors name the bdb.
 func (s *ChangeService) resolveBatch(ctx context.Context, b domain.Bdb, batchRef string) (string, error) {
 	if _, err := uuid.Parse(batchRef); err == nil {
 		return batchRef, nil
