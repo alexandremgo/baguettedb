@@ -16,7 +16,7 @@ import { Pencil } from "../icons";
 import { Markdown } from "../Markdown";
 import { StructuredCell } from "../StructuredCell";
 import { YesNoMark } from "../YesNoMark";
-import { selectionParams } from "./actions";
+import { promptParamsOf, selectionParams } from "./actions";
 import { type RecordEdit, recordEditParams } from "./cells";
 import { InlineCell } from "./InlineCell";
 import { LongTextField, type LongTextFieldHandle } from "./LongTextField";
@@ -62,12 +62,11 @@ export function FormulaRecordCard({
   const writes = useCellWrites({
     bdbId,
     run,
-    editAction: edit?.action,
-    selection: (id) => (edit ? selectionParams(edit.action, id, edit.parentRowId) : {}),
+    selection: (action, id) => selectionParams(action, id, edit?.parentRowId),
     labelFor: presentation.label,
     loadedAt,
   });
-  const editParams = recordEditParams(edit, writes.editParams);
+  const editParams = recordEditParams(edit, edit ? promptParamsOf(edit.action) : []);
   const rowValues = edit?.rowValues ?? {};
   const longTexts = useRef(new Map<string, LongTextFieldHandle>());
 
@@ -107,7 +106,7 @@ export function FormulaRecordCard({
                   const fresh = await freshRowValues(queryClient, bdbId, edit!.viewId, rowId);
                   return fresh ? seedRaw(fresh[col.name], param.type) : null;
                 }}
-                save={(text) => writes.save(rowId, rowValues, param, text)}
+                save={(text) => writes.save(rowId, rowValues, { action: edit!.action, param, column: col.name }, text)}
                 loadedAt={loadedAt}
               />
             </dd>
@@ -126,7 +125,9 @@ export function FormulaRecordCard({
                 rowId={rowId}
                 pendingRaw={writes.pendingRaw(rowId, col.name)}
                 failure={writes.failure(rowId, col.name)}
-                onCommit={(raw) => writes.commit(rowId, rowValues, param, raw)}
+                onCommit={(raw) =>
+                  writes.commit(rowId, rowValues, { action: edit!.action, param, column: col.name }, raw)
+                }
                 onDismissFailure={() => writes.dismissFailure(rowId, col.name)}
               />
             </dd>

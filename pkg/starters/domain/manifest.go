@@ -104,6 +104,7 @@ type StarterDisplayColumn struct {
 	Role   string
 	Format string
 	Label  string
+	Edit   string
 	Hidden bool
 }
 

@@ -74,6 +74,7 @@ type displayColumnRequest struct {
 	Role   string `json:"role,omitempty"`
 	Format string `json:"format,omitempty"`
 	Label  string `json:"label,omitempty"`
+	Edit   string `json:"edit,omitempty"`
 	Hidden bool   `json:"hidden,omitempty"`
 }
 

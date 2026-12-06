@@ -1,7 +1,7 @@
 /**
- * The saves of values edited in place, one per cell, through a view's edit action: each sends the row's values
- * with the edited one replaced, shows a Saved toast with an undo, and keeps what happened to it — on its way, or
- * refused and why — under the cell it came from.
+ * The saves of values edited in place, one per cell, each through the action of its cell. A save sends the row's
+ * values with the edited one replaced, and shows a Saved toast with an undo. What happened to it is kept under the
+ * cell it came from: on its way, or refused and why.
  */
 
 import { useState } from "react";
@@ -19,13 +19,18 @@ interface PendingWrite {
   settled: boolean;
 }
 
+/** What a cell saves through: the action, the param of that action it edits, and the column the cell is in. */
+export interface CellTarget {
+  action: Formula;
+  param: FormulaParam;
+  column: string;
+}
+
 interface CellWritesArgs {
   bdbId: string;
   run: ReturnType<typeof useRunFormula>;
-  /** The action the cells write through; without one nothing is saved. */
-  editAction: Formula | undefined;
-  /** The selection params of a save on the given row. */
-  selection: (rowId: number) => Record<string, unknown>;
+  /** The selection params of a save through the given action on the given row. */
+  selection: (action: Formula, rowId: number) => Record<string, unknown>;
   /** The name a param shows under, for the message of a refused save. */
   labelFor: (name: string) => string;
   /** When the values the cells show were last loaded: it changes with each load, and only then. */
@@ -44,7 +49,6 @@ function without<T>(record: Record<string, T>, key: string): Record<string, T> {
 export function useCellWrites({
   bdbId,
   run,
-  editAction,
   selection,
   labelFor,
   loadedAt,
@@ -54,7 +58,6 @@ export function useCellWrites({
 }: CellWritesArgs) {
   const { toast } = useToast();
   const revert = useRevertChangeBatch(bdbId);
-  const editParams = editAction ? promptParamsOf(editAction) : [];
   const [pending, setPending] = useState<Record<string, PendingWrite>>({});
   const [failures, setFailures] = useState<Record<string, CellFailure>>({});
 
@@ -66,18 +69,18 @@ export function useCellWrites({
   }
 
   /**
-   * Saves `raw` as the row's value of `param`, the action's other params taking the row's own values, and shows the
-   * Saved toast with its undo.
+   * Saves `raw` as the row's value of the target's param, through the target's action. The action's other params
+   * take the row's own values. Shows the Saved toast with its undo.
    *
    * Rejects with the reason when a required value ends up empty, or when the server refuses the save.
    */
-  async function save(rowId: number, rowValues: Record<string, unknown>, param: FormulaParam, raw: string) {
-    if (!editAction) return;
-    const cell = cellRun(editParams, rowValues, param, raw);
+  async function save(rowId: number, rowValues: Record<string, unknown>, target: CellTarget, raw: string) {
+    const { action, param } = target;
+    const cell = cellRun(promptParamsOf(action), rowValues, param, raw);
     if (cell.missing) throw new Error(`${labelFor(param.name)} can't be empty`);
-    const params = { ...selection(rowId), ...cell.params };
+    const params = { ...selection(action, rowId), ...cell.params };
     // A promise per save, where the mutation's own callbacks would only answer the latest of several in flight.
-    const res = await run.mutateAsync({ ref: editAction.id, data: { params } });
+    const res = await run.mutateAsync({ ref: action.id, data: { params } });
     const batchId = res.batch_id;
     toast("Saved", "success", 6000, {
       label: "Undo",
@@ -92,12 +95,12 @@ export function useCellWrites({
   }
 
   /** Saves a cell's value and keeps track of the save under that cell. */
-  function commit(rowId: number, rowValues: Record<string, unknown>, param: FormulaParam, raw: string) {
-    const key = cellKey(rowId, param.name);
+  function commit(rowId: number, rowValues: Record<string, unknown>, target: CellTarget, raw: string) {
+    const key = cellKey(rowId, target.column);
     setFailures((all) => without(all, key));
     setPending((writes) => ({ ...writes, [key]: { raw, settled: false } }));
     onSent?.(rowId);
-    save(rowId, rowValues, param, raw).then(
+    save(rowId, rowValues, target, raw).then(
       () => {
         setPending((writes) => (writes[key] ? { ...writes, [key]: { ...writes[key], settled: true } } : writes));
         onSaved?.(rowId);
@@ -114,7 +117,6 @@ export function useCellWrites({
   }
 
   return {
-    editParams,
     save,
     commit,
     pendingRaw: (rowId: number, column: string) => pending[cellKey(rowId, column)]?.raw,

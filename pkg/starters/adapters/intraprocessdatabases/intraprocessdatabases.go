@@ -133,7 +133,7 @@ func toDomainDisplay(d domain.StarterFormulaDisplay) *dbdomain.FormulaDisplay {
 	for _, c := range d.Columns {
 		out.Columns = append(out.Columns, dbdomain.FormulaDisplayColumn{
 			Column: c.Column, Role: dbdomain.DisplayColumnRole(c.Role),
-			Format: dbdomain.DisplayColumnFormat(c.Format), Label: c.Label, Hidden: c.Hidden,
+			Format: dbdomain.DisplayColumnFormat(c.Format), Label: c.Label, Edit: c.Edit, Hidden: c.Hidden,
 		})
 	}
 	if w := d.Window; w != nil {

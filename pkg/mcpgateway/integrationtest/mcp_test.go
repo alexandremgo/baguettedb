@@ -1422,3 +1422,76 @@ func TestMCP_CreateBdb_FromStarterThroughGateway(t *testing.T) {
 		}
 	}
 }
+
+// TestMCP_Formula_ColumnEditAction checks the edit action of a display column through the gateway: update_formula
+// takes it by name, get_formula reads back the action's UUID, and an action outside the row menu is refused.
+func TestMCP_Formula_ColumnEditAction(t *testing.T) {
+	truncateAll(t)
+	userID := uuid.New().String()
+	bdbID := uuid.New().String()
+	c, _, _ := setupGatewayMCPClient(t, userID)
+
+	callTool(t, c, "execute_schema", map[string]any{
+		"bdb_id": bdbID,
+		"sql":    "CREATE TABLE loaves (id INTEGER PRIMARY KEY, name TEXT, recipe TEXT)",
+	})
+	result := callTool(t, c, "create_formula", map[string]any{
+		"bdb_id":      bdbID,
+		"name":        "loaf-list",
+		"description": "Every loaf with its recipe.",
+		"sql":         "SELECT id AS rowid, name, recipe FROM loaves",
+	})
+	if result.IsError {
+		t.Fatalf("create_formula (view) error: %v", result.Content)
+	}
+	view := parseToolJSON(t, result)
+	result = callTool(t, c, "create_formula", map[string]any{
+		"bdb_id":      bdbID,
+		"name":        "edit-recipe",
+		"description": "Rewrites the recipe of a loaf.",
+		"sql":         "UPDATE loaves SET recipe = :recipe WHERE id = :rowid",
+		"params": []any{
+			map[string]any{"name": "rowid", "type": "integer", "source": "selection-single"},
+			map[string]any{"name": "recipe", "type": "text", "source": "prompt", "optional": true, "multiline": true},
+		},
+		"attached_to_formula_id": view["id"],
+	})
+	if result.IsError {
+		t.Fatalf("create_formula (action) error: %v", result.Content)
+	}
+	editRecipe := parseToolJSON(t, result)
+
+	display := func(slots map[string]any) map[string]any {
+		return map[string]any{
+			"mode":    "table",
+			"columns": []any{map[string]any{"column": "recipe", "edit": "edit-recipe"}},
+			"slots":   slots,
+		}
+	}
+	result = callTool(t, c, "update_formula", map[string]any{
+		"bdb_id": bdbID, "ref": "loaf-list",
+		"display": display(map[string]any{"row_actions": []any{"edit-recipe"}}),
+	})
+	if result.IsError {
+		t.Fatalf("update_formula error: %v", result.Content)
+	}
+	result = callTool(t, c, "get_formula", map[string]any{"bdb_id": bdbID, "ref": "loaf-list"})
+	if result.IsError {
+		t.Fatalf("get_formula error: %v", result.Content)
+	}
+	got, _ := parseToolJSON(t, result)["display"].(map[string]any)
+	columns, _ := got["columns"].([]any)
+	if len(columns) != 1 {
+		t.Fatalf("display columns = %v, want 1", got["columns"])
+	}
+	if recipe, _ := columns[0].(map[string]any); recipe["edit"] != editRecipe["id"] {
+		t.Errorf("recipe edit = %v, want %v (the UUID of edit-recipe)", recipe["edit"], editRecipe["id"])
+	}
+
+	result = callTool(t, c, "update_formula", map[string]any{
+		"bdb_id": bdbID, "ref": "loaf-list", "display": display(map[string]any{}),
+	})
+	if !result.IsError {
+		t.Fatal("update_formula with the action outside the row menu: expected an error result")
+	}
+}

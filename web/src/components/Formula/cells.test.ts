@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Formula, FormulaParam } from "../../api/formulas";
-import { cellKey, cellRun, editsInCell, hasPicker, isPick, neighbour, recordEditParams } from "./cells";
+import type { FormulaDisplay } from "../../api/formulas";
+import { cellEdits, cellKey, cellRun, editsInCell, hasPicker, isPick, neighbour, recordEditParams } from "./cells";
 
 /** A prompt param of the given name and type, with any other key set through `extra`. */
 function param(name: string, type: FormulaParam["type"], extra: Partial<FormulaParam> = {}): FormulaParam {
@@ -140,5 +141,73 @@ describe("recordEditParams", () => {
   it("edits nothing without the opening row, or without an edit action", () => {
     expect(recordEditParams({ viewId: "loaves", action, rowValues: null }, params).size).toBe(0);
     expect(recordEditParams(undefined, params).size).toBe(0);
+  });
+});
+
+describe("cellEdits", () => {
+  const rowId = param("rowid", "integer", { source: "selection-single" });
+  /** An action of the given id and params, on top of the selected row. */
+  const action = (id: string, ...params: FormulaParam[]) => ({ id, params: [rowId, ...params] }) as unknown as Formula;
+
+  // The actions of the bakery's orders view: the edit slot's, and three row actions.
+  const editOrder = action("edit-order", description, bakedOn, notes);
+  const editShares = action("edit-shares", shares);
+  const setCategory = action("set-category", category);
+  const markPaid = action("mark-paid");
+  const rowActions = [editShares, setCategory, markPaid];
+
+  const columnNames = ["rowid", "description", "baked_on", "notes", "owed_by", "category", "paid", "total"];
+  const display: FormulaDisplay = {
+    mode: "table",
+    columns: [
+      { column: "owed_by", edit: "edit-shares" },
+      { column: "category", edit: "set-category" },
+      { column: "paid", format: "boolean", edit: "mark-paid" },
+      { column: "baked_on", format: "date" },
+    ],
+  };
+
+  it("edits a column in the cell through the edit slot when a param has its name and fits a cell", () => {
+    const edits = cellEdits(columnNames, display, editOrder, rowActions);
+    expect(edits.get("description")).toEqual({ kind: "cell", action: editOrder, param: description });
+    expect(edits.get("baked_on")).toEqual({ kind: "cell", action: editOrder, param: bakedOn });
+  });
+
+  it("leaves a column with no param of its name, or with a long text param, out", () => {
+    const edits = cellEdits(columnNames, display, editOrder, rowActions);
+    expect(edits.has("total")).toBe(false);
+    expect(edits.has("notes")).toBe(false);
+    expect(edits.has("rowid")).toBe(false);
+  });
+
+  it("edits a column in the cell through its own action when that action asks for one value", () => {
+    const edits = cellEdits(columnNames, display, editOrder, rowActions);
+    expect(edits.get("category")).toEqual({ kind: "cell", action: setCategory, param: category });
+  });
+
+  it("opens the form of a column's own action when it asks for a group, or for nothing", () => {
+    const edits = cellEdits(columnNames, display, editOrder, rowActions);
+    expect(edits.get("owed_by")).toEqual({ kind: "form", action: editShares });
+    expect(edits.get("paid")).toEqual({ kind: "form", action: markPaid });
+  });
+
+  it("lets a column name the edit slot's action, and opens its form when it asks for several values", () => {
+    const named: FormulaDisplay = { mode: "table", columns: [{ column: "total", edit: "edit-order" }] };
+    expect(cellEdits(columnNames, named, editOrder, rowActions).get("total")).toEqual({
+      kind: "form",
+      action: editOrder,
+    });
+  });
+
+  it("does not edit a column whose action is not among the view's", () => {
+    const edits = cellEdits(columnNames, display, editOrder, [markPaid]);
+    expect(edits.has("owed_by")).toBe(false);
+    expect(edits.has("category")).toBe(false);
+    expect(edits.get("paid")).toEqual({ kind: "form", action: markPaid });
+  });
+
+  it("edits nothing without any action", () => {
+    expect(cellEdits(columnNames, display, undefined, []).size).toBe(0);
+    expect(cellEdits(columnNames, null, undefined, []).size).toBe(0);
   });
 });

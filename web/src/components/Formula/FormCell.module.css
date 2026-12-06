@@ -1,0 +1,32 @@
+/* A cell that opens a form: its value, with a frame on hover and focus, as a cell edited in place has. The negative
+   margin lets the frame sit in the cell's padding without moving the text. */
+.cell {
+  max-width: 40ch;
+  margin: calc(var(--space-1) * -1) calc(var(--space-2) * -1);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: border-color var(--duration-fast),
+    background-color var(--duration-fast);
+}
+
+/* Only where a pointer can hover: on a touch screen the state would stick to the last cell tapped. */
+@media (hover: hover) {
+  .cell:hover {
+    border-color: var(--color-border-strong);
+    background-color: var(--color-surface);
+  }
+}
+
+.cell:focus-visible {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: var(--ring);
+}
+
+.blank {
+  color: var(--color-text-tertiary);
+}

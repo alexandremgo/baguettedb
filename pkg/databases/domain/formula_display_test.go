@@ -122,6 +122,45 @@ func TestValidateFormulaDisplay(t *testing.T) {
 			wantErr: true,
 		},
 		{
+			name: "edit action alone on a table column",
+			display: FormulaDisplay{
+				Mode:    DisplayModeTable,
+				Columns: []FormulaDisplayColumn{{Column: "notes", Edit: "fix-notes"}},
+			},
+			cols: cols,
+		},
+		{
+			name: "edit action on a hidden column",
+			display: FormulaDisplay{
+				Mode:    DisplayModeTable,
+				Columns: []FormulaDisplayColumn{{Column: "notes", Edit: "fix-notes", Hidden: true}},
+			},
+			cols:    cols,
+			wantErr: true,
+		},
+		{
+			name: "edit action on a column outside table mode",
+			display: FormulaDisplay{
+				Mode: DisplayModeCards,
+				Columns: []FormulaDisplayColumn{
+					{Column: "item", Role: DisplayRoleTitle},
+					{Column: "notes", Role: DisplayRoleBody, Edit: "fix-notes"},
+				},
+			},
+			cols:    cols,
+			wantErr: true,
+		},
+		{
+			name: "edit action on a column of a detail view's table",
+			display: FormulaDisplay{
+				Mode:    DisplayModeTable,
+				Columns: []FormulaDisplayColumn{{Column: "notes", Edit: "fix-notes"}},
+			},
+			cols:     cols,
+			attached: true,
+			wantErr:  true,
+		},
+		{
 			name: "label on a hidden column",
 			display: FormulaDisplay{
 				Mode:    DisplayModeTable,

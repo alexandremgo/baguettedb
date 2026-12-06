@@ -123,9 +123,9 @@ formulas:
     label: Expenses
     description: All expenses newest first with who-paid and who-owes as JSON; click one for its breakdown.
     # paid_by / owed_by are name-keyed for readable display. payers / shares repeat the same data
-    # id-keyed ({member, amount} arrays) and are hidden from the grid — they only seed the edit
-    # dialog's payer/share group rows (which bind member ids), so opening the pencil pre-fills them.
-    # category is the name, not the id: it reads in the grid and seeds the edit dialog's creatable
+    # id-keyed ({member, amount} arrays) and are hidden from the grid. They fill the Edit split form,
+    # whose rows bind member ids. A click on Total, Paid by or Owed by opens that form.
+    # category is the name, not the id: it reads in the grid and fills the edit form's creatable
     # category field.
     sql: |-
       SELECT e.id AS rowid, e.date, e.description, e.total_amount,
@@ -199,12 +199,18 @@ formulas:
         - column: shares
           hidden: true
         - {column: date, format: date}
-        - {column: total_amount, label: "Total"}
+        - {column: total_amount, label: "Total", edit: edit-split}
+        - {column: paid_by, edit: edit-split}
+        - {column: owed_by, edit: edit-split}
       slots:
         add: add-expense
         edit: edit-expense
         delete: delete-expense
         detail: expense-detail
+        row_actions:
+          - expense-detail
+          - edit-expense
+          - edit-split
 
   # The greedy settle-up plan: a recursive CTE carries every member's remaining balance as one JSON
   # object (id → amount) and, per step, pairs the largest debtor with the largest creditor for
@@ -392,9 +398,9 @@ formulas:
   - name: recurring
     label: Recurring bills
     description: All active recurring bills with their cadence, next due date, and payer/share templates as JSON — apply a due one from its row menu.
-    # cadence / paid_by / owed_by are the readable display; the trailing raw columns (frequency,
-    # interval_n, end_date, category, id-keyed payers / shares) are hidden from the grid and only
-    # seed the edit dialog, so opening the pencil pre-fills what is stored.
+    # cadence / paid_by / owed_by are the readable display. The raw columns frequency, interval_n and
+    # end_date are hidden from the grid and fill the edit form. The id-keyed payers / shares are hidden
+    # too and fill the Edit split form, which a click on Total, Paid by or Owed by opens.
     sql: |-
       SELECT r.id AS rowid, r.description,
              CASE WHEN r.interval_n = 1 THEN r.frequency
@@ -430,13 +436,17 @@ formulas:
         - column: shares
           hidden: true
         - {column: next_due, format: date}
-        - {column: total_amount, label: "Total"}
+        - {column: total_amount, label: "Total", edit: edit-recurring-split}
+        - {column: paid_by, edit: edit-recurring-split}
+        - {column: owed_by, edit: edit-recurring-split}
       slots:
         add: add-recurring
         edit: edit-recurring
         row_actions:
           - apply-recurring
           - stop-recurring
+          - edit-recurring
+          - edit-recurring-split
 
   - name: add-recurring
     label: Add recurring bill
@@ -536,13 +546,11 @@ formulas:
             source: prompt
     attached_to: recurring
 
-  # Same both-or-nothing contract as edit-expense, applied to the templates: a one-sided payers or
-  # shares fill would break the sums-to-total invariant, so it changes no amounts. The template
-  # rewrite is a parent UPDATE plus DELETE + INSERT, so this action derives verb `delete` and needs
-  # the any-verb edit slot.
+  # Edits the bill's own columns. Its payer and share templates are edited by edit-recurring-split, so saving a
+  # cell of the Recurring bills table never touches them.
   - name: edit-recurring
     label: Edit bill
-    description: Edits the selected recurring bill — description, cadence, due and end dates, and category always (a typed category name creates it, an emptied field clears it); the payer/share templates are replaced only when both are filled (the total then derives from the payers).
+    description: Edits the selected recurring bill's description, cadence, due and end dates, and category. A typed category name creates it, and an emptied field clears it. The amount and who pays or owes are changed with edit-recurring-split.
     sql: |-
       INSERT INTO categories (name)
       SELECT TRIM(:category)
@@ -550,61 +558,15 @@ formulas:
         AND NOT EXISTS (SELECT 1 FROM categories WHERE name = TRIM(:category) COLLATE NOCASE);
 
       UPDATE recurring_expenses
-      SET description  = COALESCE(NULLIF(TRIM(:description), ''), description),
-          frequency    = COALESCE(:frequency, frequency),
-          interval_n   = COALESCE(:interval_n, interval_n),
-          next_due     = COALESCE(:next_due, next_due),
+      SET description = COALESCE(NULLIF(TRIM(:description), ''), description),
+          frequency   = COALESCE(:frequency, frequency),
+          interval_n  = COALESCE(:interval_n, interval_n),
+          next_due    = COALESCE(:next_due, next_due),
           -- An emptied end date clears it: the bill goes back to open-ended.
-          end_date     = :end_date,
-          category_id  = (SELECT c.id FROM categories c WHERE c.name = TRIM(:category) COLLATE NOCASE
-                          ORDER BY c.name = TRIM(:category) DESC, c.id LIMIT 1),
-          total_amount = CASE WHEN json_array_length(:payers) > 0 AND json_array_length(:shares) > 0
-                              THEN ROUND((SELECT SUM(json_extract(je.value, '$.amount')) FROM json_each(:payers) je), 2)
-                              ELSE total_amount END
-      WHERE id = :rowid;
-
-      -- A split given back as it is stored is left alone: each DELETE and INSERT below runs only when the
-      -- submitted rows differ from the stored ones, compared as ordered (member, amount) lists. Once a
-      -- DELETE has emptied a table the stored list is empty, so its INSERT sees a difference and fills it.
-      DELETE FROM recurring_payers
-      WHERE recurring_id = :rowid AND json_array_length(:payers) > 0 AND json_array_length(:shares) > 0
-        AND (SELECT json_group_array(json_array(t.member_id, t.amount_paid) ORDER BY t.member_id, t.amount_paid)
-               FROM recurring_payers t WHERE t.recurring_id = :rowid)
-            <> (SELECT json_group_array(json_array(g.member, g.amount) ORDER BY g.member, g.amount)
-                  FROM (SELECT json_extract(je.value, '$.member') AS member,
-                               ROUND(json_extract(je.value, '$.amount'), 2) AS amount
-                          FROM json_each(:payers) je) g);
-
-      DELETE FROM recurring_shares
-      WHERE recurring_id = :rowid AND json_array_length(:payers) > 0 AND json_array_length(:shares) > 0
-        AND (SELECT json_group_array(json_array(t.member_id, t.share_amount) ORDER BY t.member_id, t.share_amount)
-               FROM recurring_shares t WHERE t.recurring_id = :rowid)
-            <> (SELECT json_group_array(json_array(g.member, g.amount) ORDER BY g.member, g.amount)
-                  FROM (SELECT json_extract(je.value, '$.member') AS member,
-                               ROUND(json_extract(je.value, '$.amount'), 2) AS amount
-                          FROM json_each(:shares) je) g);
-
-      INSERT INTO recurring_payers (recurring_id, member_id, amount_paid)
-      SELECT :rowid, json_extract(je.value, '$.member'), ROUND(json_extract(je.value, '$.amount'), 2)
-      FROM json_each(:payers) je
-      WHERE json_array_length(:shares) > 0
-        AND (SELECT json_group_array(json_array(t.member_id, t.amount_paid) ORDER BY t.member_id, t.amount_paid)
-               FROM recurring_payers t WHERE t.recurring_id = :rowid)
-            <> (SELECT json_group_array(json_array(g.member, g.amount) ORDER BY g.member, g.amount)
-                  FROM (SELECT json_extract(je.value, '$.member') AS member,
-                               ROUND(json_extract(je.value, '$.amount'), 2) AS amount
-                          FROM json_each(:payers) je) g);
-
-      INSERT INTO recurring_shares (recurring_id, member_id, share_amount)
-      SELECT :rowid, json_extract(je.value, '$.member'), ROUND(json_extract(je.value, '$.amount'), 2)
-      FROM json_each(:shares) je
-      WHERE json_array_length(:payers) > 0
-        AND (SELECT json_group_array(json_array(t.member_id, t.share_amount) ORDER BY t.member_id, t.share_amount)
-               FROM recurring_shares t WHERE t.recurring_id = :rowid)
-            <> (SELECT json_group_array(json_array(g.member, g.amount) ORDER BY g.member, g.amount)
-                  FROM (SELECT json_extract(je.value, '$.member') AS member,
-                               ROUND(json_extract(je.value, '$.amount'), 2) AS amount
-                          FROM json_each(:shares) je) g)
+          end_date    = :end_date,
+          category_id = (SELECT c.id FROM categories c WHERE c.name = TRIM(:category) COLLATE NOCASE
+                         ORDER BY c.name = TRIM(:category) DESC, c.id LIMIT 1)
+      WHERE id = :rowid
     params:
       - name: rowid
         type: integer
@@ -643,11 +605,36 @@ formulas:
           label_column: name
           value_column: name
           allow_new: true
+    attached_to: recurring
+
+  # The twin of edit-split for a recurring bill: replaces its payer and share templates, and sets its total to
+  # the sum of the payers. Both lists are required, as in edit-split.
+  - name: edit-recurring-split
+    label: Edit split
+    description: Replaces who pays and who owes for the selected recurring bill, as {member, amount} rows. Both lists are needed, and each must sum to the same amount. The bill's total becomes the sum of the payers.
+    sql: |-
+      UPDATE recurring_expenses
+      SET total_amount = ROUND((SELECT SUM(json_extract(je.value, '$.amount')) FROM json_each(:payers) je), 2)
+      WHERE id = :rowid;
+
+      DELETE FROM recurring_payers WHERE recurring_id = :rowid;
+      DELETE FROM recurring_shares WHERE recurring_id = :rowid;
+
+      INSERT INTO recurring_payers (recurring_id, member_id, amount_paid)
+      SELECT :rowid, json_extract(je.value, '$.member'), ROUND(json_extract(je.value, '$.amount'), 2)
+      FROM json_each(:payers) je;
+
+      INSERT INTO recurring_shares (recurring_id, member_id, share_amount)
+      SELECT :rowid, json_extract(je.value, '$.member'), ROUND(json_extract(je.value, '$.amount'), 2)
+      FROM json_each(:shares) je
+    params:
+      - name: rowid
+        type: integer
+        source: selection-single
       - name: payers
         type: group
         source: prompt
-        optional: true
-        hint: the template is replaced only when shares is filled too; empty keeps the amounts
+        hint: who fronts the money, and how much each
         fields:
           - name: member
             type: integer
@@ -662,8 +649,7 @@ formulas:
       - name: shares
         type: group
         source: prompt
-        optional: true
-        hint: filled together with payers — each member's share of the total
+        hint: who owes, and how much each
         fields:
           - name: member
             type: integer
@@ -858,14 +844,11 @@ formulas:
             source: prompt
     attached_to: expenses-list
 
-  # Full edit in the pencil: description / date / category always; the payer and share rows are
-  # replaced only when BOTH groups come in non-empty — the dialog seeds them from the row, and a
-  # one-sided fill would break the payers-sum = shares-sum invariant, so it changes nothing. When
-  # they are given the total derives from the payers' sum. The child rewrite is a parent UPDATE
-  # plus DELETE + INSERT, so this action derives verb `delete` and needs the any-verb edit slot.
+  # Edits the expense's own columns. The payers and the shares are edited by edit-split, so saving a cell of the
+  # Expenses table never touches them.
   - name: edit-expense
     label: Edit expense
-    description: Edits the selected expense — description, date and category always (a typed category name creates it, an emptied field clears it); the split is replaced only when both payers and shares are filled (the total then derives from the payers).
+    description: Edits the selected expense's description, date and category. A typed category name creates it, and an emptied field clears it. The amount and who paid or owes are changed with edit-split.
     sql: |-
       INSERT INTO categories (name)
       SELECT TRIM(:category)
@@ -873,58 +856,12 @@ formulas:
         AND NOT EXISTS (SELECT 1 FROM categories WHERE name = TRIM(:category) COLLATE NOCASE);
 
       UPDATE expenses
-      SET description  = COALESCE(NULLIF(TRIM(:description), ''), description),
-          date         = COALESCE(:date, date),
+      SET description = COALESCE(NULLIF(TRIM(:description), ''), description),
+          date        = COALESCE(:date, date),
           -- An emptied field clears the category: the subquery resolves nothing and NULL lands.
-          category_id  = (SELECT c.id FROM categories c WHERE c.name = TRIM(:category) COLLATE NOCASE
-                          ORDER BY c.name = TRIM(:category) DESC, c.id LIMIT 1),
-          total_amount = CASE WHEN json_array_length(:payers) > 0 AND json_array_length(:shares) > 0
-                              THEN ROUND((SELECT SUM(json_extract(je.value, '$.amount')) FROM json_each(:payers) je), 2)
-                              ELSE total_amount END
-      WHERE id = :rowid;
-
-      -- A split given back as it is stored is left alone: each DELETE and INSERT below runs only when the
-      -- submitted rows differ from the stored ones, compared as ordered (member, amount) lists. Once a
-      -- DELETE has emptied a table the stored list is empty, so its INSERT sees a difference and fills it.
-      DELETE FROM expense_payers
-      WHERE expense_id = :rowid AND json_array_length(:payers) > 0 AND json_array_length(:shares) > 0
-        AND (SELECT json_group_array(json_array(t.member_id, t.amount_paid) ORDER BY t.member_id, t.amount_paid)
-               FROM expense_payers t WHERE t.expense_id = :rowid)
-            <> (SELECT json_group_array(json_array(g.member, g.amount) ORDER BY g.member, g.amount)
-                  FROM (SELECT json_extract(je.value, '$.member') AS member,
-                               ROUND(json_extract(je.value, '$.amount'), 2) AS amount
-                          FROM json_each(:payers) je) g);
-
-      DELETE FROM expense_shares
-      WHERE expense_id = :rowid AND json_array_length(:payers) > 0 AND json_array_length(:shares) > 0
-        AND (SELECT json_group_array(json_array(t.member_id, t.share_amount) ORDER BY t.member_id, t.share_amount)
-               FROM expense_shares t WHERE t.expense_id = :rowid)
-            <> (SELECT json_group_array(json_array(g.member, g.amount) ORDER BY g.member, g.amount)
-                  FROM (SELECT json_extract(je.value, '$.member') AS member,
-                               ROUND(json_extract(je.value, '$.amount'), 2) AS amount
-                          FROM json_each(:shares) je) g);
-
-      INSERT INTO expense_payers (expense_id, member_id, amount_paid)
-      SELECT :rowid, json_extract(je.value, '$.member'), ROUND(json_extract(je.value, '$.amount'), 2)
-      FROM json_each(:payers) je
-      WHERE json_array_length(:shares) > 0
-        AND (SELECT json_group_array(json_array(t.member_id, t.amount_paid) ORDER BY t.member_id, t.amount_paid)
-               FROM expense_payers t WHERE t.expense_id = :rowid)
-            <> (SELECT json_group_array(json_array(g.member, g.amount) ORDER BY g.member, g.amount)
-                  FROM (SELECT json_extract(je.value, '$.member') AS member,
-                               ROUND(json_extract(je.value, '$.amount'), 2) AS amount
-                          FROM json_each(:payers) je) g);
-
-      INSERT INTO expense_shares (expense_id, member_id, share_amount)
-      SELECT :rowid, json_extract(je.value, '$.member'), ROUND(json_extract(je.value, '$.amount'), 2)
-      FROM json_each(:shares) je
-      WHERE json_array_length(:payers) > 0
-        AND (SELECT json_group_array(json_array(t.member_id, t.share_amount) ORDER BY t.member_id, t.share_amount)
-               FROM expense_shares t WHERE t.expense_id = :rowid)
-            <> (SELECT json_group_array(json_array(g.member, g.amount) ORDER BY g.member, g.amount)
-                  FROM (SELECT json_extract(je.value, '$.member') AS member,
-                               ROUND(json_extract(je.value, '$.amount'), 2) AS amount
-                          FROM json_each(:shares) je) g)
+          category_id = (SELECT c.id FROM categories c WHERE c.name = TRIM(:category) COLLATE NOCASE
+                         ORDER BY c.name = TRIM(:category) DESC, c.id LIMIT 1)
+      WHERE id = :rowid
     params:
       - name: rowid
         type: integer
@@ -947,11 +884,39 @@ formulas:
           label_column: name
           value_column: name
           allow_new: true
+    attached_to: expenses-list
+
+  # Replaces the payer rows and the share rows of an expense, and sets its total to the sum of the payers.
+  # - The form opens filled from the row: the view carries both lists in its hidden payers and shares columns.
+  # - Both lists are required params, so a run with an empty list is refused before any statement runs. A
+  #   one-sided split would break the rule that the payers and the shares each sum to the total.
+  # - The action runs from the row menu, and from the Total, Paid by and Owed by cells, which name it.
+  - name: edit-split
+    label: Edit split
+    description: Replaces who paid and who owes for the selected expense, as {member, amount} rows. Both lists are needed, and each must sum to the same amount. The expense's total becomes the sum of the payers.
+    sql: |-
+      UPDATE expenses
+      SET total_amount = ROUND((SELECT SUM(json_extract(je.value, '$.amount')) FROM json_each(:payers) je), 2)
+      WHERE id = :rowid;
+
+      DELETE FROM expense_payers WHERE expense_id = :rowid;
+      DELETE FROM expense_shares WHERE expense_id = :rowid;
+
+      INSERT INTO expense_payers (expense_id, member_id, amount_paid)
+      SELECT :rowid, json_extract(je.value, '$.member'), ROUND(json_extract(je.value, '$.amount'), 2)
+      FROM json_each(:payers) je;
+
+      INSERT INTO expense_shares (expense_id, member_id, share_amount)
+      SELECT :rowid, json_extract(je.value, '$.member'), ROUND(json_extract(je.value, '$.amount'), 2)
+      FROM json_each(:shares) je
+    params:
+      - name: rowid
+        type: integer
+        source: selection-single
       - name: payers
         type: group
         source: prompt
-        optional: true
-        hint: the split is replaced only when shares is filled too; empty keeps the amounts
+        hint: who fronted money, and how much each
         fields:
           - name: member
             type: integer
@@ -966,8 +931,7 @@ formulas:
       - name: shares
         type: group
         source: prompt
-        optional: true
-        hint: filled together with payers — each member's share of the total
+        hint: who owes, and how much each
         fields:
           - name: member
             type: integer
@@ -1237,11 +1201,16 @@ skills:
 
       ## Editing an expense
 
-      `edit-expense` corrects a selected expense. Description, date and category always apply. The
-      split (the same `{member, amount}` shape as the custom split) is replaced only when **both**
-      `payers` and `shares` are provided — a one-sided fill changes no amounts, so the invariant
-      can't be half-broken; the total then derives from the payers' sum. Same invariant: verify
-      the shares sum to the payers' total after editing.
+      Two actions, one per kind of correction:
+
+      - `edit-expense` corrects the description, the date and the category of a selected expense. It
+        never touches the amount or the split.
+      - `edit-split` replaces who paid and who owes (the same `{member, amount}` shape as the custom
+        split), and sets the total to the payers' sum. It needs **both** `payers` and `shares`: a
+        run with one of them empty is refused, so the invariant can't be half-broken. Same
+        invariant: verify the shares sum to the payers' total after editing.
+
+      To change an expense's amount, run `edit-split` with the new amounts.
 
       ## Settling up
 
@@ -1292,8 +1261,9 @@ skills:
       `apply-all-due` does the same for every due bill in one run. A materialized expense carries
       its source in `expenses.recurring_id`. Nothing generates rows on its own — an overdue bill
       advances one interval per apply, so a bill that is two periods behind needs two applies.
-      `edit-recurring` corrects a bill (its payer/share templates follow the same both-or-nothing
-      replace as `edit-expense`, and an omitted `end_date` makes it open-ended again);
+      `edit-recurring` corrects a bill's description, cadence, dates and category (an omitted
+      `end_date` makes it open-ended again); `edit-recurring-split` replaces its payer and share
+      templates and its amount, with the same both-lists rule as `edit-split`;
       `stop-recurring` deactivates one — already materialized expenses stay, and reactivation is a
       direct `UPDATE recurring_expenses SET is_active = 1` if ever asked.
 

@@ -246,10 +246,10 @@ appointments).
 
 ### Columns
 
-`display.columns` assigns roles, formats, labels, and hidden flags, one entry per result column:
-`{column, role: 'title'|'body'|'check'|'group'|'day', format: 'markdown'|'date'|'number'|'boolean',
-label: 'Paid by', hidden: true}`; each entry needs a role, a format and/or a label, and `column` must be
-a result column of the view's SELECT.
+`display.columns` assigns roles, formats, labels, edit actions and hidden flags, one entry per result
+column: `{column, role: 'title'|'body'|'check'|'group'|'day', format: 'markdown'|'date'|'number'|'boolean',
+label: 'Paid by', edit: 'edit-split', hidden: true}`; each entry needs a role, a format, a label and/or an
+edit action, and `column` must be a result column of the view's SELECT.
 
 - Roles are checklist/cards/board/calendar-only (a table renders all columns): title everywhere, body
   on cards/board/calendar, check on a checklist, group on a board, day on a calendar.
@@ -263,9 +263,13 @@ a result column of the view's SELECT.
   label: 'Total'}`. At most 60 characters, on one line. Without it the app shows the name as words
   (`paid_by` reads "Paid by"), in views and forms alike, so a plain snake_case name needs no label, and a
   label beats a quoted alias in the SELECT: other formulas' params keep matching the column by its name.
+- `edit` names the attached action that edits this column's cell, by name or UUID (stored and returned
+  as a UUID), as in `{column: 'paid_by', edit: 'edit-split'}`. Table mode only, on a top-level view. The
+  action must already be in the row menu: the `edit` slot's action or a `row_actions` entry. See "A
+  column's own edit action" below.
 - `hidden: true` drops a column from the table grid but keeps it in the row data. Use it for a
-  machine-shaped column (e.g. a JSON array of `{member, amount}` objects) that seeds an edit slot's
-  group param without showing raw JSON in the grid. `hidden` is exclusive with role, format and label.
+  machine-shaped column (e.g. a JSON array of `{member, amount}` objects) that fills a form's group
+  param without showing raw JSON in the grid. `hidden` is exclusive with role, format, label and edit.
 
 ### Slots
 
@@ -280,7 +284,8 @@ Fixed slots (verb pinning follows the derived verb; delete > insert > update acr
 - `toggle`: any verb; `:rowid` + only optional extras; flips the check-role column on tap; may record
   the flip in another table (inserting on the way in, deleting that same row on the way back out).
 - `edit`: any verb; `:rowid` + at least one prompt/lookup param; a seeded form (see Seeding an edit
-  below), which may rewrite a row and its owned children in one action.
+  below). Keep it to the row's own columns: a rewrite of child rows gets its own action (see "A column's
+  own edit action").
 - `delete`: delete action; `:rowid` + only optional extras. Pinned to verb delete.
 - `detail`: a `:rowid` SELECT view rendered when a member opens a row.
 
@@ -320,17 +325,18 @@ In table mode the same matching makes cells editable in place. A column named li
 that holds ONE value (not a group, a `multiple`, a `multiline` or a `format: 'markdown'` param) is
 edited by clicking its cell, with the control the param gets in the form (a date picker, a lookup, an
 option list, a checkbox). Columns with no such param stay read-only, and the row's `…` menu still opens
-the whole form. Nothing is declared per column: the view's edit slot is the only wiring.
+the whole form. Nothing has to be declared per column: the view's edit slot is enough. A column can
+still name another action: see "A column's own edit action" below.
 
 Saving a cell runs the edit action ONCE, with every param seeded from the row as above and only the
 edited one replaced: one run, one undo. Two consequences when writing the action:
 
 - Every required param needs a value, from its same-named column or from a `default`: one left empty
   blocks the save of every cell.
-- Getting a row's own values back must change nothing. `SET col = :col` is naturally harmless; a rewrite
-  of owned child rows (DELETE then INSERT from a group param) is not, so guard it to run only when the
-  submitted rows differ from the stored ones. Unguarded, every cell save deletes and re-creates the
-  children, and fills the change history with it.
+- Getting a row's own values back must change nothing. `SET col = :col` is naturally harmless. A rewrite
+  of owned child rows (DELETE then INSERT from a group param) is not: placed in the edit action, it
+  would delete and re-create the children on every cell save, and fill the change history with it. Give
+  it its own action instead: see "A column's own edit action" below.
 
 The same matching makes the fields of a row's detail editable in place. It applies to a detail that shows
 its single row as a record: a detail view with no display config of its own. There, a field named like a
@@ -343,7 +349,52 @@ param of the edit action is edited where it stands:
 The edit action is the one in the edit slot of the view the detail was OPENED from, and the form is seeded
 from that view's row, not from the detail's. So the opening view must SELECT the column under the param's
 name too (a `hidden: true` column is enough): a field whose column is only in the detail stays read-only.
-Each save runs the edit action once, as for a cell, and the two consequences above apply.
+Each save runs the edit action once, as for a cell, and the two consequences above apply. A column's
+`edit` does not apply here: the fields of a record go through the edit slot's action only.
+
+### A column's own edit action
+
+A column of a table view can name the action that edits its cell:
+`{column: 'paid_by', edit: 'edit-split'}`. Use it when the `edit` slot's action is not the right one for
+that column:
+
+- the column shows child rows, and the action that rewrites them is a row action (a split between
+  members, the lines of an order);
+- the column's name matches no param of the edit action (a computed column), and a click should still
+  open a form;
+- one click should run an action that asks for nothing, such as flipping a status.
+
+What a click on the cell does depends on what the action asks for besides `:rowid`:
+
+- exactly ONE value that fits a cell: the cell is edited in place and saved through the action. The
+  param does not need the column's name. When the view has a column named like the param, the edit
+  starts from that column's value; otherwise it starts from the cell's value.
+- anything else (several params, a group, a `multiple`, a long text): the action's form opens, filled
+  from the row as any row action's form is.
+- nothing: the action runs at once.
+
+The action must be one the row menu already has: the `edit` slot's action or a `row_actions` entry. A
+column with no `edit` keeps the default of the section above: it saves through the `edit` slot when a
+param has its name.
+
+The pattern for a row with children: the `edit` slot's action writes the row's own columns
+(`SET col = :col`), a second action rewrites the child rows from its group params, and the columns that
+show those rows name the second action. Each save then runs only the SQL for what was edited:
+
+```
+edit-expense   UPDATE expenses SET description = :description, date = :date WHERE id = :rowid
+edit-split     DELETE FROM expense_shares WHERE expense_id = :rowid;
+               INSERT INTO expense_shares (expense_id, member_id, amount)
+               SELECT :rowid, json_extract(je.value, '$.member'), json_extract(je.value, '$.amount')
+               FROM json_each(:shares) je
+
+display: {mode: 'table',
+          columns: [{column: 'shares', hidden: true}, {column: 'owed_by', edit: 'edit-split'}],
+          slots: {edit: 'edit-expense', row_actions: ['edit-split']}}
+```
+
+A required group param refuses a run with no row, so `edit-split` needs no check of its own for an empty
+list.
 
 ### Reorder slot (drag-to-reorder)
 

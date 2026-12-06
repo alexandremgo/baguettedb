@@ -2076,3 +2076,151 @@ func TestFormulasDisplay_REST_CalendarWindow(t *testing.T) {
 		}
 	}
 }
+
+// createBasketFixture creates a table view of the groceries with three attached actions, and returns the ids of the
+// two that edit a row:
+//
+//   - edit-grocery renames the item;
+//   - edit-notes rewrites the notes;
+//   - delete-grocery deletes the row.
+func createBasketFixture(t *testing.T, router http.Handler, bdbID, userID string) (editID, editNotesID string) {
+	t.Helper()
+	view := createFormulaAPI(t, router, bdbID, userID, map[string]any{
+		"name":        "basket",
+		"description": "What is in the basket.",
+		"sql":         "SELECT id AS rowid, item, notes, bought FROM groceries",
+	})
+	rowID := map[string]any{"name": "rowid", "type": "integer", "source": "selection-single"}
+	edit := createFormulaAPI(t, router, bdbID, userID, map[string]any{
+		"name":                   "edit-grocery",
+		"description":            "Renames a grocery item.",
+		"sql":                    "UPDATE groceries SET item = :item WHERE id = :rowid",
+		"params":                 []map[string]any{rowID, {"name": "item", "type": "text", "source": "prompt"}},
+		"attached_to_formula_id": view["id"],
+	})
+	editNotes := createFormulaAPI(t, router, bdbID, userID, map[string]any{
+		"name":        "edit-notes",
+		"description": "Rewrites the notes of a grocery item.",
+		"sql":         "UPDATE groceries SET notes = :notes WHERE id = :rowid",
+		"params": []map[string]any{
+			rowID, {"name": "notes", "type": "text", "source": "prompt", "optional": true, "multiline": true},
+		},
+		"attached_to_formula_id": view["id"],
+	})
+	createFormulaAPI(t, router, bdbID, userID, map[string]any{
+		"name":                   "delete-grocery",
+		"description":            "Removes a grocery item.",
+		"sql":                    "DELETE FROM groceries WHERE id = :rowid",
+		"params":                 []map[string]any{rowID},
+		"attached_to_formula_id": view["id"],
+	})
+	return edit["id"].(string), editNotes["id"].(string)
+}
+
+// basketSlots is the row menu of the basket view: its edit and delete slots, and edit-notes as a row action.
+func basketSlots() map[string]any {
+	return map[string]any{"edit": "edit-grocery", "delete": "delete-grocery", "row_actions": []string{"edit-notes"}}
+}
+
+// TestFormulasDisplay_REST_ColumnEditAction checks the edit action of a display column:
+//
+//   - a column can name the edit slot's action or a row action, by name;
+//   - the answer and a later read give the action's UUID;
+//   - the action cannot be deleted while the display holds it;
+//   - the action cannot leave the row menu while a column still names it.
+func TestFormulasDisplay_REST_ColumnEditAction(t *testing.T) {
+	truncateAll(t)
+	router := setupRouter(t)
+	userID := uuid.New().String()
+	bdbID := uuid.New().String()
+
+	createGroceriesTable(t, router, bdbID, userID)
+	editID, editNotesID := createBasketFixture(t, router, bdbID, userID)
+
+	columns := []map[string]any{
+		{"column": "notes", "edit": "edit-notes"},
+		{"column": "item", "label": "Ingredient", "edit": "edit-grocery"},
+	}
+	status, updated := testutil.DoRequest(t, router, http.MethodPut, formulasPath(bdbID, "basket"),
+		userToken(t, userID),
+		map[string]any{"display": map[string]any{"mode": "table", "columns": columns, "slots": basketSlots()}})
+	if status != http.StatusOK {
+		t.Fatalf("set display status = %d, want 200, body: %v", status, updated)
+	}
+	status, fetched := testutil.DoRequest(t, router, http.MethodGet,
+		formulasPath(bdbID, "basket"), userToken(t, userID), nil)
+	if status != http.StatusOK {
+		t.Fatalf("get status = %d, want 200, body: %v", status, fetched)
+	}
+	for name, resp := range map[string]map[string]any{"update": updated, "get": fetched} {
+		display := displayOf(t, resp)
+		if got := displayColumnEntry(display, "notes")["edit"]; got != editNotesID {
+			t.Errorf("%s: notes edit = %v, want %s (the UUID of edit-notes)", name, got, editNotesID)
+		}
+		item := displayColumnEntry(display, "item")
+		if item["edit"] != editID || item["label"] != "Ingredient" {
+			t.Errorf("%s: item = %v, want edit %s and label Ingredient", name, item, editID)
+		}
+	}
+
+	status, resp := testutil.DoRequest(t, router, http.MethodDelete, formulasPath(bdbID, "edit-notes"),
+		userToken(t, userID), nil)
+	if status != http.StatusBadRequest {
+		t.Errorf("delete of the column's action status = %d, want 400, body: %v", status, resp)
+	}
+
+	status, resp = testutil.DoRequest(t, router, http.MethodPut, formulasPath(bdbID, "basket"),
+		userToken(t, userID),
+		map[string]any{"display": map[string]any{"mode": "table", "columns": columns,
+			"slots": map[string]any{"edit": "edit-grocery", "delete": "delete-grocery"}}})
+	if status != http.StatusBadRequest {
+		t.Fatalf("display without the row action status = %d, want 400, body: %v", status, resp)
+	}
+	if msg, _ := resp["error"].(string); !strings.Contains(msg, `column "notes"`) {
+		t.Errorf("error = %q, want a message naming the column", msg)
+	}
+}
+
+// TestFormulasDisplay_REST_ColumnEditRejections checks the refusals of a column's edit action: a name that no
+// attached formula has, an action outside the row menu, a hidden column, and a mode other than table.
+func TestFormulasDisplay_REST_ColumnEditRejections(t *testing.T) {
+	truncateAll(t)
+	router := setupRouter(t)
+	userID := uuid.New().String()
+	bdbID := uuid.New().String()
+
+	createGroceriesTable(t, router, bdbID, userID)
+	createBasketFixture(t, router, bdbID, userID)
+
+	table := func(column map[string]any) map[string]any {
+		return map[string]any{"mode": "table", "columns": []map[string]any{column}, "slots": basketSlots()}
+	}
+	tests := []struct {
+		name    string
+		display map[string]any
+	}{
+		{"a name that no attached formula has", table(map[string]any{"column": "notes", "edit": "edit-oven"})},
+		{"an action outside the row menu", table(map[string]any{"column": "notes", "edit": "delete-grocery"})},
+		{"on a hidden column", table(map[string]any{"column": "notes", "hidden": true, "edit": "edit-notes"})},
+		{"outside table mode", map[string]any{
+			"mode": "cards",
+			"columns": []map[string]any{
+				{"column": "item", "role": "title"},
+				{"column": "notes", "role": "body", "edit": "edit-notes"},
+			},
+			"slots": basketSlots(),
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			status, resp := testutil.DoRequest(t, router, http.MethodPut, formulasPath(bdbID, "basket"),
+				userToken(t, userID), map[string]any{"display": tt.display})
+			if status != http.StatusBadRequest {
+				t.Fatalf("status = %d, want 400, body: %v", status, resp)
+			}
+			if msg, _ := resp["error"].(string); !strings.Contains(msg, `column "notes"`) {
+				t.Errorf("error = %q, want a message naming the column", msg)
+			}
+		})
+	}
+}
