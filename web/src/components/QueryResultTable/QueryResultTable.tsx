@@ -49,8 +49,14 @@ interface QueryResultTableProps {
    *  hideRowIdColumn, but driven by a view's display config (e.g. a machine column seeding an edit
    *  slot's group param). Cells are skipped by name; indices stay intact. */
   hiddenColumnNames?: Set<string>;
-  /** Renders a cell in place of the default value rendering; returning undefined keeps the default. */
-  cellOverride?: (row: Value[], colIndex: number, columnName: string) => ReactNode | undefined;
+  /** Renders a cell in place of the default value rendering; returning undefined keeps the default. `usual`
+   *  returns that default rendering, for an override that wraps it. */
+  cellOverride?: (
+    row: Value[],
+    colIndex: number,
+    columnName: string,
+    usual: () => ReactNode,
+  ) => ReactNode | undefined;
   /** Shows the result as a view made for reading: each column under its label, its values in its format, and an
    *  empty cell for NULL. Without it the grid shows the data as stored, column names and NULL included. */
   presentation?: ColumnPresentation;
@@ -116,27 +122,27 @@ export function QueryResultTable({
         ),
         align: numeric ? ("right" as const) : undefined,
         render: (row: Value[]) => {
-          const override = cellOverride?.(row, colIndex, col.name);
-          if (override !== undefined) {
-            return override;
-          }
-          const cell = row[colIndex];
-          if (!cell || isNullValue(cell.value)) {
-            return presentation ? null : <span className={styles.null}>NULL</span>;
-          }
-          const structured = parseStructuredValue(cell.value);
-          if (structured) {
-            return <StructuredCell value={structured} />;
-          }
-          const shown = showValue(cell.value, format);
-          if (shown.kind === "mark") {
-            return <YesNoMark yes={shown.yes} />;
-          }
-          return (
-            <TruncatedCell maxLength={50} copyable>
-              {presentation ? shown.text : formatCellValue(cell.value)}
-            </TruncatedCell>
-          );
+          const usual = (): ReactNode => {
+            const cell = row[colIndex];
+            if (!cell || isNullValue(cell.value)) {
+              return presentation ? null : <span className={styles.null}>NULL</span>;
+            }
+            const structured = parseStructuredValue(cell.value);
+            if (structured) {
+              return <StructuredCell value={structured} />;
+            }
+            const shown = showValue(cell.value, format);
+            if (shown.kind === "mark") {
+              return <YesNoMark yes={shown.yes} />;
+            }
+            return (
+              <TruncatedCell maxLength={50} copyable>
+                {presentation ? shown.text : formatCellValue(cell.value)}
+              </TruncatedCell>
+            );
+          };
+          const override = cellOverride?.(row, colIndex, col.name, usual);
+          return override !== undefined ? override : usual();
         },
       };
     });

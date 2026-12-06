@@ -1,7 +1,8 @@
 /** The rules of editing a table view's cells in place, as plain functions of an edit action's params and a row's
  *  values: which columns edit, how each kind of value is committed, and what a cell's save sends. */
 
-import type { Formula, FormulaParam } from "../../api/formulas";
+import type { Formula, FormulaDisplay, FormulaParam } from "../../api/formulas";
+import { promptParamsOf } from "./actions";
 import { buildRunParams, defaultFields, isLongTextParam, missingVisibleRequired, seedFieldsFromRow } from "./params";
 
 /** Whether a param edits in a cell: one scalar value. A group, a multi-select and long text need the dialog. */
@@ -19,6 +20,54 @@ export function isPick(param: FormulaParam): boolean {
  *  the same control typed into is not until the user says so. */
 export function hasPicker(param: FormulaParam): boolean {
   return !isPick(param) && (param.type === "date" || param.type === "datetime" || param.type === "time");
+}
+
+/**
+ * How one column of a table view is edited:
+ *
+ * - `cell`: in the cell, as the value of `param`, saved through `action`.
+ * - `form`: a click on the cell runs `action`, in its form when it asks for values.
+ */
+export type CellEdit = { kind: "cell"; action: Formula; param: FormulaParam } | { kind: "form"; action: Formula };
+
+/**
+ * Returns how each column of a table view is edited, by column name. A column that is not edited has no entry.
+ *
+ * - A column whose display entry names an action is edited through that action. When the action asks for exactly
+ *   one value and that value fits a cell, the column is edited in the cell. Otherwise it is a `form` column.
+ * - Any other column is edited in the cell through `editAction`, when that action has a param with the column's
+ *   name that fits a cell.
+ *
+ * `rowActions` are the view's row actions. A column can only name `editAction` or one of them.
+ */
+export function cellEdits(
+  columnNames: string[],
+  display: FormulaDisplay | null | undefined,
+  editAction: Formula | undefined,
+  rowActions: Formula[],
+): Map<string, CellEdit> {
+  const named = new Map((display?.columns ?? []).filter((c) => c.edit && !c.hidden).map((c) => [c.column, c.edit]));
+  const actions = editAction ? [editAction, ...rowActions] : rowActions;
+  const slotParams = new Map((editAction ? promptParamsOf(editAction) : []).filter(editsInCell).map((p) => [p.name, p]));
+
+  const edits = new Map<string, CellEdit>();
+  for (const column of columnNames) {
+    if (named.has(column)) {
+      const action = actions.find((a) => a.id === named.get(column));
+      if (!action) continue;
+      const params = promptParamsOf(action);
+      edits.set(
+        column,
+        params.length === 1 && editsInCell(params[0])
+          ? { kind: "cell", action, param: params[0] }
+          : { kind: "form", action },
+      );
+      continue;
+    }
+    const param = slotParams.get(column);
+    if (param && editAction) edits.set(column, { kind: "cell", action: editAction, param });
+  }
+  return edits;
 }
 
 /** Identifies one cell of a view: a row and the column it is in. */

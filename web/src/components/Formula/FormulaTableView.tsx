@@ -14,7 +14,8 @@ import { columnPresentation } from "../../utils/columnDisplay";
 import { Button } from "../Button";
 import { QueryResultTable, type RowSelection } from "../QueryResultTable";
 import { promptParamsOf } from "./actions";
-import { editsInCell } from "./cells";
+import { cellEdits } from "./cells";
+import { FormCell } from "./FormCell";
 import { InlineCell } from "./InlineCell";
 import { quickAddParams } from "./params";
 import { QuickAddForm } from "./QuickAddForm";
@@ -75,21 +76,29 @@ export function FormulaTableView({
 
   const indexOfRow = (list: Value[][], rowId: number) => list.findIndex((row) => row[rowIdColumn]?.value === rowId);
 
-  // A column edits in place when the edit action has a same-named param holding one scalar value: the cell
-  // then writes through that param, with every other param seeded from the row as the edit dialog seeds them.
-  const editAction = slot.editAction;
+  // How each column is edited. A column edits through the action its display entry names, or else through the
+  // view's edit action when that action has a param with the column's name.
+  const rowActionRefs = formula.display?.slots?.row_actions ?? [];
+  const rowActions = canWrite ? attached.filter((f) => rowActionRefs.includes(f.id)) : [];
+  const edits =
+    rowIdColumn >= 0
+      ? cellEdits(
+          columns.map((c) => c.name),
+          formula.display,
+          slot.editAction,
+          rowActions,
+        )
+      : new Map();
   const writes = useCellWrites({
     bdbId,
     run: slot.run,
-    editAction,
-    selection: (rowId) => (editAction ? slot.selectionFor(editAction, rowId) : {}),
+    selection: slot.selectionFor,
     labelFor: presentation.label,
     loadedAt,
     onSent: (rowId) => setWatched({ rowId, index: indexOfRow(rows, rowId), settled: false }),
     onSaved: (rowId) => setWatched((row) => (row?.rowId === rowId ? { ...row, settled: true } : row)),
     onRefused: () => setWatched(null),
   });
-  const cellParams = new Map(writes.editParams.filter(editsInCell).map((p) => [p.name, p]));
 
   // A save makes the view load again; a saved row found at another place in that load gets pointed out.
   const [seenLoadedAt, setSeenLoadedAt] = useState(loadedAt);
@@ -142,14 +151,26 @@ export function FormulaTableView({
         hiddenColumnNames={hiddenColumns(formula.display)}
         presentation={presentation}
         highlightedRowId={movedRowId ?? undefined}
-        editableColumnNames={rowIdColumn >= 0 ? new Set(cellParams.keys()) : undefined}
+        editableColumnNames={edits.size > 0 ? new Set(edits.keys()) : undefined}
         selection={selection}
         cellOverride={
-          rowIdColumn >= 0 && cellParams.size > 0
-            ? (row, colIndex, columnName) => {
-                const param = cellParams.get(columnName);
+          edits.size > 0
+            ? (row, colIndex, columnName, usual) => {
+                const edit = edits.get(columnName);
                 const rowId = row[rowIdColumn]?.value;
-                if (!param || typeof rowId !== "number") return undefined;
+                if (!edit || typeof rowId !== "number") return undefined;
+                const values = valuesOf(row);
+                if (edit.kind === "form") {
+                  return (
+                    <FormCell
+                      label={presentation.label(columnName)}
+                      onOpen={() => slot.runRowAction(edit.action, rowId, values)}
+                    >
+                      {usual()}
+                    </FormCell>
+                  );
+                }
+                const { action, param } = edit;
                 return (
                   <InlineCell
                     bdbId={bdbId}
@@ -157,10 +178,12 @@ export function FormulaTableView({
                     label={presentation.label(columnName)}
                     format={presentation.format(columnName)}
                     value={row[colIndex]?.value ?? null}
+                    // The column can show something else than the param's value, when the two have different names.
+                    editValue={param.name in values ? values[param.name] : undefined}
                     rowId={rowId}
                     pendingRaw={writes.pendingRaw(rowId, columnName)}
                     failure={writes.failure(rowId, columnName)}
-                    onCommit={(raw) => writes.commit(rowId, valuesOf(row), param, raw)}
+                    onCommit={(raw) => writes.commit(rowId, values, { action, param, column: columnName }, raw)}
                     onDismissFailure={() => writes.dismissFailure(rowId, columnName)}
                   />
                 );

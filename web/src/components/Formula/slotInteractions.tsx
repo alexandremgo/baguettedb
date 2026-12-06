@@ -79,6 +79,9 @@ export function useSlotInteractions({
   // edit, delete, or detail formula named there placing that built-in entry. An attached action
   // named nowhere in the display renders nothing.
   const rowMenuRefs = slots.row_actions ?? [];
+  // The actions that edit a row: the edit slot's action, and each action that a column names as its edit action.
+  const editRefs = new Set([slots.edit, ...(formula.display?.columns ?? []).map((c) => c.edit)]);
+  const warnsAsDelete = (action: Formula) => !editRefs.has(action.id) && isDestructive(action);
 
   // The action whose param/confirm dialog is open, with the rowid it targets (null for add) and
   // the option-select params the seed pre-filled, whose blank entry the dialog drops.
@@ -144,6 +147,20 @@ export function useSlotInteractions({
     );
   }
 
+  /** Whether an action opens a dialog before it runs: it asks for values, or it deletes. */
+  function needsDialog(action: Formula): boolean {
+    return promptParamsOf(action).length > 0 || warnsAsDelete(action);
+  }
+
+  /** Runs an action on a row: in its dialog, filled from the row's values, when it needs one; at once otherwise. */
+  function runRowAction(action: Formula, rowId: number, values: Record<string, unknown>) {
+    if (needsDialog(action)) {
+      openDialog(action, rowId, values);
+    } else {
+      run.mutate({ ref: action.id, data: { params: selectionFor(action, rowId) } });
+    }
+  }
+
   function openDialog(
     action: Formula,
     rowId: number | null,
@@ -179,11 +196,11 @@ export function useSlotInteractions({
         })
         .map((p) => p.name),
     );
-    // An edit-slot action is treated as a correction, not a removal, so it skips the delete confirm
-    // and undo warning even when it rewrites owned children and so derives verb `delete`. This keys
-    // on slot placement, not the SQL — an edit could be authored to genuinely delete; the delete slot
-    // and delete-verb row actions are where that intent belongs, and they keep the warning.
-    const destructive = action.id !== editAction?.id && isDestructive(action);
+    // An action that edits a row is a correction, not a removal. It skips the delete confirm and the undo
+    // warning, even when it rewrites child rows and so has the verb `delete`. This depends on where the display
+    // places the action, not on its SQL: an edit could be written to really delete. The delete slot and the other
+    // delete-verb row actions are where that belongs, and they keep the warning.
+    const destructive = warnsAsDelete(action);
     setDialog({ action, rowId, destructive, seededSelects, draft: dialogDraft });
   }
 
@@ -324,18 +341,10 @@ export function useSlotInteractions({
       }
       const action = canWrite ? bySlot(ref) : undefined;
       if (!action) continue;
-      const needsDialog =
-        promptParamsOf(action).length > 0 || isDestructive(action);
       items.push({
-        label: needsDialog ? `${formulaTitle(action)}…` : formulaTitle(action),
-        destructive: isDestructive(action),
-        onSelect: () =>
-          needsDialog
-            ? openDialog(action, rowId, rowValues(row))
-            : run.mutate({
-                ref: action.id,
-                data: { params: selectionFor(action, rowId) },
-              }),
+        label: needsDialog(action) ? `${formulaTitle(action)}…` : formulaTitle(action),
+        destructive: warnsAsDelete(action),
+        onSelect: () => runRowAction(action, rowId, rowValues(row)),
       });
     }
     // Built-ins the list left unplaced trail it as their own group.
@@ -507,6 +516,7 @@ export function useSlotInteractions({
     selectionFor,
     menuItemsFor,
     openDialog,
+    runRowAction,
     labelFor,
     dialogOpen: dialog !== null,
     dialogNode,

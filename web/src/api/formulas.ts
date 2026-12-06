@@ -140,6 +140,9 @@ export interface DisplayColumn {
   format?: "markdown" | "date" | "number" | "boolean";
   /** Shown in place of the column's name: a table header, a record's field name. */
   label?: string;
+  /** Table mode: the id of the attached action that edits this column's cell. It is the edit slot's action or
+   *  one of the row actions. Absent, the cell is edited through the edit slot when a param has the column's name. */
+  edit?: string;
   /** Dropped from the table grid but kept in the row data — e.g. a machine column seeding an edit
    *  slot's group param. Exclusive with role/format. */
   hidden?: boolean;
