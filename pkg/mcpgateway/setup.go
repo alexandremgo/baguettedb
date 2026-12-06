@@ -154,8 +154,7 @@ func SetupHTTP(
 }
 
 // newBackendHTTPClient returns the HTTP client the gateway calls a backend with. It never follows a redirect: the
-// headers it sends carry the internal API secret and the caller's token, which a redirect would hand to another host,
-// as mcp-go's default client does (GO-2026-6911).
+// headers it sends carry the internal API secret and the caller's token, which a redirect would hand to another host.
 func newBackendHTTPClient() *http.Client {
 	return &http.Client{
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
