@@ -599,6 +599,7 @@ type formulaDisplayColumnDTO struct {
 	Role   string `json:"role,omitempty"`
 	Format string `json:"format,omitempty"`
 	Label  string `json:"label,omitempty"`
+	Edit   string `json:"edit,omitempty"`
 	Hidden bool   `json:"hidden,omitempty"`
 }
 
@@ -745,7 +746,8 @@ func toDisplayResponse(d *domain.FormulaDisplay) *formulaDisplayDTO {
 	out := &formulaDisplayDTO{Mode: string(d.Mode)}
 	for _, c := range d.Columns {
 		out.Columns = append(out.Columns, formulaDisplayColumnDTO{
-			Column: c.Column, Role: string(c.Role), Format: string(c.Format), Label: c.Label, Hidden: c.Hidden,
+			Column: c.Column, Role: string(c.Role), Format: string(c.Format), Label: c.Label, Edit: c.Edit,
+			Hidden: c.Hidden,
 		})
 	}
 	if !d.Slots.IsEmpty() {

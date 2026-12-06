@@ -860,6 +860,9 @@ func (s *FormulaService) fetchAttachedFormulas(
 // checks the slot's required action shape, returning the display with slot refs normalized to
 // formula UUIDs so a later rename never breaks a slot. viewAttached marks a display carried by a
 // row-detail view, which flips the add slot's parent-row binding rule.
+//
+// A column's edit ref is resolved the same way: it becomes the action's UUID. The action must be the
+// edit slot's action or a row_actions entry.
 func resolveDisplaySlots(
 	display domain.FormulaDisplay, attached []*domain.Formula, viewAttached bool,
 ) (domain.FormulaDisplay, error) {
@@ -899,6 +902,24 @@ func resolveDisplaySlots(
 		seen[action.ID] = slot
 		normalized.Slots.Set(slot, action.ID.String())
 	}
+
+	normalized.Columns = slices.Clone(display.Columns)
+	for i, c := range display.Columns {
+		if c.Edit == "" {
+			continue
+		}
+		action, ok := findAttachedFormula(attached, c.Edit)
+		if !ok {
+			return display, fmt.Errorf("%w: column %q: no formula %q is attached to this view",
+				domain.ErrFormulaDisplayInvalid, c.Column, c.Edit)
+		}
+		if slot := seen[action.ID]; slot != domain.DisplaySlotEdit && slot != domain.DisplaySlotRowActions {
+			return display, fmt.Errorf("%w: column %q: formula %q is not in the row menu: add it to row_actions first",
+				domain.ErrFormulaDisplayInvalid, c.Column, action.Name)
+		}
+		normalized.Columns[i].Edit = action.ID.String()
+	}
+
 	return normalized, nil
 }
 
@@ -1232,6 +1253,7 @@ type storedDisplayColumn struct {
 	Role   string `json:"role,omitempty"`
 	Format string `json:"format,omitempty"`
 	Label  string `json:"label,omitempty"`
+	Edit   string `json:"edit,omitempty"`
 	Hidden bool   `json:"hidden,omitempty"`
 }
 
@@ -1257,7 +1279,8 @@ func marshalDisplayArg(d *domain.FormulaDisplay) (domain.TypedValue, error) {
 	sd := storedDisplay{Mode: string(d.Mode)}
 	for _, c := range d.Columns {
 		sd.Columns = append(sd.Columns, storedDisplayColumn{
-			Column: c.Column, Role: string(c.Role), Format: string(c.Format), Label: c.Label, Hidden: c.Hidden,
+			Column: c.Column, Role: string(c.Role), Format: string(c.Format), Label: c.Label, Edit: c.Edit,
+			Hidden: c.Hidden,
 		})
 	}
 	if !d.Slots.IsEmpty() {
@@ -1295,7 +1318,7 @@ func unmarshalDisplay(s string) (*domain.FormulaDisplay, error) {
 	for _, c := range sd.Columns {
 		d.Columns = append(d.Columns, domain.FormulaDisplayColumn{
 			Column: c.Column, Role: domain.DisplayColumnRole(c.Role),
-			Format: domain.DisplayColumnFormat(c.Format), Label: c.Label, Hidden: c.Hidden,
+			Format: domain.DisplayColumnFormat(c.Format), Label: c.Label, Edit: c.Edit, Hidden: c.Hidden,
 		})
 	}
 	// Configs stored before per-column entries carried flat role fields; normalize them on read so

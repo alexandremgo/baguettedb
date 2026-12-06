@@ -232,6 +232,7 @@ type FormulaDisplayColumn struct {
 	Role   string `json:"role,omitempty"`
 	Format string `json:"format,omitempty"`
 	Label  string `json:"label,omitempty"`
+	Edit   string `json:"edit,omitempty"`
 	Hidden bool   `json:"hidden,omitempty"`
 }
 
@@ -267,7 +268,7 @@ func (d *FormulaDisplay) ToDomain() *domain.FormulaDisplay {
 	for _, c := range d.Columns {
 		out.Columns = append(out.Columns, domain.FormulaDisplayColumn{
 			Column: c.Column, Role: domain.DisplayColumnRole(c.Role),
-			Format: domain.DisplayColumnFormat(c.Format), Label: c.Label, Hidden: c.Hidden,
+			Format: domain.DisplayColumnFormat(c.Format), Label: c.Label, Edit: c.Edit, Hidden: c.Hidden,
 		})
 	}
 	if d.Slots != nil {

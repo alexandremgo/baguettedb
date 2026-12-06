@@ -186,8 +186,8 @@ func formulaDisplayProperties() map[string]any {
 		},
 		"columns": map[string]any{
 			"type": "array",
-			"description": "Per-column presentation, one entry per result column: a role, a format and/or a " +
-				"label, or hidden.",
+			"description": "Per-column presentation, one entry per result column: a role, a format, a label " +
+				"and/or an edit action, or hidden.",
 			"items": map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -207,6 +207,13 @@ func formulaDisplayProperties() map[string]any {
 					"label": map[string]any{
 						"type":        "string",
 						"description": "Shown in place of the column's name (a table header, a record's field name).",
+					},
+					"edit": map[string]any{
+						"type": "string",
+						"description": "Table mode: the attached action that edits this column's cell, by name or " +
+							"UUID. It must be the edit slot's action or a row_actions entry. One value is edited " +
+							"in the cell and saved through it; anything else opens its form, filled from the row. " +
+							"Without it a cell saves through the edit slot when a param has the column's name.",
 					},
 					"hidden": map[string]any{"type": "boolean"},
 				},

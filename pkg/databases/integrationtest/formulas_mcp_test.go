@@ -1420,3 +1420,60 @@ func TestMCP_Formula_CalendarWindow(t *testing.T) {
 		t.Errorf("error = %q, want it to say the kinds never mix", text)
 	}
 }
+
+// TestMCP_Formula_ColumnEditAction checks the edit action of a display column over MCP: update_formula takes it by
+// name and answers with the action's UUID, get_formula reads it back, and an action outside the row menu is refused.
+func TestMCP_Formula_ColumnEditAction(t *testing.T) {
+	truncateAll(t)
+	userID := uuid.New().String()
+	bdbID := uuid.New().String()
+	c := setupMCPClient(t, userID)
+
+	callTool(t, c, "execute_schema", map[string]any{
+		"bdb_id": bdbID,
+		"sql":    "CREATE TABLE loaves (id INTEGER PRIMARY KEY, name TEXT, recipe TEXT)",
+	})
+	view := callFormulaTool(t, c, "create_formula", map[string]any{
+		"bdb_id":      bdbID,
+		"name":        "loaf-list",
+		"description": "Every loaf with its recipe.",
+		"sql":         "SELECT id AS rowid, name, recipe FROM loaves",
+	})
+	rowID := map[string]any{"name": "rowid", "type": "integer", "source": "selection-single"}
+	editRecipe := callFormulaTool(t, c, "create_formula", map[string]any{
+		"bdb_id":      bdbID,
+		"name":        "edit-recipe",
+		"description": "Rewrites the recipe of a loaf.",
+		"sql":         "UPDATE loaves SET recipe = :recipe WHERE id = :rowid",
+		"params": []map[string]any{
+			rowID, {"name": "recipe", "type": "text", "source": "prompt", "optional": true, "multiline": true},
+		},
+		"attached_to_formula_id": view["id"],
+	})
+
+	display := func(slots map[string]any) map[string]any {
+		return map[string]any{
+			"mode":    "table",
+			"columns": []map[string]any{{"column": "recipe", "edit": "edit-recipe"}},
+			"slots":   slots,
+		}
+	}
+	updated := callFormulaTool(t, c, "update_formula", map[string]any{
+		"bdb_id": bdbID, "ref": "loaf-list",
+		"display": display(map[string]any{"row_actions": []string{"edit-recipe"}}),
+	})
+	fetched := callFormulaTool(t, c, "get_formula", map[string]any{"bdb_id": bdbID, "ref": "loaf-list"})
+	for name, formula := range map[string]map[string]any{"update_formula": updated, "get_formula": fetched} {
+		got, _ := formula["display"].(map[string]any)
+		if edit := displayColumnEntry(got, "recipe")["edit"]; edit != editRecipe["id"] {
+			t.Errorf("%s: recipe edit = %v, want %v (the UUID of edit-recipe)", name, edit, editRecipe["id"])
+		}
+	}
+
+	result := callTool(t, c, "update_formula", map[string]any{
+		"bdb_id": bdbID, "ref": "loaf-list", "display": display(map[string]any{}),
+	})
+	if !result.IsError {
+		t.Fatal("update_formula with the action outside the row menu: expected an error result")
+	}
+}

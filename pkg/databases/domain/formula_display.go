@@ -314,14 +314,19 @@ var DisplayColumnFormats = []DisplayColumnFormat{
 // Label is the text shown for the column where its name would show (a table header, a record's field name); ""
 // keeps the name.
 //
+// Edit is the attached action that edits this column's cell in a table. When it is "", the cell uses the view's edit
+// slot. The action must already be in the view's row menu: it is the edit slot's action or a row_actions entry. It is
+// stored as the action's UUID.
+//
 // A hidden column is dropped from the table grid but stays in the row data, so it can carry machine-shaped values
 // (e.g. a JSON array seeding a group param's edit dialog) without cluttering the display. Hidden is exclusive with
-// role, format and label — a column that renders can't be hidden.
+// role, format, label and edit — a column that renders can't be hidden.
 type FormulaDisplayColumn struct {
 	Column string
 	Role   DisplayColumnRole
 	Format DisplayColumnFormat
 	Label  string
+	Edit   string
 	Hidden bool
 }
 
@@ -402,7 +407,7 @@ func ValidateFormulaDisplay(d FormulaDisplay, resultColumns []string, viewParams
 			}
 		}
 	}
-	if err := validateDisplayColumns(d, resultColumns); err != nil {
+	if err := validateDisplayColumns(d, resultColumns, attached); err != nil {
 		return err
 	}
 	if d.Mode == DisplayModeTable {
@@ -523,9 +528,12 @@ func validateFixedWindow(w FormulaDisplayWindow) error {
 //     cards/board/calendar; check checklist-only; group board-only; day calendar-only. A table
 //     renders all non-hidden columns and assigns no roles.
 //   - format and label: valid in any mode. A label follows the rule of a formula's label.
-//   - hidden: exclusive with role, format and label — the column is dropped from the grid but kept in the
+//   - edit: only in table mode, and only on a top-level view. A column can declare edit and nothing else.
+//   - hidden: exclusive with role, format, label and edit — the column is dropped from the grid but kept in the
 //     row data.
-func validateDisplayColumns(d FormulaDisplay, resultColumns []string) error {
+//
+// attached is true when the config belongs to a row-detail view. The table of a row-detail view has no cell editing.
+func validateDisplayColumns(d FormulaDisplay, resultColumns []string, attached bool) error {
 	seenCols := make(map[string]struct{}, len(d.Columns))
 	seenRoles := make(map[DisplayColumnRole]struct{}, len(d.Columns))
 	for _, c := range d.Columns {
@@ -549,11 +557,19 @@ func validateDisplayColumns(d FormulaDisplay, resultColumns []string) error {
 				return fmt.Errorf("%w: hidden column %q must not carry a label — it does not render",
 					ErrFormulaDisplayInvalid, c.Column)
 			}
+			if c.Edit != "" {
+				return fmt.Errorf("%w: hidden column %q must not name an edit action — it has no cell to edit",
+					ErrFormulaDisplayInvalid, c.Column)
+			}
 			continue
 		}
-		if c.Role == "" && c.Format == "" && c.Label == "" {
-			return fmt.Errorf("%w: column %q declares neither a role, a format, a label, nor hidden",
+		if c.Role == "" && c.Format == "" && c.Label == "" && c.Edit == "" {
+			return fmt.Errorf("%w: column %q declares neither a role, a format, a label, an edit action, nor hidden",
 				ErrFormulaDisplayInvalid, c.Column)
+		}
+		if c.Edit != "" && (d.Mode != DisplayModeTable || attached) {
+			return fmt.Errorf("%w: column %q names an edit action, which requires %s mode on a top-level view — "+
+				"cells are edited only there", ErrFormulaDisplayInvalid, c.Column, DisplayModeTable)
 		}
 		if violation := labelViolation(c.Label); violation != "" {
 			return fmt.Errorf("%w: column %q: %s", ErrFormulaDisplayInvalid, c.Column, violation)
