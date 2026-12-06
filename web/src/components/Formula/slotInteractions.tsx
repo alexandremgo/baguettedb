@@ -119,6 +119,17 @@ export function useSlotInteractions({
     return selectionParams(action, rowId, parentRowId);
   }
 
+  /** Shows a toast for a run that wrote a batch of changes, with an Undo button that reverts that batch. */
+  function toastWithUndo(message: string, batchId: string) {
+    toast(message, "success", 6000, {
+      label: "Undo",
+      onClick: () =>
+        revert.mutate(batchId, {
+          onError: (err) => toast(err instanceof Error ? err.message : "Undo failed", "error"),
+        }),
+    });
+  }
+
   function runDelete(rowId: number) {
     run.mutate(
       {
@@ -127,21 +138,8 @@ export function useSlotInteractions({
       },
       {
         onSuccess: (res) => {
-          const batchId = res.batch_id;
-          toast("Item deleted", "success", 6000, {
-            label: "Undo",
-            onClick: () => {
-              if (batchId) {
-                revert.mutate(batchId, {
-                  onError: (err) =>
-                    toast(
-                      err instanceof Error ? err.message : "Undo failed",
-                      "error",
-                    ),
-                });
-              }
-            },
-          });
+          if (res.batch_id) toastWithUndo("Item deleted", res.batch_id);
+          else toast("Item deleted", "success");
         },
       },
     );
@@ -152,13 +150,26 @@ export function useSlotInteractions({
     return promptParamsOf(action).length > 0 || warnsAsDelete(action);
   }
 
-  /** Runs an action on a row: in its dialog, filled from the row's values, when it needs one; at once otherwise. */
+  /**
+   * Runs an action on a row.
+   *
+   * - When the action needs a dialog, the dialog opens, filled from the row's values.
+   * - Otherwise the action runs at once. When it changed something, a Saved toast offers to undo it. An action
+   *   that changed nothing shows no toast.
+   */
   function runRowAction(action: Formula, rowId: number, values: Record<string, unknown>) {
     if (needsDialog(action)) {
       openDialog(action, rowId, values);
-    } else {
-      run.mutate({ ref: action.id, data: { params: selectionFor(action, rowId) } });
+      return;
     }
+    run.mutate(
+      { ref: action.id, data: { params: selectionFor(action, rowId) } },
+      {
+        onSuccess: (res) => {
+          if (res.batch_id) toastWithUndo("Saved", res.batch_id);
+        },
+      },
+    );
   }
 
   function openDialog(
@@ -287,9 +298,13 @@ export function useSlotInteractions({
     run.mutate(
       { ref: dialog.action.id, data: { params } },
       {
-        onSuccess: () => {
+        onSuccess: (res) => {
           if (dialog.draft) clearDraft(dialog.draft.key);
           closeDialog();
+          // A saved change to a row can be undone from the toast. Two dialogs show none:
+          // - an add, which has no row yet;
+          // - a delete-verb action, whose dialog says it can't be undone from here.
+          if (dialog.rowId != null && !dialog.destructive && res.batch_id) toastWithUndo("Saved", res.batch_id);
         },
       },
     );
