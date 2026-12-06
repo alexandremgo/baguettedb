@@ -70,6 +70,7 @@ make web-build     # production bundle in web/dist
 make web-test      # the web app's unit tests (vitest)
 make web-lock      # after a dependency change: regenerates web/package-lock.json from scratch, then web-lock-check
 make web-lock-check  # npm ci of web/package-lock.json in a linux container, as CI installs it (needs docker)
+make web-npm ARGS="update cross-spawn"  # one npm command in that linux container, for a targeted lockfile change
 ```
 
 Sign in at `http://localhost:5173`. The OAuth client the web app uses is provisioned by the auth module at

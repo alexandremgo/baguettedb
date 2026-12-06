@@ -1,4 +1,4 @@
-.PHONY: docs-reference notices vulncheck build build-ui build-cli build-cli-ui release-cli webui-sync build-auth build-bdbs build-databases build-mcp-gateway run run-auth run-bdbs run-databases run-mcp-gateway test test-fresh test-integration test-integration-fresh test-all-postgres test-all-sqlite test-all test-all-fresh lint dev-up dev-down dev-clean web-setup web-dev web-pwa-dev web-build web-test web-lock web-lock-check
+.PHONY: docs-reference notices vulncheck build build-ui build-cli build-cli-ui release-cli webui-sync build-auth build-bdbs build-databases build-mcp-gateway run run-auth run-bdbs run-databases run-mcp-gateway test test-fresh test-integration test-integration-fresh test-all-postgres test-all-sqlite test-all test-all-fresh lint dev-up dev-down dev-clean web-setup web-dev web-pwa-dev web-build web-test web-lock web-lock-check web-npm
 
 build:
 	go build -o bin/baguettedb ./cmd/monolith
@@ -157,3 +157,15 @@ web-lock-check:
 		-v "$(CURDIR)/web/package.json:/manifests/package.json:ro" \
 		-v "$(CURDIR)/web/package-lock.json:/manifests/package-lock.json:ro" \
 		node:24-alpine sh -c 'mkdir /check && cp /manifests/* /check/ && cd /check && npm ci'
+
+# web-npm runs one npm command on the web app in a linux container on CI's node major, then runs web-lock-check:
+# `make web-npm ARGS="update cross-spawn"`. Use it for a targeted change to the lockfile: run on macOS, such a command
+# drops other platforms' optional packages from it. The container installs into a throwaway node_modules and leaves
+# web/node_modules alone, so run web-setup afterwards to install the new lockfile locally. Needs docker.
+web-npm:
+	$(if $(ARGS),,$(error ARGS is empty, give the npm command: make web-npm ARGS="update cross-spawn"))
+	docker run --rm \
+		--user "$$(id -u):$$(id -g)" -e npm_config_cache=/tmp/npm-cache \
+		-v "$(CURDIR)/web:/web" --mount type=tmpfs,destination=/web/node_modules,tmpfs-mode=1777 -w /web \
+		node:24-alpine npm $(ARGS)
+	$(MAKE) web-lock-check

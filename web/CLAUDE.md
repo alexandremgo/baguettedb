@@ -34,6 +34,12 @@
   runs that verification alone. A macOS `npm ci` skips other platforms' optional deps and can pass
   on a lockfile CI rejects. Then run `make notices` from the repo root and commit the regenerated
   `THIRD_PARTY_LICENSES`.
+- To change one package without regenerating the whole lockfile (a security fix in a transitive
+  dependency, say), run the npm command through `make web-npm ARGS="update <package>"`: it runs in
+  the same linux container, then `web-lock-check`. Never run `npm update` or `npm install <pkg>` on
+  macOS: npm drops other platforms' optional packages (the `@emnapi/*` peers of the wasm build)
+  from the lockfile, and CI's `npm ci` rejects it. Run `make web-setup` afterwards to sync the
+  local `node_modules`.
 
 ## Verifying
 
