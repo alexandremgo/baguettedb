@@ -7,6 +7,9 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/favicon-180x180.png" />
+    <!-- The server replaces the placeholder with a fresh nonce on each response and admits it in style-src: libraries
+         that insert <style> elements at runtime (the markdown editor) read it here. -->
+    <meta name="csp-nonce" content="__CSP_NONCE__" />
     <title>BaguetteDB</title>
     <!-- Served as a file rather than inlined so the Content-Security-Policy can keep script-src to 'self'. -->
     <script src="/theme-init.js"></script>

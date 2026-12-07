@@ -4,16 +4,20 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 	"testing/fstest"
 )
 
+// shellHTML is the app shell of the test bundle, with the style nonce placeholder in its csp-nonce meta tag.
+const shellHTML = `<!doctype html><meta name="csp-nonce" content="__CSP_NONCE__"><title>shell</title>`
+
 // bundle returns an in-memory filesystem laid out like the Vite output, with the files whose cache and header
 // rules differ from one another.
 func bundle() fstest.MapFS {
 	return fstest.MapFS{
-		"index.html":           {Data: []byte("<!doctype html><title>shell</title>")},
+		"index.html":           {Data: []byte(shellHTML)},
 		"assets/app-abc123.js": {Data: []byte("console.log('app')")},
 		"assets/font.woff2":    {Data: []byte("woff2")},
 		"sw.js":                {Data: []byte("self.addEventListener('fetch', () => {})")},
@@ -70,6 +74,37 @@ func TestServeHTTP_AppShellForClientRoutes(t *testing.T) {
 		}
 		if rec.Header().Get("X-Frame-Options") != "DENY" || rec.Header().Get("X-Content-Type-Options") != "nosniff" {
 			t.Fatalf("%s: missing frame or sniffing headers: %v", target, rec.Header())
+		}
+	}
+}
+
+// TestServeHTTP_AppShellStyleNonce checks that each app shell response admits styles carrying a nonce of its own,
+// written into both the policy and the document's csp-nonce meta tag, and carries no validator a browser could
+// revalidate a copy holding an older nonce with.
+func TestServeHTTP_AppShellStyleNonce(t *testing.T) {
+	h := newTestHandler(t, bundle())
+	styleNonce := regexp.MustCompile(`style-src 'self' 'nonce-([A-Za-z0-9]+)'`)
+
+	seen := map[string]bool{}
+	for _, target := range []string{"/", "/bdbs/123", "/index.html"} {
+		rec := get(h, http.MethodGet, target)
+		csp, body := rec.Header().Get("Content-Security-Policy"), rec.Body.String()
+		match := styleNonce.FindStringSubmatch(csp)
+		if rec.Code != http.StatusOK || match == nil {
+			t.Fatalf("%s: status %d, Content-Security-Policy = %q; want a style nonce", target, rec.Code, csp)
+		}
+		nonce := match[1]
+		if !strings.Contains(body, `<meta name="csp-nonce" content="`+nonce+`">`) ||
+			strings.Contains(body+csp, cspNoncePlaceholder) {
+			t.Errorf("%s: body = %q, policy %q; want the policy's nonce in the meta tag and no placeholder left",
+				target, body, csp)
+		}
+		if seen[nonce] {
+			t.Errorf("%s: nonce %q was already served; want a fresh one per response", target, nonce)
+		}
+		seen[nonce] = true
+		if etag, modified := rec.Header().Get("ETag"), rec.Header().Get("Last-Modified"); etag != "" || modified != "" {
+			t.Errorf("%s: ETag %q, Last-Modified %q; want neither", target, etag, modified)
 		}
 	}
 }
