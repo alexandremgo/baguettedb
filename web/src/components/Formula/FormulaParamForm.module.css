@@ -4,6 +4,12 @@
   gap: var(--space-3);
 }
 
+/* A form of short fields keeps to a readable width in a wide dialog, rather than stretching its controls and
+   leaving its labels far from them. */
+.formCapped {
+  max-width: 45rem;
+}
+
 .field {
   display: flex;
   flex-direction: column;
@@ -60,11 +66,12 @@
   max-width: 360px;
 }
 
+/* The label, with the param's hint on its own line under it. */
 .labelRow {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-0-5);
 }
 
 .label {
@@ -87,11 +94,10 @@
   color: var(--color-text-tertiary);
 }
 
-/* Authored param hint, kept fully visible beside the label (a placeholder would clip inside the input). */
+/* Authored param hint, kept fully visible under the label (a placeholder would clip inside the input). */
 .hint {
   font-size: var(--text-xs);
   color: var(--color-text-tertiary);
-  text-align: right;
 }
 
 .checkbox {
@@ -116,15 +122,26 @@
   gap: var(--space-2);
 }
 
-.groupRow {
-  display: flex;
+/* A group's columns (set per group from its fields' types) are shared by its header, its rows and its totals, so a
+   field's name sits over its controls and its total under them. */
+.groupGrid {
+  display: grid;
   align-items: center;
   gap: var(--space-2);
 }
 
-.groupRow > * {
-  flex: 1;
-  min-width: 0;
+.groupHead {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+/* Lined up with the text inside the inputs above it. */
+.groupTotal {
+  padding: 0 var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
 }
 
 .groupRemove {

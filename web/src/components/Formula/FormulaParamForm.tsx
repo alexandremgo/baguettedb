@@ -2,7 +2,7 @@
  *  field, checkbox for booleans, searchable combobox for lookups. Optional params may be left
  *  empty. */
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Combobox } from "../Combobox";
 import { Input } from "../Input";
 import { MarkdownEditor } from "../MarkdownEditor";
@@ -22,6 +22,7 @@ import {
   visibleParams,
   type ParamFieldValue,
 } from "./params";
+import { groupColumnTotal } from "./groupTotals";
 import styles from "./FormulaParamForm.module.css";
 
 interface FormulaParamFormProps {
@@ -58,8 +59,14 @@ export function FormulaParamForm({
   labelFor = humanizeColumnName,
   onChange,
 }: FormulaParamFormProps) {
+  // A form of short fields keeps to a readable width; one holding a long text gives its editor the room there is.
+  const capped = !params.some(isLongTextParam);
   return (
-    <div className={[styles.form, fillLongText ? styles.formFill : ""].filter(Boolean).join(" ")}>
+    <div
+      className={[styles.form, fillLongText ? styles.formFill : "", capped ? styles.formCapped : ""]
+        .filter(Boolean)
+        .join(" ")}
+    >
       {visibleParams(params, values).map((param) => (
         <ParamField
           key={param.name}
@@ -438,8 +445,26 @@ function controlSizeClass(type: string): string | undefined {
   return undefined;
 }
 
-// GroupField renders a repeated group's pending rows: one line of field controls per row with a
-// remove button, plus an add-row button. Values live on the shared field state as `rows`.
+// isTypedNumber reports whether a group field is a number typed into a field: a lookup or a list of options holding
+// numbers is a pick, its values ids or codes rather than amounts.
+function isTypedNumber(field: FormulaParam): boolean {
+  return (field.type === "integer" || field.type === "float") && field.source !== "lookup" && !field.options?.length;
+}
+
+// groupTrack sizes a group field's column like its control: a pick, a typed number, a date or a time keeps the width
+// its control is capped at, free text shares the room left.
+function groupTrack(field: FormulaParam): string {
+  if (field.source === "lookup" || field.options?.length) return "minmax(0, 360px)";
+  if (isTypedNumber(field)) return "minmax(0, 200px)";
+  if (field.type === "date") return "minmax(0, 180px)";
+  if (field.type === "datetime") return "minmax(0, 240px)";
+  if (field.type === "time") return "minmax(0, 140px)";
+  return "minmax(0, 1fr)";
+}
+
+// GroupField renders a repeated group's pending rows as a grid: the fields' names over their columns, one line of
+// field controls per row with a remove button, a total under each numeric column once there are two rows, then an
+// add-row button. Values live on the shared field state as `rows`.
 function GroupField({
   bdbId,
   param,
@@ -450,35 +475,68 @@ function GroupField({
 }: Omit<ParamFieldProps, "hideBlankOption">) {
   const rows = field.rows ?? [];
   const groupFields = param.fields ?? [];
+  const numeric = groupFields.map(isTypedNumber);
+  const showTotals = rows.length > 1 && numeric.some(Boolean);
 
   const setRows = (next: Record<string, string>[]) => onChange({ ...field, rows: next });
 
   return (
     <div className={styles.groupRows}>
-      {rows.map((row, i) => (
-        <div key={i} className={styles.groupRow}>
+      {rows.length > 0 && (
+        <div
+          className={styles.groupGrid}
+          style={{ gridTemplateColumns: [...groupFields.map(groupTrack), "auto"].join(" ") }}
+        >
           {groupFields.map((groupField) => (
-            <FieldControl
-              key={groupField.name}
-              bdbId={bdbId}
-              param={groupField}
-              value={row[groupField.name] ?? ""}
-              selectionRowId={selectionRowId}
-              onChange={(raw) =>
-                setRows(rows.map((r, j) => (j === i ? { ...r, [groupField.name]: raw } : r)))
-              }
-            />
+            <span key={groupField.name} className={styles.groupHead}>
+              {humanizeColumnName(groupField.name)}
+            </span>
           ))}
-          <button
-            type="button"
-            className={styles.groupRemove}
-            aria-label={`Remove ${label} row ${i + 1}`}
-            onClick={() => setRows(rows.filter((_, j) => j !== i))}
-          >
-            &times;
-          </button>
+          <span />
+
+          {rows.map((row, i) => (
+            <Fragment key={i}>
+              {groupFields.map((groupField) => (
+                <FieldControl
+                  key={groupField.name}
+                  bdbId={bdbId}
+                  param={groupField}
+                  value={row[groupField.name] ?? ""}
+                  selectionRowId={selectionRowId}
+                  // The column already caps a pick at its comfort width; a long label takes all of it.
+                  fullWidthLookup
+                  onChange={(raw) =>
+                    setRows(rows.map((r, j) => (j === i ? { ...r, [groupField.name]: raw } : r)))
+                  }
+                />
+              ))}
+              <button
+                type="button"
+                className={styles.groupRemove}
+                aria-label={`Remove ${label} row ${i + 1}`}
+                onClick={() => setRows(rows.filter((_, j) => j !== i))}
+              >
+                &times;
+              </button>
+            </Fragment>
+          ))}
+
+          {showTotals && (
+            <>
+              {groupFields.map((groupField, i) => {
+                const total = numeric[i] ? groupColumnTotal(rows, groupField.name) : null;
+                const shown = total === null ? "" : new Intl.NumberFormat(undefined).format(total);
+                return (
+                  <span key={groupField.name} className={styles.groupTotal}>
+                    {i === 0 ? ["Total", shown].filter(Boolean).join(" ") : shown}
+                  </span>
+                );
+              })}
+              <span />
+            </>
+          )}
         </div>
-      ))}
+      )}
       <button
         type="button"
         className={styles.groupAdd}

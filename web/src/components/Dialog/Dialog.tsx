@@ -1,7 +1,7 @@
 /** Modal dialog using the native <dialog> element. Closes on backdrop click or Escape. */
 
 import { type ReactNode, useEffect, useRef } from "react";
-import { registerOpenDialog } from "./openDialogs";
+import { openDialogCount, registerOpenDialog } from "./openDialogs";
 import styles from "./Dialog.module.css";
 
 interface DialogProps {
@@ -17,9 +17,15 @@ interface DialogProps {
   /** For a dialog given a height through className: its body takes the room the header leaves, as a column its
    *  content can share out, and scrolls when that content needs more. */
   fillHeight?: boolean;
+  /** Sizes the dialog to the window, less a margin wide enough to click beside it and close it. Opened over other
+   *  dialogs, it sits a step further in for each one, so those behind show around its edges. */
+  fillWindow?: boolean;
 }
 
-export function Dialog({ open, onClose, title, children, className, canClose, fillHeight }: DialogProps) {
+/** The deepest step a window-filling dialog takes in; dialogs opened over more share it. */
+const MAX_DEPTH = 3;
+
+export function Dialog({ open, onClose, title, children, className, canClose, fillHeight, fillWindow }: DialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   function dismiss() {
@@ -32,6 +38,8 @@ export function Dialog({ open, onClose, title, children, className, canClose, fi
     if (!dialog) return;
 
     if (open && !dialog.open) {
+      // The dialogs already open are the ones this one opens over.
+      dialog.dataset.depth = String(Math.min(openDialogCount(), MAX_DEPTH));
       dialog.showModal();
     } else if (!open && dialog.open) {
       dialog.close();
@@ -45,7 +53,14 @@ export function Dialog({ open, onClose, title, children, className, canClose, fi
   return (
     <dialog
       ref={dialogRef}
-      className={[styles.dialog, fillHeight ? styles.fillHeight : "", className ?? ""].filter(Boolean).join(" ")}
+      className={[
+        styles.dialog,
+        fillHeight ? styles.fillHeight : "",
+        fillWindow ? styles.fillWindow : "",
+        className ?? "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
       onClose={(e) => {
         // React's synthetic onClose propagates up the component tree (the native close event does
         // not bubble), so a nested dialog closing — e.g. an action dialog inside an interactive
