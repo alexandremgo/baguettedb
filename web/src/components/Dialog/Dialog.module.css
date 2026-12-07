@@ -2,6 +2,8 @@
   max-width: 640px;
   width: 92vw;
   margin: auto;
+  /* The edge marks the dialog off from the dimmed page, which the shadow alone barely does in the dark theme. */
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-lg);
   background-color: var(--color-surface);
