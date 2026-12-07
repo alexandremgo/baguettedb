@@ -107,6 +107,82 @@ func TestRun_Formulas_Show(t *testing.T) {
 	}
 }
 
+// TestRun_Formulas_Show_Display checks that formulas show prints a view's display config and the view an attached
+// formula hangs off, in both outputs, and that the display --json prints goes back through formulas update as is,
+// with one part changed.
+func TestRun_Formulas_Show_Display(t *testing.T) {
+	dataDir := newKanban(t)
+	boardID := formulaID(t, dataDir, "Kanban", "task-board")
+	moveID := formulaID(t, dataDir, "Kanban", "move-task")
+	type slots struct {
+		Move       string   `json:"move"`
+		RowActions []string `json:"row_actions"`
+	}
+	type display struct {
+		Mode  string `json:"mode"`
+		Slots *slots `json:"slots"`
+	}
+	show := func(formula string) (detail struct {
+		AttachedToFormulaID string          `json:"attached_to_formula_id"`
+		DisplayOrder        *int            `json:"display_order"`
+		Display             json.RawMessage `json:"display"`
+	}) {
+		t.Helper()
+		code, stdout, stderr := runCLI(t, "bdb", "--data-dir", dataDir, "formulas", "show", "Kanban", formula, "--json")
+		if err := json.Unmarshal([]byte(stdout), &detail); code != exitOK || err != nil {
+			t.Fatalf("formulas show %s --json = %d %q (%v), stderr %q", formula, code, stdout, err, stderr)
+		}
+		return detail
+	}
+
+	code, stdout, stderr := runCLI(t, "bdb", "--data-dir", dataDir, "formulas", "show", "Kanban", "task-board")
+	if code != exitOK || !strings.Contains(stdout, "\nDISPLAY\n{\n  \"mode\": \"board\",") ||
+		!strings.Contains(stdout, `"move": "`+moveID+`"`) || strings.Contains(stdout, "Attached to:") {
+		t.Errorf("formulas show task-board = %d %q, stderr %q; want the board's display with its move slot, and no "+
+			"attachment", code, stdout, stderr)
+	}
+
+	board := show("task-board")
+	var got display
+	if err := json.Unmarshal(board.Display, &got); err != nil || got.Mode != "board" || got.Slots == nil ||
+		got.Slots.Move != moveID || len(got.Slots.RowActions) != 1 || board.AttachedToFormulaID != "" ||
+		board.DisplayOrder == nil {
+		t.Fatalf("formulas show task-board --json = %+v (%v); want the board mode, the move slot's ID, one row "+
+			"action, a display order and no attachment", board, err)
+	}
+
+	var edited map[string]any
+	if err := json.Unmarshal(board.Display, &edited); err != nil {
+		t.Fatal(err)
+	}
+	delete(edited["slots"].(map[string]any), "row_actions")
+	spec, err := json.Marshal(map[string]any{"display": edited})
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, _, stderr = runCLIWithStdin(t, string(spec), "bdb", "--data-dir", dataDir, "formulas", "update", "Kanban",
+		"task-board", "--file", "-")
+	if code != exitOK {
+		t.Fatalf("updating the board with the display show printed, row actions removed = %d, stderr %q", code, stderr)
+	}
+	var after display
+	if err := json.Unmarshal(show("task-board").Display, &after); err != nil || after.Mode != "board" ||
+		after.Slots == nil || after.Slots.Move != moveID || len(after.Slots.RowActions) != 0 {
+		t.Errorf("the board's display after the update = %+v (%v); want the same board without row actions", after,
+			err)
+	}
+
+	code, stdout, stderr = runCLI(t, "bdb", "--data-dir", dataDir, "formulas", "show", "Kanban", "move-task")
+	if code != exitOK || !slices.Contains(strings.Split(stdout, "\n"), "Attached to:  "+boardID) ||
+		strings.Contains(stdout, "DISPLAY") {
+		t.Errorf("formulas show move-task = %d %q, stderr %q; want the line Attached to: %s and no display", code,
+			stdout, stderr, boardID)
+	}
+	if move := show("move-task"); move.AttachedToFormulaID != boardID || move.Display != nil {
+		t.Errorf("formulas show move-task --json = %+v; want attached_to_formula_id %s and no display", move, boardID)
+	}
+}
+
 // formulaID returns the ID of the formula named name in the bdb bdb of the data directory dataDir, as formulas list
 // --json prints it.
 func formulaID(t *testing.T, dataDir, bdb, name string) string {

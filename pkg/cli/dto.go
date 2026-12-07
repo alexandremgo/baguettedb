@@ -329,19 +329,61 @@ type exportJSON struct {
 	PassphraseFile string `json:"passphrase_file,omitempty"`
 }
 
-// formulaDetailJSON is a formula as formulas show --json prints it: what running it takes, without the app's display
-// configuration.
+// formulaDetailJSON is a formula as formulas show --json prints it: what running it takes, the view it is attached
+// to, its position, and a view's display config in the shape formulas update takes.
 type formulaDetailJSON struct {
-	ID          string             `json:"id"`
-	Name        string             `json:"name"`
-	Label       string             `json:"label,omitempty"`
-	Description string             `json:"description"`
-	Kind        string             `json:"kind"`
-	Verb        string             `json:"verb"`
-	Hidden      bool               `json:"hidden,omitempty"`
-	SQL         string             `json:"sql"`
-	Params      []formulaParamJSON `json:"params"`
-	DataAPIKeys []dataAPIKeyJSON   `json:"data_api_keys,omitempty"`
+	ID                  string              `json:"id"`
+	Name                string              `json:"name"`
+	Label               string              `json:"label,omitempty"`
+	Description         string              `json:"description"`
+	Kind                string              `json:"kind"`
+	Verb                string              `json:"verb"`
+	Hidden              bool                `json:"hidden,omitempty"`
+	SQL                 string              `json:"sql"`
+	Params              []formulaParamJSON  `json:"params"`
+	DataAPIKeys         []dataAPIKeyJSON    `json:"data_api_keys,omitempty"`
+	AttachedToFormulaID string              `json:"attached_to_formula_id,omitempty"`
+	DisplayOrder        int                 `json:"display_order"`
+	Display             *formulaDisplayJSON `json:"display,omitempty"`
+}
+
+// formulaDisplayJSON is a view's display config as --json prints it, the shape formulas create and update take.
+type formulaDisplayJSON struct {
+	Mode    string                     `json:"mode"`
+	Columns []formulaDisplayColumnJSON `json:"columns,omitempty"`
+	Slots   *formulaDisplaySlotsJSON   `json:"slots,omitempty"`
+	Window  *formulaDisplayWindowJSON  `json:"window,omitempty"`
+}
+
+// formulaDisplayColumnJSON is how a view shows one of its result columns, as --json prints it.
+type formulaDisplayColumnJSON struct {
+	Column string `json:"column"`
+	Role   string `json:"role,omitempty"`
+	Format string `json:"format,omitempty"`
+	Label  string `json:"label,omitempty"`
+	Edit   string `json:"edit,omitempty"`
+	Hidden bool   `json:"hidden,omitempty"`
+}
+
+// formulaDisplaySlotsJSON names, by ID, the attached formulas filling a view's slots, as --json prints them.
+type formulaDisplaySlotsJSON struct {
+	Add        string   `json:"add,omitempty"`
+	Toggle     string   `json:"toggle,omitempty"`
+	Edit       string   `json:"edit,omitempty"`
+	Delete     string   `json:"delete,omitempty"`
+	Detail     string   `json:"detail,omitempty"`
+	Reorder    string   `json:"reorder,omitempty"`
+	Move       string   `json:"move,omitempty"`
+	Bulk       []string `json:"bulk,omitempty"`
+	RowActions []string `json:"row_actions,omitempty"`
+}
+
+// formulaDisplayWindowJSON is the days a calendar shows, as --json prints them.
+type formulaDisplayWindowJSON struct {
+	WeekStart string `json:"week_start,omitempty"`
+	WeekEnd   string `json:"week_end,omitempty"`
+	Start     string `json:"start,omitempty"`
+	Days      int    `json:"days,omitempty"`
 }
 
 // dataAPIKeyJSON names a Data API key apps run a formula with, as --json prints it.
@@ -408,7 +450,30 @@ func toFormulaDetailJSON(f domain.FormulaDetail) formulaDetailJSON {
 	return formulaDetailJSON{
 		ID: f.ID, Name: f.Name, Label: f.Label, Description: f.Description, Kind: f.Kind, Verb: f.Verb,
 		Hidden: f.Hidden, SQL: f.SQL, Params: params, DataAPIKeys: toDataAPIKeysJSON(f.DataAPIKeys),
+		AttachedToFormulaID: f.AttachedToFormulaID, DisplayOrder: f.DisplayOrder,
+		Display: toFormulaDisplayJSON(f.Display),
 	}
+}
+
+// toFormulaDisplayJSON converts a view's display config to its JSON shape, nil staying nil and slots left out when
+// none is filled.
+func toFormulaDisplayJSON(d *domain.FormulaDisplay) *formulaDisplayJSON {
+	if d == nil {
+		return nil
+	}
+	out := &formulaDisplayJSON{Mode: d.Mode}
+	for _, c := range d.Columns {
+		out.Columns = append(out.Columns, formulaDisplayColumnJSON(c))
+	}
+	if !d.Slots.IsEmpty() {
+		slots := formulaDisplaySlotsJSON(d.Slots)
+		out.Slots = &slots
+	}
+	if d.Window != nil {
+		window := formulaDisplayWindowJSON(*d.Window)
+		out.Window = &window
+	}
+	return out
 }
 
 // toDataAPIKeysJSON converts keys to their JSON shape, nil when there are none.

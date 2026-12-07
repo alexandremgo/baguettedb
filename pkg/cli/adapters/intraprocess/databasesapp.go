@@ -563,19 +563,53 @@ func (a *DatabasesApp) RenderManual(ctx context.Context, topic string) (string, 
 	return a.docsSvc.Manual(a.account.bind(ctx), topic, domain.CommandForTool)
 }
 
-// toFormulaDetail converts a formula of the databases app, with its parameters and SQL.
+// toFormulaDetail converts a formula of the databases app, with its parameters, SQL, attachment and display.
 func toFormulaDetail(f *dbdomain.Formula) domain.FormulaDetail {
-	return domain.FormulaDetail{
-		ID:          f.ID.String(),
-		Name:        f.Name,
-		Label:       f.Label,
-		Description: f.Description,
-		Kind:        string(f.Kind),
-		Verb:        string(f.StatementVerb),
-		Hidden:      f.Hidden,
-		SQL:         f.SQL,
-		Params:      toFormulaParams(f.Params),
+	var attachedTo string
+	if f.AttachedToFormulaID != nil {
+		attachedTo = f.AttachedToFormulaID.String()
 	}
+	return domain.FormulaDetail{
+		ID:                  f.ID.String(),
+		Name:                f.Name,
+		Label:               f.Label,
+		Description:         f.Description,
+		Kind:                string(f.Kind),
+		Verb:                string(f.StatementVerb),
+		Hidden:              f.Hidden,
+		SQL:                 f.SQL,
+		Params:              toFormulaParams(f.Params),
+		AttachedToFormulaID: attachedTo,
+		DisplayOrder:        f.DisplayOrder,
+		Display:             toFormulaDisplay(f.Display),
+	}
+}
+
+// toFormulaDisplay converts a view's display config, nil staying nil.
+func toFormulaDisplay(d *dbdomain.FormulaDisplay) *domain.FormulaDisplay {
+	if d == nil {
+		return nil
+	}
+	out := &domain.FormulaDisplay{
+		Mode: string(d.Mode),
+		Slots: domain.FormulaDisplaySlots{
+			Add: d.Slots.Add, Toggle: d.Slots.Toggle, Edit: d.Slots.Edit, Delete: d.Slots.Delete,
+			Detail: d.Slots.Detail, Reorder: d.Slots.Reorder, Move: d.Slots.Move,
+			Bulk: d.Slots.Bulk, RowActions: d.Slots.RowActions,
+		},
+	}
+	for _, c := range d.Columns {
+		out.Columns = append(out.Columns, domain.FormulaDisplayColumn{
+			Column: c.Column, Role: string(c.Role), Format: string(c.Format), Label: c.Label, Edit: c.Edit,
+			Hidden: c.Hidden,
+		})
+	}
+	if w := d.Window; w != nil {
+		out.Window = &domain.FormulaDisplayWindow{
+			WeekStart: string(w.WeekStart), WeekEnd: string(w.WeekEnd), Start: w.Start, Days: w.Days,
+		}
+	}
+	return out
 }
 
 // toFormulaParams converts the databases app's parameters of a formula, or of a group parameter's rows.

@@ -49,6 +49,62 @@ type FormulaDetail struct {
 
 	// DataAPIKeys names the Data API keys apps run the formula with, as the account may see them.
 	DataAPIKeys []DataAPIKey
+
+	// AttachedToFormulaID is the ID of the view the formula is attached to, empty for a top-level formula.
+	AttachedToFormulaID string
+
+	// DisplayOrder is the formula's position among its siblings, lower first.
+	DisplayOrder int
+
+	// Display is how the app renders a view's rows, nil for the default table and for an action.
+	Display *FormulaDisplay
+}
+
+// FormulaDisplay is a view's display config: its mode, a role, format, label, edit action or hidden flag per result
+// column, the attached formulas filling its slots, and a calendar's window.
+type FormulaDisplay struct {
+	Mode    string
+	Columns []FormulaDisplayColumn
+	Slots   FormulaDisplaySlots
+	Window  *FormulaDisplayWindow
+}
+
+// FormulaDisplayColumn is how a view shows one of its result columns.
+type FormulaDisplayColumn struct {
+	Column string
+	Role   string
+	Format string
+	Label  string
+	Edit   string
+	Hidden bool
+}
+
+// FormulaDisplaySlots names, by ID, the attached formulas filling a view's slots. Bulk and RowActions are ordered
+// lists, in their render order.
+type FormulaDisplaySlots struct {
+	Add        string
+	Toggle     string
+	Edit       string
+	Delete     string
+	Detail     string
+	Reorder    string
+	Move       string
+	Bulk       []string
+	RowActions []string
+}
+
+// IsEmpty reports whether no slot is filled.
+func (s FormulaDisplaySlots) IsEmpty() bool {
+	return s.Add == "" && s.Toggle == "" && s.Edit == "" && s.Delete == "" && s.Detail == "" && s.Reorder == "" &&
+		s.Move == "" && len(s.Bulk) == 0 && len(s.RowActions) == 0
+}
+
+// FormulaDisplayWindow is the days a calendar shows: from WeekStart to WeekEnd every week, or Days days from Start.
+type FormulaDisplayWindow struct {
+	WeekStart string
+	WeekEnd   string
+	Start     string
+	Days      int
 }
 
 // DataAPIKey names a Data API key an app runs a bdb's formulas with, never its value.
