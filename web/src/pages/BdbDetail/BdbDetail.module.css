@@ -12,7 +12,7 @@
 
 .softDeleteBannerText {
   font-size: var(--text-sm);
-  color: var(--color-text-primary);
+  color: var(--color-text);
 }
 
 .header {
@@ -108,7 +108,7 @@
 }
 
 .tab:hover {
-  color: var(--color-text-primary);
+  color: var(--color-text);
 }
 
 .tabActive {
