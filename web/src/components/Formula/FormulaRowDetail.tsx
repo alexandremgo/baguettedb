@@ -39,9 +39,14 @@ interface FormulaRowDetailProps {
   canWrite: boolean | null;
   /** Lets a single row's fields be edited in place, through the opening view's edit action. */
   edit?: RecordEdit;
+  /** How many details this one was opened from: 0 for a row of a view. Each level sits a step further in. */
+  depth?: number;
 }
 
-export function FormulaRowDetail({ bdbId, formula, rowId, onClose, canWrite, edit }: FormulaRowDetailProps) {
+/** The class stepping a nested detail inward, by depth; levels past the last share its step. */
+const depthClasses = [undefined, styles.depth1, styles.depth2, styles.depth3];
+
+export function FormulaRowDetail({ bdbId, formula, rowId, onClose, canWrite, edit, depth = 0 }: FormulaRowDetailProps) {
   // A calendar detail's visible days, bound to its window pair like a top-level calendar's.
   const [calendarWindow, setCalendarWindow] = useState<DayWindow>(() =>
     initialWindowOf(formula.display?.window, new Date()),
@@ -117,7 +122,14 @@ export function FormulaRowDetail({ bdbId, formula, rowId, onClose, canWrite, edi
       open={rowId !== null}
       onClose={onClose}
       title={formulaTitle(formula)}
-      className={editsLongText ? styles.writingRoom : undefined}
+      className={[
+        styles.detail,
+        depthClasses[Math.min(depth, depthClasses.length - 1)],
+        editsLongText ? styles.writingRoom : undefined,
+      ]
+        .filter(Boolean)
+        .join(" ")}
+      fillHeight
       // An edit in progress is saved first; the dialog closes once it is.
       canClose={() => recordRef.current?.leave(onClose) ?? true}
     >
@@ -212,6 +224,7 @@ export function FormulaRowDetail({ bdbId, formula, rowId, onClose, canWrite, edi
           onClose={() => setChildRowId(null)}
           canWrite={canWrite}
           edit={childEdit}
+          depth={depth + 1}
         />
       )}
     </Dialog>
