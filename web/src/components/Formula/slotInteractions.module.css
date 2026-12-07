@@ -21,15 +21,9 @@
   margin-top: var(--space-4);
 }
 
-/* A dialog holding long text: wide enough for prose and, on a screen with room, most of the window's height, the
-   editor taking all of it the other fields leave. */
-dialog.longTextDialog {
-  max-width: min(920px, 92vw);
-}
-
+/* On a screen with room, a long text's editor takes all the height the other fields leave. */
 @media (min-width: 641px) {
   dialog.longTextDialog {
-    height: min(90vh, 64rem);
     --md-editor-min-height: 0px;
   }
 }
@@ -42,9 +36,10 @@ dialog.longTextDialog {
   flex-direction: column;
 }
 
-/* Its buttons stay at the bottom of the dialog when the body scrolls. They reach down over the body's own padding,
-   so they sit the same whether stuck or not. */
+/* Its buttons sit at the bottom of the dialog, below a short form too, and stay there when the body scrolls. They
+   reach down over the body's own padding, so they sit the same whether stuck or not. */
 .dialogFormFill .dialogActions {
+  margin-top: auto;
   position: sticky;
   bottom: calc(var(--space-6) * -1);
   margin-bottom: calc(var(--space-6) * -1);
@@ -66,11 +61,7 @@ dialog.longTextDialog {
    them out of view until the keyboard is put away. */
 @media (max-width: 640px) {
   dialog.longTextDialog {
-    width: 100vw;
-    max-width: 100vw;
-    height: 100dvh;
-    max-height: 100dvh;
-    margin: 0;
+    --dialog-margin: 0;
     border-radius: 0;
     --md-editor-max-height: none;
     /* The editor's toolbar sticks under the buttons' bar: its padding, a small button and its border. */

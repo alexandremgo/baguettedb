@@ -77,6 +77,35 @@
   padding: var(--space-6);
 }
 
+/* A dialog filling the window, less a margin wide enough to click the backdrop beside it and close it. Each dialog
+   it opens over (data-depth, set as it opens) takes it a step further in, so those behind show around its edges. */
+.fillWindow {
+  --dialog-depth: 0;
+  --dialog-margin: calc(var(--space-12) + var(--dialog-depth) * var(--space-6));
+  width: calc(100vw - 2 * var(--dialog-margin));
+  max-width: none;
+  height: calc(100dvh - 2 * var(--dialog-margin));
+  max-height: none;
+}
+
+.fillWindow[data-depth="1"] {
+  --dialog-depth: 1;
+}
+
+.fillWindow[data-depth="2"] {
+  --dialog-depth: 2;
+}
+
+.fillWindow[data-depth="3"] {
+  --dialog-depth: 3;
+}
+
+@media (max-width: 640px) {
+  .fillWindow {
+    --dialog-margin: calc(var(--space-3) + var(--dialog-depth) * var(--space-3));
+  }
+}
+
 /* A dialog given a height: the content fills it, and the body takes what the header leaves. Only while open: a
    closed dialog stays out of the page. */
 .fillHeight[open] {

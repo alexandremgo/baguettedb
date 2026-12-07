@@ -382,10 +382,9 @@ export function useSlotInteractions({
   // hidden one doesn't count, since the run doesn't require it while its condition is off.
   const missingDialogRequired = missingVisibleRequired(dialogParams, fields);
 
-  // On a screen with room, a long-text dialog is tall and its editor fills it; a phone gets the full-screen sheet,
-  // which scrolls as one.
-  const roomy = useMediaQuery("(min-width: 641px)");
-  const fillsHeight = draft !== null && roomy;
+  // On a screen with room, the form fills the dialog's height, its buttons at the bottom and a long text's editor
+  // taking the room the other fields leave; on a phone a long-text form is a full-screen sheet, which scrolls as one.
+  const fillsHeight = useMediaQuery("(min-width: 641px)");
 
   const dialogNode: ReactNode = (
     <Dialog
@@ -398,6 +397,7 @@ export function useSlotInteractions({
       }}
       title={dialog ? formulaTitle(dialog.action) : ""}
       className={draft ? styles.longTextDialog : undefined}
+      fillWindow
       fillHeight={fillsHeight}
     >
       {dialog && (

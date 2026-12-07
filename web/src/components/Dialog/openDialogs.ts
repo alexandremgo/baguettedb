@@ -21,6 +21,11 @@ export function registerOpenDialog(dialog: HTMLDialogElement): () => void {
   };
 }
 
+/** Returns how many dialogs are open as modals. */
+export function openDialogCount(): number {
+  return open.length;
+}
+
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
