@@ -13,21 +13,43 @@
   font-size: var(--text-sm);
 }
 
-/* The dialog of a record with a long text to edit in place: wide enough for prose, the editor growing with its
-   text and the dialog scrolling; on a phone, the whole screen. */
+/* A row's detail takes the window, less a margin wide enough to click the backdrop beside it and close the dialog.
+   The body scrolls inside when the detail needs more room. A detail opened from another one sits a step further in,
+   so the one behind it shows around its edges. */
+dialog.detail {
+  --detail-margin: calc(var(--space-12) + var(--detail-depth, 0) * var(--space-6));
+  width: calc(100vw - 2 * var(--detail-margin));
+  max-width: none;
+  height: calc(100dvh - 2 * var(--detail-margin));
+  max-height: none;
+}
+
+dialog.depth1 {
+  --detail-depth: 1;
+}
+
+dialog.depth2 {
+  --detail-depth: 2;
+}
+
+dialog.depth3 {
+  --detail-depth: 3;
+}
+
+/* A record with a long text to edit in place: the editor grows with its text and the dialog scrolls; on a phone, the
+   whole screen. */
 dialog.writingRoom {
-  max-width: min(920px, 92vw);
   --md-editor-min-height: 8rem;
   --md-editor-max-height: none;
 }
 
 @media (max-width: 640px) {
+  dialog.detail {
+    --detail-margin: calc(var(--space-3) + var(--detail-depth, 0) * var(--space-3));
+  }
+
   dialog.writingRoom {
-    width: 100vw;
-    max-width: 100vw;
-    height: 100dvh;
-    max-height: 100dvh;
-    margin: 0;
+    --detail-margin: 0;
     border-radius: 0;
   }
 }

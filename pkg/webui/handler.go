@@ -2,6 +2,7 @@ package webui
 
 import (
 	"bytes"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -52,13 +53,20 @@ type Config struct {
 	CSPImgSrcExtra     string
 }
 
+// cspNoncePlaceholder stands for the style nonce in the app shell and in the policy, and is replaced by a fresh
+// nonce on each response. The app shell carries it in a csp-nonce meta tag, from which the frontend hands it to the
+// libraries that insert <style> elements at runtime: style-src admits those only with the nonce.
+const cspNoncePlaceholder = "__CSP_NONCE__"
+
 // Handler serves the frontend bundle. Construct it with New.
 type Handler struct {
 	assets fs.FS
 	// index is the app shell, nil when the bundle is not embedded.
 	index      []byte
 	configJSON []byte
-	csp        string
+
+	// csp is the document policy, with cspNoncePlaceholder where each response's style nonce goes.
+	csp string
 }
 
 // runtimeConfig is the document the frontend fetches at boot. apiUrl stays empty because the frontend is served
@@ -189,9 +197,16 @@ func (h *Handler) serveFile(w http.ResponseWriter, r *http.Request, name string,
 
 // serveDocument serves the app shell with the browser security headers. Only documents carry them: the
 // server-rendered login and consent pages keep their own headers, and static files need none.
+//
+// Each response gets its own style nonce, written into both the policy and the document. The response carries no
+// ETag or Last-Modified, so a browser always fetches the document whole and never keeps an old copy whose nonce no
+// longer matches the policy.
 func (h *Handler) serveDocument(w http.ResponseWriter, r *http.Request, name string, data []byte) {
+	nonce := rand.Text()
+	data = bytes.ReplaceAll(data, []byte(cspNoncePlaceholder), []byte(nonce))
+
 	header := w.Header()
-	header.Set("Content-Security-Policy", h.csp)
+	header.Set("Content-Security-Policy", strings.ReplaceAll(h.csp, cspNoncePlaceholder, nonce))
 	header.Set("X-Content-Type-Options", "nosniff")
 	header.Set("X-Frame-Options", "DENY")
 	header.Set("Referrer-Policy", "strict-origin-when-cross-origin")
@@ -211,12 +226,13 @@ func isBackendPath(p string) bool {
 }
 
 // contentSecurityPolicy renders the document policy: same-origin everything, data: images, https and loopback
-// connections, no embedding, plus the configured extras on the three extensible directives.
+// connections, no embedding, plus the configured extras on the three extensible directives. Styles also admit the
+// <style> elements carrying the response's nonce, left as cspNoncePlaceholder.
 func contentSecurityPolicy(cfg Config) string {
 	return strings.Join([]string{
 		"default-src 'self'",
 		withExtra("script-src 'self'", cfg.CSPScriptSrcExtra),
-		"style-src 'self'",
+		"style-src 'self' 'nonce-" + cspNoncePlaceholder + "'",
 		withExtra("img-src 'self' data:", cfg.CSPImgSrcExtra),
 		"font-src 'self'",
 		withExtra("connect-src 'self' https: http://localhost:* http://127.0.0.1:*", cfg.CSPConnectSrcExtra),

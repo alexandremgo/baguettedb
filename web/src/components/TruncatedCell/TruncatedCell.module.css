@@ -57,7 +57,7 @@
 .iconBtn:hover {
   background: var(--color-surface);
   border-color: var(--color-border);
-  color: var(--color-text-primary);
+  color: var(--color-text);
 }
 
 .iconBtnActive {
@@ -68,7 +68,7 @@
   padding: var(--space-2) var(--space-3) var(--space-3);
   font-size: var(--text-sm);
   line-height: 1.6;
-  color: var(--color-text-primary);
+  color: var(--color-text);
   white-space: pre-wrap;
   word-break: break-word;
   user-select: text;

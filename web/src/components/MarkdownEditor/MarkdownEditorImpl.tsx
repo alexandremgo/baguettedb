@@ -16,6 +16,7 @@ import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { indentUnit } from "@codemirror/language";
 import { EditorState } from "@codemirror/state";
 import { EditorView, keymap, placeholder as placeholderExtension } from "@codemirror/view";
+import { styleNonce } from "../../utils/cspNonce";
 import { isEcho, noteEmitted } from "./echoes";
 import { EditorToolbar, type ToolbarCommand, type ToolbarState } from "./EditorToolbar";
 import { livePreview, markdownShortcuts, openLinkOnModClick } from "./livePreview";
@@ -75,11 +76,14 @@ export default function MarkdownEditorImpl({
 
   useEffect(() => {
     const initial = initialRef.current;
+    const nonce = styleNonce();
     const view = new EditorView({
       parent: hostRef.current!,
       state: EditorState.create({
         doc: initial.value,
         extensions: [
+          // CodeMirror inserts its styles as a <style> element, which the page's policy admits only with the nonce.
+          ...(nonce ? [EditorView.cspNonce.of(nonce)] : []),
           history(),
           keymap.of([...markdownShortcuts, ...editingKeymap, ...historyKeymap]),
           markdown({ base: markdownLanguage }),

@@ -92,11 +92,11 @@
 }
 
 .danger {
-  color: var(--color-danger, #d44);
+  color: var(--color-destructive);
 }
 
 .danger:hover {
-  background-color: var(--color-danger-soft, rgba(221, 68, 68, 0.1));
+  background-color: var(--color-destructive-subtle);
 }
 
 @media (max-width: 768px) {

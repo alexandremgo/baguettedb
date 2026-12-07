@@ -57,7 +57,7 @@
 }
 
 .week {
-  font-weight: var(--font-medium, 500);
+  font-weight: var(--weight-medium);
   font-size: var(--text-sm);
   white-space: nowrap;
 }

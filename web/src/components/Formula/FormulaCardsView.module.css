@@ -46,7 +46,7 @@ button.cardMain {
 }
 
 .cardTitle {
-  font-weight: var(--font-medium, 500);
+  font-weight: var(--weight-medium);
   font-size: var(--text-sm);
   overflow-wrap: anywhere;
 }

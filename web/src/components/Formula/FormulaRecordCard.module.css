@@ -30,7 +30,7 @@
 
 .value {
   margin: 0;
-  color: var(--color-text-primary);
+  color: var(--color-text);
   font-size: var(--text-sm);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
