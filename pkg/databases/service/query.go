@@ -1379,14 +1379,15 @@ func (s *QueryService) applyReversalInTx(
 }
 
 // runDMLInverseInTx runs the inverse SQL of a run of DML entries inside tx; the tables' change-log triggers record
-// the rows it writes.
+// the rows it writes. It runs with replaying() true: the entries already hold the rows the bdb's own triggers wrote,
+// so a trigger declared WHEN NOT replaying() must not write them again.
 func runDMLInverseInTx(ctx context.Context, tx Tx, entries []*domain.ChangeLogEntry) error {
 	stmts, err := domain.GenerateBatchRevertSQL(entries)
 	if err != nil {
 		return fmt.Errorf("%w: %w", domain.ErrQueryExecution, err)
 	}
 	for _, st := range stmts {
-		if _, err := tx.Exec(ctx, st.SQL, st.Args); err != nil {
+		if _, err := tx.ExecReplaying(ctx, st.SQL, st.Args); err != nil {
 			return fmt.Errorf("%w: %w", domain.ErrQueryExecution, explainExecError(err))
 		}
 	}

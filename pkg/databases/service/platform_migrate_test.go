@@ -101,6 +101,13 @@ func (f *fakePlatformExecutor) ExecInternal(
 	return f.Exec(ctx, sql, args)
 }
 
+// ExecReplaying satisfies the Tx interface; the fake runs no triggers, so it routes like Exec.
+func (f *fakePlatformExecutor) ExecReplaying(
+	ctx context.Context, sql string, args []domain.TypedValue,
+) (*domain.QueryResult, error) {
+	return f.Exec(ctx, sql, args)
+}
+
 // Parse satisfies the Tx interface; the fake has no schema to resolve against, so it yields an empty parse result.
 func (f *fakePlatformExecutor) Parse(_ string) (domain.ParseResult, error) {
 	return domain.ParseResult{}, nil

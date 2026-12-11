@@ -102,6 +102,9 @@ type Conn struct {
 	// Authorizer state.
 	authzHandle cgo.Handle
 	parseCtx    parseCtx
+
+	// replaying is the value replaying() returns, owned by SQLite and freed when db closes.
+	replaying *C.int
 }
 
 // parseCtx is set up before each prepare and read by the authorizer
@@ -307,6 +310,13 @@ func openWithKeyMaterial(path string, keyMaterial []byte, busyTimeout time.Durat
 	}
 
 	if err := c.registerTextFunctions(); err != nil {
+		if cerr := c.Close(); cerr != nil {
+			return nil, errors.Join(err, cerr)
+		}
+		return nil, err
+	}
+
+	if err := c.registerReplaying(); err != nil {
 		if cerr := c.Close(); cerr != nil {
 			return nil, errors.Join(err, cerr)
 		}

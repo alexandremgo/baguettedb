@@ -420,6 +420,17 @@ func (t *connTx) ExecInternal(
 	return result, err
 }
 
+// ExecReplaying runs sql with args inside the open transaction, like Exec, while replaying() returns 1.
+func (t *connTx) ExecReplaying(
+	ctx context.Context, sql string, args []domain.TypedValue,
+) (result *domain.QueryResult, err error) {
+	err = t.conn.WithReplaying(func() error {
+		result, err = executeStatement(ctx, t.conn, sql, args, 0)
+		return err
+	})
+	return result, err
+}
+
 // Parse prepares sql against the connection that holds the open transaction, so the parse resolves the schema the
 // transaction sees, including objects it created or dropped itself.
 func (t *connTx) Parse(sql string) (domain.ParseResult, error) {
