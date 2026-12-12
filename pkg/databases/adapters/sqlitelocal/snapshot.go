@@ -36,6 +36,9 @@ func (c *Client) Snapshot(ctx context.Context, databaseID string, destPath strin
 // SQLCipher's standard passphrase processing (PRAGMA key = '<passphrase>'). destPath must not exist yet; on
 // failure any partial destination files are removed. The copy mechanics are identical to Snapshot: dedicated
 // connection, single transaction, WAL MVCC keeps writer traffic unblocked during the copy.
+//
+// Unlike a snapshot, the copy's triggers lose the domain.TriggerGuards conditions: they call functions only the
+// platform defines, so any SQLite would refuse every write firing them.
 func (c *Client) Export(ctx context.Context, databaseID string, destPath string, passphrase string) error {
 	// SQLCipher treats an empty key as "no encryption" — refuse rather than silently produce a plaintext file.
 	if passphrase == "" {
@@ -46,7 +49,66 @@ func (c *Client) Export(ctx context.Context, databaseID string, destPath string,
 	if err != nil {
 		return err
 	}
-	return c.exportToDest(ctx, conn, databaseID, destPath, passphrase)
+	if err := c.exportToDest(ctx, conn, databaseID, destPath, passphrase); err != nil {
+		return err
+	}
+	if err := c.unguardTriggers(ctx, destPath, passphrase); err != nil {
+		c.removeSnapshotFiles(destPath)
+		return fmt.Errorf("removing the platform's trigger conditions from the export: %w", err)
+	}
+	return nil
+}
+
+// unguardTriggers rewrites, in the database file at path opened under passphrase, every trigger carrying a
+// domain.TriggerGuards condition without it, in one transaction.
+func (c *Client) unguardTriggers(ctx context.Context, path, passphrase string) error {
+	conn, err := openNoAuthorizer(path, []byte(passphrase), c.busyTimeout)
+	if err != nil {
+		return fmt.Errorf("opening the export: %w", err)
+	}
+	defer c.closeSnapshotConn(conn, path)
+
+	rewrites, err := unguardedTriggers(ctx, conn)
+	if err != nil || len(rewrites) == 0 {
+		return err
+	}
+	if _, err := conn.Exec(ctx, "BEGIN"); err != nil {
+		return fmt.Errorf("beginning the trigger rewrite: %w", err)
+	}
+	for name, sql := range rewrites {
+		for _, stmt := range []string{"DROP TRIGGER " + domain.QuoteIdentifier(name), sql} {
+			if _, err := conn.Exec(ctx, stmt); err != nil {
+				_, _ = conn.Exec(context.Background(), "ROLLBACK")
+				return fmt.Errorf("rewriting trigger %q: %w", name, err)
+			}
+		}
+	}
+	if _, err := conn.Exec(ctx, "COMMIT"); err != nil {
+		_, _ = conn.Exec(context.Background(), "ROLLBACK")
+		return fmt.Errorf("committing the trigger rewrite: %w", err)
+	}
+	return nil
+}
+
+// unguardedTriggers returns, by trigger name, the statement each trigger of conn's database has once its
+// domain.TriggerGuards conditions are removed, for the triggers that carry one.
+func unguardedTriggers(ctx context.Context, conn *Conn) (map[string]string, error) {
+	rows, err := conn.Query(ctx, "SELECT name, sql FROM sqlite_master WHERE type = 'trigger'")
+	if err != nil {
+		return nil, fmt.Errorf("listing triggers: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	rewrites := map[string]string{}
+	for rows.Next() {
+		var name, sql string
+		if err := rows.Scan(&name, &sql); err != nil {
+			return nil, fmt.Errorf("reading a trigger: %w", err)
+		}
+		if unguarded := domain.UnguardTrigger(sql); unguarded != sql {
+			rewrites[name] = unguarded
+		}
+	}
+	return rewrites, rows.Err()
 }
 
 // openSourceForCopy resolves databaseID's DEK and opens its file on a dedicated no-authorizer connection for a

@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/google/uuid"
 	"go.opentelemetry.io/otel/attribute"
@@ -142,6 +143,19 @@ func (s *QueryService) runDDLUnitsInTx(
 	var warnings []SnapshotWarning
 
 	for i, unit := range units {
+		// A fresh trigger that writes a regular table skips undo and redo replays, which write its rows back
+		// themselves. Checked here rather than up front so a virtual table an earlier statement created counts.
+		if fresh && unit.Shape.DDLType == domain.DDLCreateTrigger {
+			guarded, err := guardTriggerUnitInTx(ctx, tx, unit)
+			if err != nil {
+				if len(units) > 1 {
+					return nil, nil, fmt.Errorf("statement %d: %w", i+1, err)
+				}
+				return nil, nil, err
+			}
+			unit = guarded
+		}
+
 		// 1. Capture pre-image (snapshot + metadata) before mutating state. Domain capture builders are pure;
 		//    service code issues the SQL reads.
 		snap, alterMeta, err := s.captureDDLPreImage(ctx, tx, unit.Shape, unit.Alter)
@@ -236,6 +250,44 @@ func closeChangeBatchInTx(
 		}
 	}
 	return nil
+}
+
+// guardTriggerUnitInTx returns unit, a user CREATE TRIGGER, with domain.ReplayingGuard added to its WHEN when its
+// body writes a regular table, judged against the virtual tables the schema holds at this point of the transaction.
+// A body writing both a regular and a virtual table returns domain.ErrMixedTrigger.
+func guardTriggerUnitInTx(ctx context.Context, tx Tx, unit domain.DDLUnit) (domain.DDLUnit, error) {
+	if len(unit.Exec) != 1 || unit.Exec[0].SQL != unit.Shape.SQL {
+		return unit, nil
+	}
+	isVirtual, err := virtualTablesInTx(ctx, tx)
+	if err != nil {
+		return unit, err
+	}
+	guarded, err := domain.GuardTrigger(unit.Shape.SQL, isVirtual)
+	if err != nil {
+		return unit, err
+	}
+	unit.Shape.SQL = guarded
+	unit.Exec = []domain.SQLStatement{{SQL: guarded}}
+	return unit, nil
+}
+
+// virtualTablesInTx returns a function reporting whether a table name, in any case, names one of the virtual tables
+// the schema holds at this point of the transaction.
+func virtualTablesInTx(ctx context.Context, tx Tx) (func(name string) bool, error) {
+	res, err := tx.ExecInternal(ctx,
+		"SELECT lower(name) FROM sqlite_master WHERE type = 'table' AND sql LIKE 'CREATE VIRTUAL TABLE%'", nil)
+	if err != nil {
+		return nil, fmt.Errorf("listing virtual tables: %w", err)
+	}
+	virtual := make(map[string]struct{}, len(res.Rows))
+	for _, row := range res.Rows {
+		virtual[row[0].String()] = struct{}{}
+	}
+	return func(name string) bool {
+		_, ok := virtual[strings.ToLower(name)]
+		return ok
+	}, nil
 }
 
 // userDDLUnits wraps classified user statements as units that execute themselves, parsing each ALTER TABLE against

@@ -7,8 +7,8 @@ import (
 
 // TestCheckConstraintsFromCreateSQL pins the extractor against the scanner traps: column-level and
 // named table-level constraints, declaration order, nested parens, a CHECK inside a string literal or
-// a quoted identifier, escaped quotes keeping the scan aligned, and an unclosed paren degrading to the
-// constraints completed before it.
+// a quoted identifier or a comment, escaped quotes (doubled backticks included) keeping the scan aligned, and an
+// unclosed paren degrading to the constraints completed before it.
 func TestCheckConstraintsFromCreateSQL(t *testing.T) {
 	tests := []struct {
 		name string
@@ -64,6 +64,16 @@ func TestCheckConstraintsFromCreateSQL(t *testing.T) {
 			name: "paren inside a literal does not end the balancing",
 			sql:  "CREATE TABLE t (kind TEXT CHECK (kind IN ('a)', 'b')))",
 			want: []string{"kind IN ('a)', 'b')"},
+		},
+		{
+			name: "check inside a comment is not a constraint",
+			sql:  "CREATE TABLE t (qty INTEGER -- was CHECK (qty < 10)\n CHECK (qty > 0) /* CHECK (no) */)",
+			want: []string{"qty > 0"},
+		},
+		{
+			name: "doubled backtick inside a quoted identifier keeps the scan aligned",
+			sql:  "CREATE TABLE t (`a``b` TEXT CHECK (`a``b` <> ''), qty INTEGER CHECK (qty > 0))",
+			want: []string{"`a``b` <> ''", "qty > 0"},
 		},
 		{
 			name: "unclosed paren returns what was completed",

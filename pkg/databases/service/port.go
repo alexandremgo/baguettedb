@@ -122,6 +122,11 @@ type Tx interface {
 	// stay authorized.
 	ExecInternal(ctx context.Context, sql string, args []domain.TypedValue) (*domain.QueryResult, error)
 
+	// ExecReplaying runs sql like Exec while the replaying() SQL function returns 1, so a trigger declared with
+	// WHEN NOT replaying() does not run: the statement writes back rows a recorded batch holds, the rows that trigger
+	// wrote among them.
+	ExecReplaying(ctx context.Context, sql string, args []domain.TypedValue) (*domain.QueryResult, error)
+
 	// Parse prepares sql against the transaction's connection without
 	// running it, returning the parse result for classification.
 	Parse(sql string) (domain.ParseResult, error)

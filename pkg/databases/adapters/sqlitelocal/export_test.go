@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/alexandremgo/baguettedb/pkg/databases/domain"
@@ -228,5 +229,80 @@ func TestOpenWithPassphrase_EmptyRejected(t *testing.T) {
 			t.Errorf("closing conn: %v", cerr)
 		}
 		t.Error("expected an error for an empty passphrase")
+	}
+}
+
+// TestClient_Export_RemovesTriggerGuards checks that an export's copy carries its triggers without the platform's
+// replaying() condition, the whole WHEN or the guard around an original condition, leaving other triggers as they are,
+// while a snapshot keeps every trigger exactly as the source has it.
+func TestClient_Export_RemovesTriggerGuards(t *testing.T) {
+	c, resolver := newTestClient(t)
+	ctx := context.Background()
+	seedExportSource(t, c, "db1", resolver.key)
+	for _, sql := range []string{
+		"CREATE TABLE loaf_log (note TEXT)",
+		"CREATE TRIGGER t_log AFTER DELETE ON t WHEN NOT replaying() BEGIN " +
+			"INSERT INTO loaf_log VALUES (old.v); END",
+		"CREATE TRIGGER t_kept AFTER UPDATE ON t WHEN (old.v IS NOT new.v) AND NOT replaying() BEGIN " +
+			"INSERT INTO loaf_log VALUES (new.v); END",
+		"CREATE TRIGGER t_plain AFTER INSERT ON t WHEN new.v <> '' BEGIN INSERT INTO loaf_log VALUES (new.v); END",
+	} {
+		if _, err := c.Execute(ctx, "db1", sql, nil); err != nil {
+			t.Fatalf("%s: %v", sql, err)
+		}
+	}
+	triggers := func(path string, key []byte) map[string]string {
+		t.Helper()
+		conn, err := openNoAuthorizer(path, key, 0)
+		if err != nil {
+			t.Fatalf("opening %s: %v", path, err)
+		}
+		defer tClose(t, "conn", conn)
+		rows, err := conn.Query(ctx, "SELECT name, sql FROM sqlite_master WHERE type = 'trigger'")
+		if err != nil {
+			t.Fatalf("listing triggers: %v", err)
+		}
+		defer tClose(t, "rows", rows)
+		got := map[string]string{}
+		for rows.Next() {
+			var name, sql string
+			if err := rows.Scan(&name, &sql); err != nil {
+				t.Fatalf("scanning: %v", err)
+			}
+			got[name] = sql
+		}
+		return got
+	}
+
+	const passphrase = "correct-horse-battery-staple"
+	exportPath := filepath.Join(t.TempDir(), "export.sqlite")
+	if err := c.Export(ctx, "db1", exportPath, passphrase); err != nil {
+		t.Fatalf("Export: %v", err)
+	}
+	for _, suffix := range []string{"-wal", "-shm"} {
+		if _, err := os.Stat(exportPath + suffix); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("expected no %s sidecar after the rewrite, stat err = %v", suffix, err)
+		}
+	}
+	exported := triggers(exportPath, []byte(passphrase))
+	want := map[string]string{
+		"t_log": "CREATE TRIGGER t_log AFTER DELETE ON t BEGIN INSERT INTO loaf_log VALUES (old.v); END",
+		"t_kept": "CREATE TRIGGER t_kept AFTER UPDATE ON t WHEN old.v IS NOT new.v BEGIN " +
+			"INSERT INTO loaf_log VALUES (new.v); END",
+		"t_plain": "CREATE TRIGGER t_plain AFTER INSERT ON t WHEN new.v <> '' BEGIN " +
+			"INSERT INTO loaf_log VALUES (new.v); END",
+	}
+	for name, sql := range want {
+		if exported[name] != sql {
+			t.Errorf("exported %s =\n%s\nwant\n%s", name, exported[name], sql)
+		}
+	}
+
+	snapshotPath := filepath.Join(t.TempDir(), "snapshot.sqlite")
+	if err := c.Snapshot(ctx, "db1", snapshotPath); err != nil {
+		t.Fatalf("Snapshot: %v", err)
+	}
+	if got := triggers(snapshotPath, keySpec(resolver.key)); !strings.Contains(got["t_log"], "NOT replaying()") {
+		t.Errorf("snapshot t_log = %q, want the condition kept", got["t_log"])
 	}
 }

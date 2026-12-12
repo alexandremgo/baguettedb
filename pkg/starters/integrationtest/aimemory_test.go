@@ -4,6 +4,7 @@ package integrationtest
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -219,6 +220,194 @@ func TestAIMemoryRecallTakesPunctuation(t *testing.T) {
 		}
 		if !slices.Equal(got, tc.want) {
 			t.Errorf("recall %q found %q, want %q", tc.query, got, tc.want)
+		}
+	}
+}
+
+// logEvent adds an entry to the ai-memory log through the log formula and returns its id.
+func logEvent(t *testing.T, deps engineDeps, userID, bdbID uuid.UUID, kind, content string) int64 {
+	t.Helper()
+	res := runFormula(t, deps, userID, bdbID, "log", map[string]any{
+		"kind": kind, "content": content, "source": "claude-code", "session": "bakery-morning",
+	})
+	if res.Result.LastInsertRowID == nil {
+		t.Fatalf("log(%q) returned no inserted id", content)
+	}
+	return *res.Result.LastInsertRowID
+}
+
+// memoryHistory returns the content of the log entries behind a memory, oldest first, through memory-history.
+func memoryHistory(t *testing.T, deps engineDeps, userID, bdbID uuid.UUID, slug string) []string {
+	t.Helper()
+	id := cell(t, execSQL(t, deps, userID, bdbID,
+		"SELECT id FROM memories WHERE slug = '"+slug+"'", dbdomain.IntentQuery), 0, "id")
+	res := runFormula(t, deps, userID, bdbID, "memory-history", map[string]any{"memory_id": float64(id.(int64))})
+	var contents []string
+	for row := range res.Result.Rows {
+		content, _ := cell(t, res.Result, row, "content").(string)
+		contents = append(contents, content)
+	}
+	return contents
+}
+
+// TestAIMemoryRewriteKeepsOldVersionInLog checks that rewriting a memory's summary or content copies its previous
+// version into the log as a memory-change entry linked to the memory, while a change that leaves both alone (a pin)
+// adds nothing.
+func TestAIMemoryRewriteKeepsOldVersionInLog(t *testing.T) {
+	deps, userID, bdbID := applyAIMemory(t)
+
+	runFormula(t, deps, userID, bdbID, "remember", map[string]any{
+		"slug": "first-batch-time", "summary": "the first batch goes in at 5:00",
+		"content": "The bakery's first batch goes in the oven at 5:00.", "source": "claude-code",
+	})
+	runFormula(t, deps, userID, bdbID, "remember", map[string]any{
+		"slug": "first-batch-time", "summary": "the first batch goes in at 4:30",
+		"content": "The bakery's first batch goes in the oven at 4:30.", "source": "codex",
+	})
+	id := cell(t, execSQL(t, deps, userID, bdbID,
+		"SELECT id FROM memories WHERE slug = 'first-batch-time'", dbdomain.IntentQuery), 0, "id")
+	runFormula(t, deps, userID, bdbID, "pin", map[string]any{"rowid": float64(id.(int64))})
+
+	events := execSQL(t, deps, userID, bdbID,
+		"SELECT kind, source, content FROM events", dbdomain.IntentQuery)
+	if len(events.Rows) != 1 {
+		t.Fatalf("events = %d, want one copy of the rewritten version and none for the pin", len(events.Rows))
+	}
+	if v := cell(t, events, 0, "kind"); v != "memory-change" {
+		t.Errorf("kind = %v, want memory-change", v)
+	}
+	if v := cell(t, events, 0, "source"); v != "codex" {
+		t.Errorf("source = %v, want the writer of the change", v)
+	}
+	content, _ := cell(t, events, 0, "content").(string)
+	if !strings.Contains(content, "`first-batch-time` before this change") ||
+		!strings.Contains(content, "goes in the oven at 5:00.") {
+		t.Errorf("content = %q, want the slug and the previous version", content)
+	}
+
+	if got := memoryHistory(t, deps, userID, bdbID, "first-batch-time"); !slices.Equal(got, []string{content}) {
+		t.Errorf("memory-history = %q, want the copied version linked to the memory", got)
+	}
+}
+
+// TestAIMemoryForgetKeepsLastVersionInLog checks that forgetting a memory leaves its last version in the log.
+func TestAIMemoryForgetKeepsLastVersionInLog(t *testing.T) {
+	deps, userID, bdbID := applyAIMemory(t)
+
+	runFormula(t, deps, userID, bdbID, "remember", map[string]any{
+		"slug": "rye-supplier", "summary": "rye flour comes from the mill on the river",
+		"content": "Rye flour is ordered from the mill on the river, every Monday.",
+	})
+	id := cell(t, execSQL(t, deps, userID, bdbID,
+		"SELECT id FROM memories WHERE slug = 'rye-supplier'", dbdomain.IntentQuery), 0, "id")
+	runFormula(t, deps, userID, bdbID, "forget", map[string]any{"rowid": float64(id.(int64))})
+
+	events := execSQL(t, deps, userID, bdbID, "SELECT kind, content FROM events", dbdomain.IntentQuery)
+	if len(events.Rows) != 1 {
+		t.Fatalf("events = %d, want the forgotten memory's last version", len(events.Rows))
+	}
+	content, _ := cell(t, events, 0, "content").(string)
+	if !strings.Contains(content, "`rye-supplier` forgotten") || !strings.Contains(content, "every Monday") {
+		t.Errorf("content = %q, want the slug and the last version", content)
+	}
+}
+
+// TestAIMemoryLogNeverEdited checks that a log entry cannot be edited and an empty one is refused, while deleting
+// one goes through and takes it out of search-log too.
+func TestAIMemoryLogNeverEdited(t *testing.T) {
+	deps, userID, bdbID := applyAIMemory(t)
+
+	eventID := logEvent(t, deps, userID, bdbID, "said", "I'd rather keep the croissants for weekends.")
+
+	_, err := deps.querySvc.Execute(t.Context(), userID, bdbID,
+		"UPDATE events SET content = 'croissants every day' WHERE id = "+strconv.FormatInt(eventID, 10),
+		nil, dbdomain.IntentExecute)
+	if err == nil || !strings.Contains(err.Error(), "events are never modified") {
+		t.Errorf("editing a log entry: err = %v, want it refused", err)
+	}
+
+	_, err = deps.formulaSvc.RunFormula(t.Context(), userID, bdbID, "log", dbservice.FormulaRunInput{
+		Params: map[string]any{"kind": "said", "content": "  "},
+	})
+	if err == nil {
+		t.Errorf("logging an empty entry: err = nil, want it refused")
+	}
+
+	runFormula(t, deps, userID, bdbID, "delete-event", map[string]any{"rowid": float64(eventID)})
+	found := runFormula(t, deps, userID, bdbID, "search-log", map[string]any{"query": "croissants"})
+	if len(found.Result.Rows) != 0 {
+		t.Errorf("search-log after the delete = %d rows, want none", len(found.Result.Rows))
+	}
+}
+
+// TestAIMemoryRememberLinksEventIDs checks that remember links the log entries passed as event_ids and returns the
+// memory's id as memory_id, on creation and on update, that memory-history returns the entries oldest first along
+// with later versions, and that an unknown id is refused.
+func TestAIMemoryRememberLinksEventIDs(t *testing.T) {
+	deps, userID, bdbID := applyAIMemory(t)
+
+	said := logEvent(t, deps, userID, bdbID, "said", "Sourdough only, no yeast in the country loaf.")
+	decided := logEvent(t, deps, userID, bdbID, "decision", "The country loaf moves to a 36-hour sourdough.")
+	logEvent(t, deps, userID, bdbID, "said", "The shop window gets repainted in spring.")
+
+	created := runFormula(t, deps, userID, bdbID, "remember", map[string]any{
+		"slug": "country-loaf-recipe", "summary": "the country loaf is a 36-hour sourdough",
+		"content":   "The country loaf is a 36-hour sourdough, with no yeast.",
+		"event_ids": "[" + strconv.FormatInt(said, 10) + ", " + strconv.FormatInt(decided, 10) + "]",
+	})
+	memoryID := cell(t, execSQL(t, deps, userID, bdbID,
+		"SELECT id FROM memories WHERE slug = 'country-loaf-recipe'", dbdomain.IntentQuery), 0, "id")
+	if got := cell(t, created.Result, 0, "memory_id"); got != memoryID {
+		t.Errorf("remember returned memory_id %v, want the memory's id %v", got, memoryID)
+	}
+	want := []string{
+		"Sourdough only, no yeast in the country loaf.",
+		"The country loaf moves to a 36-hour sourdough.",
+	}
+	if got := memoryHistory(t, deps, userID, bdbID, "country-loaf-recipe"); !slices.Equal(got, want) {
+		t.Errorf("memory-history = %q, want the two linked entries in order", got)
+	}
+
+	updated := runFormula(t, deps, userID, bdbID, "remember", map[string]any{
+		"slug": "country-loaf-recipe", "summary": "the country loaf is a 48-hour sourdough",
+		"content": "The country loaf is a 48-hour sourdough, with no yeast.",
+	})
+	if got := cell(t, updated.Result, 0, "memory_id"); got != memoryID {
+		t.Errorf("remember on an existing slug returned memory_id %v, want %v", got, memoryID)
+	}
+	if got := memoryHistory(t, deps, userID, bdbID, "country-loaf-recipe"); len(got) != 3 ||
+		!strings.Contains(got[2], "36-hour sourdough, with no yeast.") {
+		t.Errorf("memory-history after a rewrite = %q, want the two sources then the previous version", got)
+	}
+
+	_, err := deps.formulaSvc.RunFormula(t.Context(), userID, bdbID, "remember", dbservice.FormulaRunInput{
+		Params: map[string]any{"slug": "baguette-length", "summary": "s", "content": "c", "event_ids": "[9999]"},
+	})
+	if err == nil {
+		t.Errorf("remember with an unknown event id: err = nil, want it refused")
+	}
+}
+
+// TestAIMemorySearchLog checks that search-log finds entries by words carrying punctuation, that every word has to
+// be found, and that kind narrows the results.
+func TestAIMemorySearchLog(t *testing.T) {
+	deps, userID, bdbID := applyAIMemory(t)
+
+	logEvent(t, deps, userID, bdbID, "said", "The deck-oven (no.2) is for the rye, from 5:00.")
+	logEvent(t, deps, userID, bdbID, "decision", "The deck-oven gets serviced in spring.")
+
+	for _, tc := range []struct {
+		params map[string]any
+		want   int
+	}{
+		{map[string]any{"query": "deck-oven"}, 2},
+		{map[string]any{"query": "5:00 rye"}, 1},
+		{map[string]any{"query": "deck-oven croissant"}, 0},
+		{map[string]any{"query": "deck-oven", "kind": "decision"}, 1},
+	} {
+		found := runFormula(t, deps, userID, bdbID, "search-log", tc.params)
+		if len(found.Result.Rows) != tc.want {
+			t.Errorf("search-log %v = %d rows, want %d", tc.params, len(found.Result.Rows), tc.want)
 		}
 	}
 }

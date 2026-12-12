@@ -176,6 +176,7 @@ func TestSQLDoc_CoversEngineSections(t *testing.T) {
 		"## JSON support",
 		"## Full-text search",
 		"## Change log semantics",
+		"## Triggers and undo",
 		"## Statement limits",
 	}
 	for _, s := range sections {
@@ -191,6 +192,7 @@ func TestSQLDoc_CoversEngineSections(t *testing.T) {
 		"jsonb_",
 		"fts5",
 		"batch_id",
+		"NOT replaying()",
 	}
 	for _, r := range rules {
 		if !strings.Contains(sqlDoc, r) {

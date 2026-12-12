@@ -93,6 +93,13 @@ func (p *programmableExecutor) ExecInternal(
 	return p.Exec(ctx, sql, args)
 }
 
+// ExecReplaying satisfies Tx; the double runs no triggers, so it records the statement like Exec does.
+func (p *programmableExecutor) ExecReplaying(
+	ctx context.Context, sql string, args []domain.TypedValue,
+) (*domain.QueryResult, error) {
+	return p.Exec(ctx, sql, args)
+}
+
 // Parse satisfies Tx; the double has no schema to resolve against, so it yields an empty parse result.
 func (p *programmableExecutor) Parse(_ string) (domain.ParseResult, error) {
 	return domain.ParseResult{}, nil

@@ -196,6 +196,8 @@ func registerTools(
 					"Note: ALTER TABLE RENAME TO is single-statement only, and statements that "+
 					"reference objects created by an earlier statement in the same request (e.g. "+
 					"CREATE TABLE foo; CREATE INDEX ON foo) must be split into separate requests. "+
+					"A trigger that writes a regular table gets NOT replaying() added to its WHEN, so undo and redo "+
+					"don't run it twice; one that also writes a full-text index is refused. "+
 					"Declare JSON-holding columns TEXT with CHECK (json_valid(col)); expression indexes on "+
 					"json_extract(...) are supported. BLOB columns can be declared but cannot hold BLOB values "+
 					"(binary belongs in TEXT as base64 or hex) — engine capabilities and rules in "+
