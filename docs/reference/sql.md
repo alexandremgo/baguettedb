@@ -191,6 +191,23 @@ brought back by undoing a `DROP COLUMN` is rebuilt behind the scenes and recorde
 that re-adds data (a restored column or table) included: once the bdb is full the write is refused with a clear
 error: delete rows or drop tables first.
 
+## Triggers and undo
+
+The rows a trigger writes are part of the batch that fired it, so undo, redo and revert write them back as
+recorded, like the rest of the batch. A trigger that ran again during that replay would write them a second time.
+While a replay runs, the function `replaying()` returns 1 (it returns 0 everywhere else), and a trigger that writes a
+regular table does not run.
+
+You don't write this condition yourself. When you create a trigger whose body inserts, updates or deletes rows of a
+regular table, the platform adds `NOT replaying()` to its `WHEN`, after yours if it has one:
+`WHEN (new.qty > 0) AND NOT replaying()`. `sqlite_master` shows the trigger with the condition.
+
+A trigger that only keeps a full-text index (FTS5) in sync is left as written: writes into the index are not in the
+change log, so that trigger must run during a replay to keep the index right.
+
+A trigger whose body writes both a regular table and a full-text index is refused at creation: put the index sync in
+a trigger of its own.
+
 ## Statement limits
 
 The values below are the limits that apply to you on this instance.
