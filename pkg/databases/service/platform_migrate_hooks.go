@@ -81,15 +81,14 @@ func regenChangeLogTriggersForTable(ctx context.Context, executor internalExecut
 	return nil
 }
 
-// enumerateUserTables returns the names of all non-platform tables in the
-// given database. Platform tables are those whose names begin with "_";
-// SQLite system tables (sqlite_sequence, sqlite_stat*, etc.) are excluded
-// as well — they cannot have user triggers attached. The ESCAPE clause
-// treats the leading underscore literally rather than as the LIKE
-// single-character wildcard.
+// enumerateUserTables returns the names of the ordinary tables of the given database that aren't the platform's
+// (names beginning with "_", the ESCAPE clause reading the underscore literally) or SQLite's own (sqlite_sequence,
+// sqlite_stat*). pragma_table_list leaves out virtual tables and the shadow tables a virtual table keeps its data in,
+// such as an FTS5 index's _data, _idx, _docsize and _config: the module writes those itself, and change-log triggers
+// on them make every write to the index crash the connection.
 func enumerateUserTables(ctx context.Context, executor internalExecutor, databaseID string) ([]string, error) {
-	const sql = `SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE '\_%' ESCAPE '\' ` +
-		`AND name NOT LIKE 'sqlite_%' ORDER BY name`
+	const sql = `SELECT name FROM pragma_table_list WHERE schema = 'main' AND type = 'table' ` +
+		`AND name NOT LIKE '\_%' ESCAPE '\' AND name NOT LIKE 'sqlite_%' ORDER BY name`
 	result, err := executor.ExecuteInternal(ctx, databaseID, sql, nil)
 	if err != nil {
 		return nil, err
