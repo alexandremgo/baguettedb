@@ -312,8 +312,8 @@ func TestAIMemoryForgetKeepsLastVersionInLog(t *testing.T) {
 	}
 }
 
-// TestAIMemoryLogNeverEdited checks that a log entry cannot be edited, while deleting one goes through and takes it
-// out of search-log too.
+// TestAIMemoryLogNeverEdited checks that a log entry cannot be edited and an empty one is refused, while deleting
+// one goes through and takes it out of search-log too.
 func TestAIMemoryLogNeverEdited(t *testing.T) {
 	deps, userID, bdbID := applyAIMemory(t)
 
@@ -326,6 +326,13 @@ func TestAIMemoryLogNeverEdited(t *testing.T) {
 		t.Errorf("editing a log entry: err = %v, want it refused", err)
 	}
 
+	_, err = deps.formulaSvc.RunFormula(t.Context(), userID, bdbID, "log", dbservice.FormulaRunInput{
+		Params: map[string]any{"kind": "said", "content": "  "},
+	})
+	if err == nil {
+		t.Errorf("logging an empty entry: err = nil, want it refused")
+	}
+
 	runFormula(t, deps, userID, bdbID, "delete-event", map[string]any{"rowid": float64(eventID)})
 	found := runFormula(t, deps, userID, bdbID, "search-log", map[string]any{"query": "croissants"})
 	if len(found.Result.Rows) != 0 {
@@ -333,8 +340,9 @@ func TestAIMemoryLogNeverEdited(t *testing.T) {
 	}
 }
 
-// TestAIMemoryRememberLinksEventIDs checks that remember links the log entries passed as event_ids, that
-// memory-history returns them oldest first along with later versions, and that an unknown id is refused.
+// TestAIMemoryRememberLinksEventIDs checks that remember links the log entries passed as event_ids and returns the
+// memory's id as memory_id, on creation and on update, that memory-history returns the entries oldest first along
+// with later versions, and that an unknown id is refused.
 func TestAIMemoryRememberLinksEventIDs(t *testing.T) {
 	deps, userID, bdbID := applyAIMemory(t)
 
@@ -342,11 +350,16 @@ func TestAIMemoryRememberLinksEventIDs(t *testing.T) {
 	decided := logEvent(t, deps, userID, bdbID, "decision", "The country loaf moves to a 36-hour sourdough.")
 	logEvent(t, deps, userID, bdbID, "said", "The shop window gets repainted in spring.")
 
-	runFormula(t, deps, userID, bdbID, "remember", map[string]any{
+	created := runFormula(t, deps, userID, bdbID, "remember", map[string]any{
 		"slug": "country-loaf-recipe", "summary": "the country loaf is a 36-hour sourdough",
 		"content":   "The country loaf is a 36-hour sourdough, with no yeast.",
 		"event_ids": "[" + strconv.FormatInt(said, 10) + ", " + strconv.FormatInt(decided, 10) + "]",
 	})
+	memoryID := cell(t, execSQL(t, deps, userID, bdbID,
+		"SELECT id FROM memories WHERE slug = 'country-loaf-recipe'", dbdomain.IntentQuery), 0, "id")
+	if got := cell(t, created.Result, 0, "memory_id"); got != memoryID {
+		t.Errorf("remember returned memory_id %v, want the memory's id %v", got, memoryID)
+	}
 	want := []string{
 		"Sourdough only, no yeast in the country loaf.",
 		"The country loaf moves to a 36-hour sourdough.",
@@ -355,10 +368,13 @@ func TestAIMemoryRememberLinksEventIDs(t *testing.T) {
 		t.Errorf("memory-history = %q, want the two linked entries in order", got)
 	}
 
-	runFormula(t, deps, userID, bdbID, "remember", map[string]any{
+	updated := runFormula(t, deps, userID, bdbID, "remember", map[string]any{
 		"slug": "country-loaf-recipe", "summary": "the country loaf is a 48-hour sourdough",
 		"content": "The country loaf is a 48-hour sourdough, with no yeast.",
 	})
+	if got := cell(t, updated.Result, 0, "memory_id"); got != memoryID {
+		t.Errorf("remember on an existing slug returned memory_id %v, want %v", got, memoryID)
+	}
 	if got := memoryHistory(t, deps, userID, bdbID, "country-loaf-recipe"); len(got) != 3 ||
 		!strings.Contains(got[2], "36-hour sourdough, with no yeast.") {
 		t.Errorf("memory-history after a rewrite = %q, want the two sources then the previous version", got)
