@@ -2,11 +2,19 @@ package domain
 
 import (
 	"fmt"
+	"slices"
+	"strings"
 )
 
 // ReplayingGuard is the condition a trigger that writes a regular table carries, so undo, redo and revert, which
 // write back the rows that trigger recorded, do not run it a second time.
 const ReplayingGuard = "NOT replaying()"
+
+// TriggerGuards lists the conditions the platform adds to the WHEN of some triggers. Each calls a SQL function that
+// only BaguetteDB's connections define, so a database file carrying one breaks, outside BaguetteDB, every write that
+// fires the trigger. An export removes them (UnguardTrigger) and an import adds them back (GuardTrigger): a new
+// condition of that kind is one more entry here, and one more rule in GuardTrigger.
+var TriggerGuards = []string{ReplayingGuard}
 
 // ErrMixedTrigger refuses a trigger whose body writes both a regular table and a virtual one. The regular write must
 // be skipped during undo and redo while the virtual one (a full-text index, never in the change log) must run, which
@@ -165,4 +173,57 @@ func writeTarget(stmt []sqlToken) (string, bool) {
 		name = stmt[i+1]
 	}
 	return name.name(), true
+}
+
+// UnguardTrigger returns the CREATE TRIGGER statement sql without the TriggerGuards condition GuardTrigger added to
+// its WHEN: the whole WHEN clause when the guard was all of it, the guard and the parentheses around the original
+// condition otherwise. Any other statement, a WHEN that combines a guard differently included, comes back unchanged.
+func UnguardTrigger(sql string) string {
+	toks := tokenizeSQL(sql)
+	on, begin, end := triggerLayout(toks)
+	if on < 0 || begin < 0 || end < 0 {
+		return sql
+	}
+	when := -1
+	for i := on + 1; i < begin; i++ {
+		if toks[i].depth == 0 && toks[i].isWord("WHEN") {
+			when = i
+			break
+		}
+	}
+	if when < 0 {
+		return sql
+	}
+	expr := toks[when+1 : begin]
+	for _, guard := range TriggerGuards {
+		words := tokenTexts(tokenizeSQL(guard))
+		if spells(expr, words) {
+			return sql[:toks[when].start] + sql[toks[begin].start:]
+		}
+		// The guarded form of an existing condition: ( condition ) AND guard.
+		closing := len(expr) - len(words) - 2
+		if closing < 1 || expr[0].text != "(" || expr[closing].text != ")" || expr[closing].depth != expr[0].depth ||
+			!expr[closing+1].isWord("AND") || !spells(expr[closing+2:], words) {
+			continue
+		}
+		return sql[:expr[0].start] + strings.TrimSpace(sql[expr[0].end:expr[closing].start]) + " " +
+			sql[toks[begin].start:]
+	}
+	return sql
+}
+
+// tokenTexts returns the text of each token, in order.
+func tokenTexts(toks []sqlToken) []string {
+	texts := make([]string, len(toks))
+	for i, t := range toks {
+		texts[i] = t.text
+	}
+	return texts
+}
+
+// spells reports whether toks are exactly words, in order, each compared ignoring case.
+func spells(toks []sqlToken, words []string) bool {
+	return slices.EqualFunc(toks, words, func(t sqlToken, w string) bool {
+		return strings.EqualFold(t.text, w)
+	})
 }

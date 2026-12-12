@@ -103,3 +103,88 @@ func TestGuardTrigger_RefusesMixedWrites(t *testing.T) {
 		t.Errorf("error = %q, want it to say what to do", err)
 	}
 }
+
+// TestSpells checks that spells matches a token run against words exactly, in order and ignoring case, and refuses a
+// different word, a missing or an extra token.
+func TestSpells(t *testing.T) {
+	toks := tokenizeSQL("not Replaying ( )")
+	tests := []struct {
+		words []string
+		want  bool
+	}{
+		{[]string{"NOT", "replaying", "(", ")"}, true},
+		{[]string{"NOT", "replaying", "(", "]"}, false},
+		{[]string{"NOT", "replaying", "("}, false},
+		{[]string{"NOT", "replaying", "(", ")", ")"}, false},
+		{nil, false},
+	}
+	for _, tc := range tests {
+		if got := spells(toks, tc.words); got != tc.want {
+			t.Errorf("spells(%q) = %v, want %v", tc.words, got, tc.want)
+		}
+	}
+	if !spells(nil, nil) {
+		t.Error("spells(no tokens, no words) = false, want true")
+	}
+}
+
+// TestUnguardTrigger checks that UnguardTrigger removes the guard GuardTrigger adds, the whole WHEN or the guard and
+// the parentheses around the original condition, leaves every other trigger as written, and that guarding the result
+// again gives back the guarded trigger exactly.
+func TestUnguardTrigger(t *testing.T) {
+	isVirtual := func(name string) bool { return name == "loaves_fts" }
+	tests := []struct {
+		name string
+		sql  string
+		want string
+	}{
+		{
+			name: "guard as the whole WHEN",
+			sql:  "CREATE TRIGGER t AFTER DELETE ON loaves WHEN NOT replaying() BEGIN DELETE FROM shelf; END",
+			want: "CREATE TRIGGER t AFTER DELETE ON loaves BEGIN DELETE FROM shelf; END",
+		},
+		{
+			name: "guard after the original condition",
+			sql: "CREATE TRIGGER t AFTER UPDATE ON loaves WHEN (old.qty IS NOT new.qty OR (new.qty > 0)) " +
+				"AND NOT replaying() BEGIN INSERT INTO log (n) VALUES (new.qty); END",
+			want: "CREATE TRIGGER t AFTER UPDATE ON loaves WHEN old.qty IS NOT new.qty OR (new.qty > 0) " +
+				"BEGIN INSERT INTO log (n) VALUES (new.qty); END",
+		},
+		{
+			name: "no WHEN",
+			sql:  "CREATE TRIGGER t AFTER INSERT ON loaves BEGIN INSERT INTO loaves_fts(rowid) VALUES (new.id); END",
+			want: "CREATE TRIGGER t AFTER INSERT ON loaves BEGIN INSERT INTO loaves_fts(rowid) VALUES (new.id); END",
+		},
+		{
+			name: "a WHEN without the guard",
+			sql:  "CREATE TRIGGER t AFTER INSERT ON loaves WHEN new.qty > 0 BEGIN DELETE FROM shelf; END",
+			want: "CREATE TRIGGER t AFTER INSERT ON loaves WHEN new.qty > 0 BEGIN DELETE FROM shelf; END",
+		},
+		{
+			name: "guard combined another way",
+			sql: "CREATE TRIGGER t AFTER INSERT ON loaves WHEN NOT replaying() AND new.qty > 0 " +
+				"BEGIN DELETE FROM s; END",
+			want: "CREATE TRIGGER t AFTER INSERT ON loaves WHEN NOT replaying() AND new.qty > 0 " +
+				"BEGIN DELETE FROM s; END",
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := UnguardTrigger(tc.sql)
+			if got != tc.want {
+				t.Fatalf("UnguardTrigger =\n%s\nwant\n%s", got, tc.want)
+			}
+			guarded, err := GuardTrigger(tc.sql, isVirtual)
+			if err != nil {
+				t.Fatalf("GuardTrigger(original): %v", err)
+			}
+			again, err := GuardTrigger(got, isVirtual)
+			if err != nil {
+				t.Fatalf("GuardTrigger(unguarded): %v", err)
+			}
+			if again != guarded {
+				t.Errorf("guarding the unguarded trigger =\n%s\nwant the guarded original\n%s", again, guarded)
+			}
+		})
+	}
+}

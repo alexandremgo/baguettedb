@@ -195,6 +195,9 @@ func (s *ImportService) settle(ctx context.Context, db *domain.Database, maxSize
 	if err := regenChangeLogTriggersForAllUserTables(migCtx, s.dbSvc.executor, databaseID); err != nil {
 		return fmt.Errorf("installing the change-log triggers: %w", err)
 	}
+	if err := s.guardImportedTriggers(migCtx, databaseID); err != nil {
+		return fmt.Errorf("adding back the platform's trigger conditions: %w", err)
+	}
 	if err := s.dbSvc.repo.UpdatePlatformSchemaVersion(ctx, db.ID, version); err != nil {
 		return fmt.Errorf("recording the platform schema version: %w", err)
 	}
@@ -207,6 +210,41 @@ func (s *ImportService) settle(ctx context.Context, db *domain.Database, maxSize
 	s.dbSvc.lastSizeRefresh.Delete(db.ID)
 	s.dbSvc.RefreshStoredSize(ctx, databaseID)
 	return nil
+}
+
+// guardImportedTriggers adds back, in one transaction, the domain.TriggerGuards conditions an export removed from the
+// bdb's own triggers, the way a new trigger gets them (domain.GuardTrigger). A trigger GuardTrigger refuses, one
+// writing both a regular and a virtual table, which no export of this platform holds, is left as it came and logged.
+func (s *ImportService) guardImportedTriggers(ctx context.Context, databaseID string) error {
+	return s.dbSvc.executor.WithTx(ctx, databaseID, true, func(ctx context.Context, tx Tx) error {
+		res, err := tx.ExecInternal(ctx,
+			`SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name NOT LIKE '\_%' ESCAPE '\'`, nil)
+		if err != nil {
+			return fmt.Errorf("listing triggers: %w", err)
+		}
+		isVirtual, err := virtualTablesInTx(ctx, tx)
+		if err != nil {
+			return err
+		}
+		for _, row := range res.Rows {
+			name, sql := row[0].String(), row[1].String()
+			guarded, err := domain.GuardTrigger(sql, isVirtual)
+			if err != nil {
+				s.logger.Warn().Err(err).Str("database_id", databaseID).Str("trigger", name).
+					Msg("import: trigger left without the platform's conditions")
+				continue
+			}
+			if guarded == sql {
+				continue
+			}
+			for _, stmt := range []string{"DROP TRIGGER " + domain.QuoteIdentifier(name), guarded} {
+				if _, err := tx.ExecInternal(ctx, stmt, nil); err != nil {
+					return fmt.Errorf("rewriting trigger %q: %w", name, err)
+				}
+			}
+		}
+		return nil
+	})
 }
 
 // spool copies src into a new owner-only file in the staging directory and returns its path and size. With a positive

@@ -259,25 +259,35 @@ func guardTriggerUnitInTx(ctx context.Context, tx Tx, unit domain.DDLUnit) (doma
 	if len(unit.Exec) != 1 || unit.Exec[0].SQL != unit.Shape.SQL {
 		return unit, nil
 	}
-	res, err := tx.ExecInternal(ctx,
-		"SELECT lower(name) FROM sqlite_master WHERE type = 'table' AND sql LIKE 'CREATE VIRTUAL TABLE%'", nil)
+	isVirtual, err := virtualTablesInTx(ctx, tx)
 	if err != nil {
-		return unit, fmt.Errorf("listing virtual tables: %w", err)
+		return unit, err
 	}
-	virtual := make(map[string]struct{}, len(res.Rows))
-	for _, row := range res.Rows {
-		virtual[row[0].String()] = struct{}{}
-	}
-	guarded, err := domain.GuardTrigger(unit.Shape.SQL, func(name string) bool {
-		_, ok := virtual[strings.ToLower(name)]
-		return ok
-	})
+	guarded, err := domain.GuardTrigger(unit.Shape.SQL, isVirtual)
 	if err != nil {
 		return unit, err
 	}
 	unit.Shape.SQL = guarded
 	unit.Exec = []domain.SQLStatement{{SQL: guarded}}
 	return unit, nil
+}
+
+// virtualTablesInTx returns a function reporting whether a table name, in any case, names one of the virtual tables
+// the schema holds at this point of the transaction.
+func virtualTablesInTx(ctx context.Context, tx Tx) (func(name string) bool, error) {
+	res, err := tx.ExecInternal(ctx,
+		"SELECT lower(name) FROM sqlite_master WHERE type = 'table' AND sql LIKE 'CREATE VIRTUAL TABLE%'", nil)
+	if err != nil {
+		return nil, fmt.Errorf("listing virtual tables: %w", err)
+	}
+	virtual := make(map[string]struct{}, len(res.Rows))
+	for _, row := range res.Rows {
+		virtual[row[0].String()] = struct{}{}
+	}
+	return func(name string) bool {
+		_, ok := virtual[strings.ToLower(name)]
+		return ok
+	}, nil
 }
 
 // userDDLUnits wraps classified user statements as units that execute themselves, parsing each ALTER TABLE against
