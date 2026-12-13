@@ -139,7 +139,7 @@ formulas:
   - name: boot
     label: Boot
     hidden: true
-    description: "The orientation snapshot to run at conversation start: pinned first, then most recent, scoped to your harness, with staleness age."
+    description: "The orientation snapshot to run at conversation start: pinned first, then most recent, with staleness age. A scope leaves out the memories narrowed to other assistants."
     sql: |-
       SELECT m.id AS rowid, m.slug, m.type, m.summary, m.tags, m.scope, m.pinned,
              CAST(julianday('now') - julianday(COALESCE(m.verified_at, m.updated_at)) AS INTEGER) AS age_days
@@ -152,7 +152,7 @@ formulas:
         type: text
         source: prompt
         optional: true
-        hint: your harness or project name; omit for everything
+        hint: omit to see every memory; your harness name leaves out the ones narrowed to other assistants
       - name: max_rows
         type: integer
         source: prompt
@@ -710,8 +710,8 @@ skills:
       ## Orient first
 
       At the start of a conversation, run `boot`: pinned + most-recent memories (with their `tags`,
-      `scope` and `age_days`), capped. Pass your own harness or repo name as `:scope` (see **Scope**
-      below). That's your glance over what's already known. For a specific subject use `recall`
+      `scope` and `age_days`), capped. Run it without `:scope`: the memory is shared, so you see all of it
+      (see **Scope** below). That's your glance over what's already known. For a specific subject use `recall`
       (full-text over `summary` + `content`, top 30 by default; raise `max_rows` when you need more);
       expand along links with `related`; narrow by facet with `by-type` or `by-tag`. When no memory covers what
       you need, search the log with `search-log`: it holds what was said, as it was said, including what never
@@ -813,9 +813,9 @@ skills:
       - **A harness or repo name** (`claude-code`, `codex`, `baguettedb`): rules that genuinely don't
         generalize past one tool or one codebase.
 
-      **Reading:** pass your own name as `:scope` to `boot` and you get global memories plus yours,
-      nothing from other harnesses. Omit it and you get everything, so a harness that doesn't know its
-      name degrades to seeing the whole store, never to seeing too little.
+      **Reading:** run `boot` without `:scope` and you see every memory, which is what a shared memory is
+      for. Pass your own name as `:scope` only once some memories are narrowed to particular assistants:
+      you then get the global memories plus yours, and nothing narrowed to the others.
 
       **Writing:** `remember` defaults `scope` to `global`. Set it narrow only when applying the rule
       elsewhere would be actively wrong. When in doubt, leave it global: over-narrowing hides a memory
@@ -871,10 +871,9 @@ skills:
       >
       >     If the BaguetteDB MCP is connected, treat the "AI Memory" bdb as my
       >     shared long-term memory. Always run boot at the start of every
-      >     conversation for orientation, passing your own harness name as scope
-      >     (e.g. claude-code), then recall on the topic for deeper lookups when a
-      >     task needs it. When I state a durable fact, preference, or instruction,
-      >     upsert it with remember (by slug): one subject, one memory; update
-      >     rather than duplicate.
+      >     conversation for orientation, then recall on the topic for deeper
+      >     lookups when a task needs it. When I state a durable fact, preference,
+      >     or instruction, upsert it with remember (by slug): one subject, one
+      >     memory; update rather than duplicate.
       >
-      > Do this once per assistant: each tool has its own boot config and its own scope name.
+      > Do this once per assistant: each tool has its own boot config.
