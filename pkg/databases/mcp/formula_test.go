@@ -44,7 +44,7 @@ func TestBuildFormulaRunInput(t *testing.T) {
 // is compared and serialized as strings, so a value left in its named type would not equal the string it prints as.
 func TestEnumOf(t *testing.T) {
 	formats := enumOf(domain.DisplayColumnFormats)
-	if want := []any{"markdown", "date", "number", "boolean"}; !reflect.DeepEqual(formats, want) {
+	if want := []any{"markdown", "date", "timestamp", "number", "boolean"}; !reflect.DeepEqual(formats, want) {
 		t.Errorf("enumOf(formats) = %#v, want %#v", formats, want)
 	}
 

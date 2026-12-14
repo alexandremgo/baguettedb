@@ -238,7 +238,7 @@ formulas:
       mode: table
       columns:
         - {column: next_expiry, format: date}
-        - {column: last_bought, format: date}
+        - {column: last_bought, format: timestamp}
       slots:
         add: stock-item
         edit: edit-catalog-item
@@ -838,8 +838,8 @@ formulas:
     display:
       mode: table
       columns:
-        - {column: created_at, format: date}
-        - {column: sorted_at, format: date}
+        - {column: created_at, format: timestamp}
+        - {column: sorted_at, format: timestamp}
     attached_to: inbox-cards
 
   # Visible, unlike clear-purchase-history: a sorted entry carries no history anything else counts from,

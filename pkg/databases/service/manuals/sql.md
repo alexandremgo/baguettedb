@@ -91,6 +91,21 @@ one `--param name=value` per value there.
 - The right-hand side of `MATCH` stays an FTS5 query even when it comes as a value: wrap a person's words in
   `fts_all_words(:query)`.
 
+## Dates and times
+
+SQLite stores a date as text, and its own functions write UTC with nothing in the text saying so: `CURRENT_TIMESTAMP`
+and `datetime('now')` give `2026-12-14 21:32:07` in UTC, and `date('now')` gives the UTC day.
+
+- A time a column got from them (`created_at`, `updated_at` and the like) is UTC. Convert it to the user's time before
+  you tell them: `21:32` UTC is `22:32` in Paris in winter. In a formula's display, give such a column
+  `format: 'timestamp'`, which the app shows in the reader's time zone; `'date'` shows a time as written.
+- A date or time a person typed, through a `date` or `datetime` parameter, is stored as typed, with no zone. Show it
+  as it is.
+- `date('now')` is the UTC day, which differs from the user's day around midnight: from midnight to 1am in Paris in
+  winter, it is still yesterday. When you know the user's day, pass it as a value instead.
+- Compare and sort stored times as text against values written the same way (`created_at >= datetime('now',
+  '-2 days')`), never against a time with a `T` or a zone in it, which sorts differently.
+
 ## Editing long text
 
 Edit a long TEXT value (a note, a description, a markdown document) in place: send the part that changes, not the

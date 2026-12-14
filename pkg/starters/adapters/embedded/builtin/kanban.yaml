@@ -123,8 +123,8 @@ formulas:
       columns:
         - {column: description, format: markdown}
         - {column: due, format: date}
-        - {column: status_changed_at, format: date}
-        - {column: created_at, format: date}
+        - {column: status_changed_at, format: timestamp}
+        - {column: created_at, format: timestamp}
     params:
       - name: rowid
         type: integer
@@ -267,8 +267,8 @@ formulas:
       columns:
         - {column: description, format: markdown}
         - {column: due, format: date}
-        - {column: status_changed_at, format: date}
-        - {column: created_at, format: date}
+        - {column: status_changed_at, format: timestamp}
+        - {column: created_at, format: timestamp}
     params:
       - name: rowid
         type: integer
