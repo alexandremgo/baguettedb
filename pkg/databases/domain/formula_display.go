@@ -290,8 +290,13 @@ const (
 	DisplayFormatMarkdown DisplayColumnFormat = "markdown"
 
 	// DisplayFormatDate renders a "YYYY-MM-DD" text, or a "YYYY-MM-DD HH:MM:SS" one with its time, the way the
-	// reader's locale writes a date.
+	// reader's locale writes a date. The time is shown as written, with no time zone applied: right for a time a
+	// person typed.
 	DisplayFormatDate DisplayColumnFormat = "date"
+
+	// DisplayFormatTimestamp renders a "YYYY-MM-DD HH:MM:SS" text holding a UTC moment, the way SQLite's
+	// CURRENT_TIMESTAMP and datetime('now') write one, in the reader's time zone and locale.
+	DisplayFormatTimestamp DisplayColumnFormat = "timestamp"
 
 	// DisplayFormatNumber renders a number with the reader's locale separators.
 	DisplayFormatNumber DisplayColumnFormat = "number"
@@ -305,7 +310,7 @@ type DisplayColumnFormat string
 
 // DisplayColumnFormats lists every format a column may declare.
 var DisplayColumnFormats = []DisplayColumnFormat{
-	DisplayFormatMarkdown, DisplayFormatDate, DisplayFormatNumber, DisplayFormatBoolean,
+	DisplayFormatMarkdown, DisplayFormatDate, DisplayFormatTimestamp, DisplayFormatNumber, DisplayFormatBoolean,
 }
 
 // FormulaDisplayColumn assigns one result column a role in the rendering, a value format and/or a label, or

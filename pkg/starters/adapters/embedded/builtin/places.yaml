@@ -150,8 +150,8 @@ formulas:
         - {column: notes, format: markdown}
         - {column: link, format: markdown}
         - {column: maps, format: markdown}
-        - {column: visited_at, format: date}
-        - {column: created_at, format: date}
+        - {column: visited_at, format: timestamp}
+        - {column: created_at, format: timestamp}
         - {column: lat, label: "Latitude"}
         - {column: lng, label: "Longitude"}
     params:

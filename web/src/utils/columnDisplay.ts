@@ -33,9 +33,11 @@ export type ShownValue = { kind: "text"; text: string } | { kind: "mark"; yes: b
 
 const dateText = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?)?$/;
 
-/** Writes a stored day, or day and time, the way a locale does. The stored text is taken as written, with no time
- *  zone applied: a time typed as 18:40 reads 18:40. Text that is not a real date comes back unchanged. */
-function showDate(text: string, locale: string | undefined): string {
+/** Writes a stored day, or day and time, the way a locale does. A "date" is taken as written, with no time zone
+ *  applied: a time typed as 18:40 reads 18:40. A "timestamp" is a UTC moment (what SQLite's CURRENT_TIMESTAMP
+ *  writes) shown in `timeZone`, the reader's when left out; a day alone stays that day. Text that is not a real
+ *  date comes back unchanged. */
+function showDate(text: string, locale: string | undefined, utcMoment: boolean, timeZone: string | undefined): string {
   const parts = dateText.exec(text.trim());
   if (!parts) return text;
   const [year, month, day, hour, minute, second] = parts.slice(1).map((part) => (part ? Number(part) : 0));
@@ -46,7 +48,7 @@ function showDate(text: string, locale: string | undefined): string {
   return new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
     ...(withTime ? { timeStyle: "short" } : {}),
-    timeZone: "UTC",
+    timeZone: utcMoment && withTime ? timeZone : "UTC",
   }).format(date);
 }
 
@@ -69,14 +71,21 @@ function readBoolean(value: unknown): boolean | null {
  * Prepares a value that is not NULL for showing, under its column's format. A value its format cannot read (a
  * date column holding "soon", a boolean column holding 7) shows as it is stored.
  *
- * `locale` is the reader's when left out.
+ * `locale` and `timeZone` are the reader's when left out.
  */
-export function showValue(value: unknown, format: ValueFormat | undefined, locale?: string): ShownValue {
+export function showValue(
+  value: unknown,
+  format: ValueFormat | undefined,
+  locale?: string,
+  timeZone?: string,
+): ShownValue {
   if (format === "boolean") {
     const yes = readBoolean(value);
     if (yes !== null) return { kind: "mark", yes };
   }
-  if (format === "date") return { kind: "text", text: showDate(String(value), locale) };
+  if (format === "date" || format === "timestamp") {
+    return { kind: "text", text: showDate(String(value), locale, format === "timestamp", timeZone) };
+  }
   if (format === "number") return { kind: "text", text: showNumber(value, locale) };
   return { kind: "text", text: String(value) };
 }

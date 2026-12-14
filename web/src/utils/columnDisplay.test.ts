@@ -2,8 +2,13 @@ import { describe, expect, it } from "vitest";
 import { columnPresentation, humanizeColumnName, showValue } from "./columnDisplay";
 
 /** The text a value shows as, for the tests that expect text. */
-function text(value: unknown, format: "date" | "number" | "boolean" | "markdown" | undefined, locale: string) {
-  const shown = showValue(value, format, locale);
+function text(
+  value: unknown,
+  format: "date" | "timestamp" | "number" | "boolean" | "markdown" | undefined,
+  locale: string,
+  timeZone?: string,
+) {
+  const shown = showValue(value, format, locale, timeZone);
   return shown.kind === "text" ? shown.text : `mark:${shown.yes}`;
 }
 
@@ -60,6 +65,16 @@ describe("showValue", () => {
   it("writes a day and time as stored, with no time zone applied", () => {
     expect(text("2026-11-25 18:40:46", "date", "en-GB")).toBe("25 Nov 2026, 18:40");
     expect(text("2026-11-25T06:05", "date", "en-GB")).toBe("25 Nov 2026, 06:05");
+  });
+
+  it("writes a timestamp as a UTC moment in the reader's time zone", () => {
+    expect(text("2026-11-25 18:40:46", "timestamp", "en-GB", "Europe/Paris")).toBe("25 Nov 2026, 19:40");
+    expect(text("2026-11-25 23:30:00", "timestamp", "en-GB", "Europe/Paris")).toBe("26 Nov 2026, 00:30");
+    expect(text("2026-07-01 18:40:00", "timestamp", "en-US", "America/New_York")).toBe("Jul 1, 2026, 2:40 PM");
+  });
+
+  it("keeps a timestamp holding a day alone on that day", () => {
+    expect(text("2026-11-25", "timestamp", "en-GB", "America/New_York")).toBe("25 Nov 2026");
   });
 
   it("leaves text that is not a date as it is", () => {

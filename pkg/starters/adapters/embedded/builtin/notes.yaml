@@ -304,8 +304,8 @@ formulas:
       mode: table
       columns:
         - {column: body, format: markdown}
-        - {column: created_at, format: date}
-        - {column: updated_at, format: date}
+        - {column: created_at, format: timestamp}
+        - {column: updated_at, format: timestamp}
     attached_to: notes-feed
 
   # The research-capture convention as an action: the conclusion of a research session lands as a

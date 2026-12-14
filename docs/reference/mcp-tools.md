@@ -184,7 +184,7 @@ Creates a formula: saved SQL with parameters, kept in the bdb under a name, that
 - `columns` (array of object): Per-column presentation, one entry per result column: a role, a format, a label and/or an edit action, or hidden.
   - `column` (string, required)
   - `edit` (string): Table mode: the attached action that edits this column's cell, by name or UUID. It must be the edit slot's action or a row_actions entry. One value is edited in the cell and saved through it; anything else opens its form, filled from the row. Without it a cell saves through the edit slot when a param has the column's name.
-  - `format` (string, one of `markdown`, `date`, `number`, `boolean`)
+  - `format` (string, one of `markdown`, `date`, `timestamp`, `number`, `boolean`)
   - `hidden` (boolean)
   - `label` (string): Shown in place of the column's name (a table header, a record's field name).
   - `role` (string, one of `title`, `body`, `check`, `group`, `day`)

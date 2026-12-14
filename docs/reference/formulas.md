@@ -247,17 +247,19 @@ appointments).
 ### Columns
 
 `display.columns` assigns roles, formats, labels, edit actions and hidden flags, one entry per result
-column: `{column, role: 'title'|'body'|'check'|'group'|'day', format: 'markdown'|'date'|'number'|'boolean',
-label: 'Paid by', edit: 'edit-split', hidden: true}`; each entry needs a role, a format, a label and/or an
-edit action, and `column` must be a result column of the view's SELECT.
+column: `{column, role: 'title'|'body'|'check'|'group'|'day', format: 'markdown'|'date'|'timestamp'|
+'number'|'boolean', label: 'Paid by', edit: 'edit-split', hidden: true}`; each entry needs a role, a format, a
+label and/or an edit action, and `column` must be a result column of the view's SELECT.
 
 - Roles are checklist/cards/board/calendar-only (a table renders all columns): title everywhere, body
   on cards/board/calendar, check on a checklist, group on a board, day on a calendar.
 - `format` changes how a value is shown, in any mode, including a detail view's record card; what a run
   returns stays as stored. `'markdown'` renders the text as simple markdown. `'date'` shows a
-  `YYYY-MM-DD` text (or `YYYY-MM-DD HH:MM:SS`, with its time) the way the reader's locale writes a date.
-  `'number'` shows a number with the reader's locale separators. `'boolean'` shows a 0/1 value as a
-  yes/no mark.
+  `YYYY-MM-DD` text (or `YYYY-MM-DD HH:MM:SS`, with its time) the way the reader's locale writes a date,
+  the time as written: use it for days and times people type. `'timestamp'` shows a
+  `YYYY-MM-DD HH:MM:SS` text as a UTC moment, in the reader's time zone: use it for a column SQLite fills
+  itself, through `DEFAULT CURRENT_TIMESTAMP` or `datetime('now')`, which write UTC. `'number'` shows a
+  number with the reader's locale separators. `'boolean'` shows a 0/1 value as a yes/no mark.
 - `label` is the text shown where the column's name would show: a table header, a field name in a
   record card, and the same-named field of a form opened from the view, as in `{column: 'total_amount',
   label: 'Total'}`. At most 60 characters, on one line. Without it the app shows the name as words

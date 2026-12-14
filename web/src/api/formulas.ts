@@ -137,7 +137,7 @@ export interface DisplayColumn {
   /** How the value is shown; absent = plain text. markdown renders simple markdown; date shows a
    *  "YYYY-MM-DD" text (or one with a time) in the reader's locale; number uses the locale's
    *  separators; boolean shows a 0/1 value as a yes/no mark. */
-  format?: "markdown" | "date" | "number" | "boolean";
+  format?: "markdown" | "date" | "timestamp" | "number" | "boolean";
   /** Shown in place of the column's name: a table header, a record's field name. */
   label?: string;
   /** Table mode: the id of the attached action that edits this column's cell. It is the edit slot's action or

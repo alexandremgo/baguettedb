@@ -296,7 +296,7 @@ formulas:
     display:
       mode: table
       columns:
-        - {column: created_at, label: When, format: date}
+        - {column: created_at, label: When, format: timestamp}
         - {column: content, format: markdown}
       slots:
         add: log
@@ -628,9 +628,9 @@ formulas:
       columns:
         - {column: content, format: markdown}
         - {column: from_log, label: From the log, format: markdown}
-        - {column: verified_at, format: date}
-        - {column: created_at, format: date}
-        - {column: updated_at, format: date}
+        - {column: verified_at, format: timestamp}
+        - {column: created_at, format: timestamp}
+        - {column: updated_at, format: timestamp}
         - {column: age_days, label: "Age (days)"}
     attached_to: memories-list
 
@@ -681,7 +681,7 @@ formulas:
     display:
       mode: table
       columns:
-        - {column: created_at, label: When, format: date}
+        - {column: created_at, label: When, format: timestamp}
         - {column: content, format: markdown}
     attached_to: log-list
 
