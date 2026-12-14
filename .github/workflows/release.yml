@@ -102,7 +102,7 @@ jobs:
           ./baguettedb version
           ./bdb --data-dir "$check/data" bdbs create --starter kanban
           ./bdb --data-dir "$check/data" sql data Kanban "INSERT INTO tasks (name, position) VALUES ('smoke', 1)"
-          ./bdb --data-dir "$check/data" sql query Kanban "SELECT name FROM tasks" | grep -q smoke
+          grep -q smoke <<< "$(./bdb --data-dir "$check/data" sql query Kanban "SELECT name FROM tasks")"
 
       - name: Upload the archive
         uses: actions/upload-artifact@v7

@@ -1,12 +1,12 @@
 # Closes pull requests opened by anyone but the owner, collaborators and the dependency bots, with a comment pointing at
 # CONTRIBUTING.md: code contributions are not accepted for now, and a public repository cannot turn pull requests off.
-# It never checks out the pull request's code, which is what keeps pull_request_target, run with the base repository's
-# token, safe here.
+# It runs hourly, and reads only the pull requests' authors through the API, never their code.
 name: Close outside pull requests
 
 on:
-  pull_request_target:
-    types: [opened, reopened]
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
 
 permissions:
   issues: write
@@ -14,19 +14,24 @@ permissions:
 
 jobs:
   close:
-    name: Close outside pull request
-    if: >-
-      !contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.pull_request.author_association) &&
-      !contains(fromJSON('["dependabot[bot]", "github-actions[bot]"]'), github.event.pull_request.user.login)
+    name: Close outside pull requests
     runs-on: ubuntu-latest
     steps:
-      - name: Comment and close
+      - name: Comment on and close each outside pull request
         env:
           GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
         run: |
           body="Thanks for the pull request! BaguetteDB doesn't accept code contributions for now, so it is closed"
           body+=" automatically. Bug reports, feature requests and questions are welcome as issues: see"
           body+=" [CONTRIBUTING.md](https://github.com/$REPO/blob/main/CONTRIBUTING.md)."
-          gh pr close "$PR" --repo "$REPO" --comment "$body"
+          # $a and $l are jq variables, not shell ones.
+          # shellcheck disable=SC2016
+          outside=$(gh api --paginate "repos/$REPO/pulls?state=open&per_page=100" --jq '.[]
+            | select(.author_association as $a | ["OWNER", "MEMBER", "COLLABORATOR"] | index($a) | not)
+            | select(.user.login as $l | ["dependabot[bot]", "github-actions[bot]"] | index($l) | not)
+            | .number')
+          for pr in $outside; do
+            echo "Closing #$pr"
+            gh pr close "$pr" --repo "$REPO" --comment "$body"
+          done
