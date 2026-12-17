@@ -1,14 +1,17 @@
 /** A bdb's formulas as a page: each view is a tab, with its display mode's icon, and the selected one runs below. The
- *  Actions button lists the bdb's top-level actions, each opening in a dialog, and, for the owner, adds the selected
- *  view to a Data API key. Hidden formulas show only when showHidden is set, for members who can write formulas. */
+ *  Actions button lists the view's add, then the bdb's top-level actions, each opening in a dialog, and, for the owner,
+ *  adds the selected view to a Data API key. Hidden formulas show only when showHidden is set, for members who can
+ *  write formulas. */
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { bdbCanWrite } from "../../api/bdbs";
 import type { Formula } from "../../api/formulas";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { Dialog } from "../../components/Dialog";
 import { EmptyState } from "../../components/EmptyState";
 import { FormulaView } from "../../components/Formula";
+import { AddOpenerContext } from "../../components/Formula/addOpener";
 import {
   formulaTitle,
   topLevelFormulas,
@@ -19,6 +22,7 @@ import {
   KeyRound,
   LayoutGrid,
   ListTodo,
+  Plus,
   SquareKanban,
   Table2,
   Zap,
@@ -80,6 +84,12 @@ export function BdbViews({
   const [openAction, setOpenAction] = useState<Formula | null>(null);
   const [addToKeyOpen, setAddToKeyOpen] = useState(false);
   const [keyToAddTo, setKeyToAddTo] = useState("");
+  // The shown view hands over the opener of its add dialog, for the Actions menu.
+  const [openAdd, setOpenAdd] = useState<(() => void) | null>(null);
+  const registerAddOpener = useCallback(
+    (open: (() => void) | null) => setOpenAdd(() => open),
+    [],
+  );
 
   const topLevel = useMemo(() => topLevelFormulas(formulas ?? []), [formulas]);
   // The server already omits hidden formulas for viewers; showHidden only matters for writers.
@@ -87,6 +97,11 @@ export function BdbViews({
   const views = shown.filter((f) => f.kind === "view");
   const actions = shown.filter((f) => f.kind !== "view");
   const selected = views.find((f) => f.id === viewId) ?? views[0] ?? null;
+  const addRef = selected?.display?.slots?.add;
+  const addAction =
+    bdb && bdbCanWrite(bdb) && addRef
+      ? (formulas ?? []).find((f) => f.id === addRef)
+      : undefined;
   const keysOn = selected
     ? keys.filter((k) => k.formula_ids.includes(selected.id))
     : [];
@@ -119,7 +134,20 @@ export function BdbViews({
   const overflow = views.filter((f) => !tabs.includes(f));
 
   const actionItems: MenuItem[] = [
-    ...actions.map((action) => ({
+    ...(addAction
+      ? [
+          {
+            label: (
+              <span className={styles.addItem}>
+                <Plus size={16} aria-hidden="true" />
+                {formulaTitle(addAction)}
+              </span>
+            ),
+            onSelect: () => openAdd?.(),
+          },
+        ]
+      : []),
+    ...actions.map((action, i) => ({
       label: (
         <span className={styles.actionItem}>
           <span className={styles.actionName}>
@@ -134,6 +162,7 @@ export function BdbViews({
         </span>
       ),
       onSelect: () => setOpenAction(action),
+      separatorBefore: i === 0 && !!addAction,
     })),
     ...(isOwner && selected
       ? [
@@ -143,7 +172,7 @@ export function BdbViews({
               setKeyToAddTo(keysOff[0]?.id ?? "");
               setAddToKeyOpen(true);
             },
-            separatorBefore: actions.length > 0,
+            separatorBefore: actions.length > 0 || !!addAction,
           },
         ]
       : []),
@@ -251,12 +280,14 @@ export function BdbViews({
       )}
 
       {selected ? (
-        <FormulaView
-          key={selected.id}
-          bdbId={bdbId}
-          formula={selected}
-          chrome="compact"
-        />
+        <AddOpenerContext.Provider value={registerAddOpener}>
+          <FormulaView
+            key={selected.id}
+            bdbId={bdbId}
+            formula={selected}
+            chrome="compact"
+          />
+        </AddOpenerContext.Provider>
       ) : (
         <p className={styles.noViews}>
           This bdb has no views yet: its formulas are actions, under Actions.
@@ -334,7 +365,9 @@ function ViewName({
       <ModeIcon view={view} className={styles.viewIcon} />
       <span className={styles.viewNameText}>{formulaTitle(view)}</span>
       {view.hidden && <Badge variant="viewer">hidden</Badge>}
-      {chevron && <ChevronDown size={14} aria-hidden="true" className={styles.viewIcon} />}
+      {chevron && (
+        <ChevronDown size={14} aria-hidden="true" className={styles.viewIcon} />
+      )}
     </span>
   );
 }

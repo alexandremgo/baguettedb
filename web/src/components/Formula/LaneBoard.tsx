@@ -557,7 +557,7 @@ export function LaneBoard({
           }
         />
       )}
-      {slot.addAction && !quickAdd && (
+      {slot.addAction && !quickAdd && !slot.addInHeader && (
         <div className={styles.addBar}>
           <Button
             size="sm"

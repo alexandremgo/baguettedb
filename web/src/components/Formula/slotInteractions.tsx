@@ -5,7 +5,7 @@
  * single-row actions, delete), and owns the param/confirm dialog those paths open.
  */
 
-import { useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Column, Value } from "../../api/databases";
 import type { Formula } from "../../api/formulas";
@@ -18,6 +18,7 @@ import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { columnPresentation } from "../../utils/columnDisplay";
 import { clearDraft } from "../../utils/drafts";
 import { isDestructive, promptParamsOf, selectionParams } from "./actions";
+import { AddOpenerContext } from "./addOpener";
 import { DraftNotice } from "./DraftNotice";
 import {
   longTextOf,
@@ -276,6 +277,23 @@ export function useSlotInteractions({
     ? selectionFor(addAction, null)
     : {};
 
+  // A top-level view whose page offers its add elsewhere hands the page its add dialog, and drops its own Add button.
+  const registerAddOpener = useContext(AddOpenerContext);
+  const addInHeader = registerAddOpener !== null && parentRowId == null;
+  // The page keeps one opener for as long as the view has an add; it calls the latest openDialog through a ref.
+  const openAddRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    openAddRef.current = () => {
+      if (addAction) openDialog(addAction, null);
+    };
+  });
+  const hasAdd = addAction !== undefined;
+  useEffect(() => {
+    if (!addInHeader || !hasAdd) return;
+    registerAddOpener(() => openAddRef.current());
+    return () => registerAddOpener(null);
+  }, [addInHeader, hasAdd, registerAddOpener]);
+
   /** Runs the dialog's action. A long-text edit of a row first checks the row is still as the dialog found it,
    *  and holds the save for a choice when it is not; overwrite skips that check, the choice being made. */
   async function runDialog(overwrite = false) {
@@ -528,6 +546,7 @@ export function useSlotInteractions({
     reorderAction,
     moveAction,
     addSelection,
+    addInHeader,
     selectionFor,
     menuItemsFor,
     openDialog,
