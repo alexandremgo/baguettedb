@@ -1,123 +1,308 @@
-.title {
-  font-size: var(--text-2xl);
-  font-weight: var(--weight-bold);
-  margin-bottom: var(--space-6);
-}
-
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: var(--space-4);
-}
-
-.cardWrapper {
-  position: relative;
-}
-
-.cardSoftDeleted .cardLink {
-  opacity: 0.55;
-}
-
-.cardSoftDeleted .card:hover {
-  border-color: var(--color-border);
-  box-shadow: none;
-}
-
-.cardLink {
-  display: block;
-}
-
-.cardActions {
-  position: absolute;
-  top: var(--space-2);
-  right: var(--space-2);
+.page {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: var(--space-8) var(--space-6) var(--space-12);
   display: flex;
-  gap: var(--space-2);
-  /* Keeps the action buttons clickable on top of the card link. */
-  z-index: 1;
+  flex-direction: column;
+  gap: var(--space-8);
 }
 
-.purgeNotice {
-  margin-top: var(--space-3);
-  font-size: var(--text-xs);
-  color: var(--color-text-tertiary);
-  font-style: italic;
+.hiddenTitle {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
 
-.card {
-  transition: box-shadow var(--duration-fast), border-color var(--duration-fast);
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
 }
 
-.card:hover {
-  border-color: var(--color-border-strong);
-  box-shadow: var(--shadow-md);
-}
-
-.cardBody {
-  padding: var(--space-4);
-}
-
-.cardName {
+.sectionTitle {
+  margin: 0;
+  font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
-  margin-bottom: var(--space-1);
+  color: var(--color-text-secondary);
 }
 
-.cardOwner {
-  color: var(--color-text-tertiary);
-  font-size: var(--text-xs);
-  margin-bottom: var(--space-1);
+.recent {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: var(--space-3);
+}
+
+.recentCard {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  color: var(--color-text);
+  text-decoration: none;
+  background: var(--color-surface);
+  transition: border-color var(--duration-fast), box-shadow var(--duration-fast);
+}
+
+.recentCard:hover {
+  border-color: var(--color-border-strong);
+  box-shadow: var(--shadow-sm);
+}
+
+.recentBand {
+  height: 40px;
+}
+
+.band1 { background: var(--color-tile-1-bg); }
+.band2 { background: var(--color-tile-2-bg); }
+.band3 { background: var(--color-tile-3-bg); }
+.band4 { background: var(--color-tile-4-bg); }
+.band5 { background: var(--color-tile-5-bg); }
+.band6 { background: var(--color-tile-6-bg); }
+
+.recentBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 0 var(--space-3) var(--space-3);
+}
+
+.recentTile {
+  margin-top: -15px;
+  box-shadow: 0 0 0 2px var(--color-surface);
+}
+
+.recentName {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.cardDesc {
-  font-size: var(--text-sm);
-  color: var(--color-text-secondary);
-  margin-bottom: var(--space-3);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.cardMeta {
+.toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
 }
 
-.memberCount {
-  font-size: var(--text-xs);
-  color: var(--color-text-tertiary);
+.toolbar .sectionTitle {
+  flex: 1;
 }
 
-.loading {
-  color: var(--color-text-tertiary);
-}
-
-/* Placeholder cards mirroring the grid while the list loads. */
-.skeletonCard {
+.showGroup {
   display: flex;
-  flex-direction: column;
+  gap: 2px;
+}
+
+.showButton {
+  border: none;
+  background: transparent;
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.showButton:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text);
+}
+
+.showButtonOn,
+.showButtonOn:hover {
+  background: var(--color-surface-active);
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+.find {
+  display: flex;
+  align-items: center;
   gap: var(--space-2);
-  padding: var(--space-4);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
+  padding: 0 var(--space-2);
+  color: var(--color-text-secondary);
   background: var(--color-surface);
 }
 
+.find:focus-within {
+  border-color: var(--color-border-strong);
+  box-shadow: var(--ring);
+}
+
+.findInput {
+  width: 160px;
+  border: none;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--color-text);
+  padding: var(--space-1-5) 0;
+}
+
+/* The field's frame shows the focus (see .find:focus-within), so the input draws no ring of its own inside it. */
+.findInput:focus-visible {
+  box-shadow: none;
+}
+
+.table {
+  border: none;
+}
+
+.nameCell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.deleted {
+  opacity: 0.65;
+}
+
+.nameText {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  font-weight: var(--weight-medium);
+}
+
+.shared {
+  display: inline-flex;
+  color: var(--color-text-secondary);
+}
+
+/* One line at most, cut with an ellipsis; it still wraps in principle, so the table can shrink the column. */
+.description {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  overflow: hidden;
+  max-width: 60ch;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.purge {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--color-destructive-text);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.listRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 56px;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.listText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.listName {
+  font-weight: var(--weight-medium);
+}
+
+.listDescription {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.listMeta {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.none {
+  padding: var(--space-4) 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
 .skeletonTitle {
-  height: 16px;
-  width: 45%;
+  width: 240px;
+  height: 36px;
 }
 
 .skeletonLine {
-  height: 12px;
-  width: 100%;
+  height: 56px;
 }
 
-.skeletonLineShort {
-  height: 12px;
-  width: 60%;
+@media (max-width: 768px) {
+  .page {
+    padding: var(--space-4) var(--space-4) var(--space-8);
+    gap: var(--space-6);
+  }
+
+  /* The bottom padding leaves the horizontal scrollbar its own strip under the cards: an overlay scrollbar would
+     otherwise be drawn over their lower edge. */
+  .recent {
+    display: flex;
+    overflow-x: auto;
+    margin: 0 calc(-1 * var(--space-4));
+    padding: 0 var(--space-4) var(--space-3);
+  }
+
+  .recentCard {
+    flex: none;
+    width: 140px;
+  }
+
+  .toolbar .sectionTitle {
+    flex-basis: 100%;
+  }
+
+  .showButton {
+    min-height: 36px;
+  }
+
+  .find {
+    flex-basis: 100%;
+  }
+
+  .findInput {
+    width: 100%;
+    min-height: 36px;
+  }
 }

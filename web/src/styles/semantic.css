@@ -138,17 +138,17 @@
 
   --color-entrance-glow: hsl(var(--color-caramel-700) / 0.16);
 
-  --color-tile-1-bg: hsl(31 40% 22%);
-  --color-tile-1-text: hsl(33 70% 82%);
-  --color-tile-2-bg: hsl(209 35% 23%);
-  --color-tile-2-text: hsl(210 60% 84%);
-  --color-tile-3-bg: hsl(118 25% 20%);
-  --color-tile-3-text: hsl(110 40% 80%);
-  --color-tile-4-bg: hsl(0 35% 23%);
-  --color-tile-4-text: hsl(0 60% 85%);
-  --color-tile-5-bg: hsl(262 28% 25%);
-  --color-tile-5-text: hsl(266 55% 86%);
-  --color-tile-6-bg: hsl(var(--color-gray-700));
+  --color-tile-1-bg: hsl(31 48% 30%);
+  --color-tile-1-text: hsl(33 80% 88%);
+  --color-tile-2-bg: hsl(212 45% 32%);
+  --color-tile-2-text: hsl(210 80% 90%);
+  --color-tile-3-bg: hsl(130 32% 27%);
+  --color-tile-3-text: hsl(115 55% 86%);
+  --color-tile-4-bg: hsl(0 42% 32%);
+  --color-tile-4-text: hsl(0 80% 90%);
+  --color-tile-5-bg: hsl(264 35% 34%);
+  --color-tile-5-text: hsl(266 75% 91%);
+  --color-tile-6-bg: hsl(var(--color-gray-600));
   --color-tile-6-text: hsl(var(--color-gray-100));
 
   --shadow-sm: 0 1px 2px hsl(0 0% 0% / 0.3);

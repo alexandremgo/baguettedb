@@ -8,6 +8,7 @@ import { useBdbs } from "../../hooks/useBdbs";
 import { badgedRole } from "../../utils/bdbDisplay";
 import { byRecentVisit } from "../../utils/bdbOrder";
 import { bdbTileText } from "../../utils/bdbTile";
+import { nameMatches } from "../../utils/searchText";
 import { BdbTile } from "../BdbTile";
 import { Users } from "../icons";
 import { Dialog } from "../Dialog";
@@ -16,11 +17,6 @@ import styles from "./QuickSwitcher.module.css";
 interface QuickSwitcherProps {
   open: boolean;
   onClose: () => void;
-}
-
-/** Lowercases text and strips its accents, so "ete" finds "Été". */
-function fold(text: string): string {
-  return text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase();
 }
 
 export function QuickSwitcher({ open, onClose }: QuickSwitcherProps) {
@@ -47,9 +43,9 @@ function QuickSwitcherBody({ onClose }: { onClose: () => void }) {
   }, []);
 
   const matches = useMemo(() => {
-    const ordered = byRecentVisit(bdbs, user?.id ?? "");
-    const wanted = fold(query.trim());
-    return (wanted ? ordered.filter((b) => fold(b.name).includes(wanted)) : ordered).slice(0, 8);
+    return byRecentVisit(bdbs, user?.id ?? "")
+      .filter((b) => nameMatches(b.name, query))
+      .slice(0, 8);
   }, [bdbs, user?.id, query]);
 
   function go(id: string) {

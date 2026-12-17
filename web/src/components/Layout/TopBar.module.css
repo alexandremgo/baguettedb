@@ -22,3 +22,17 @@
   background-color: var(--color-surface-hover);
   color: var(--color-text);
 }
+
+.logo {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+
+.logo:hover {
+  background-color: var(--color-surface-hover);
+}
