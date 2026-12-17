@@ -1,0 +1,339 @@
+/** A bdb's formulas as a page: each view is a tab, with its display mode's icon, and the selected one runs below. The
+ *  Actions button lists the bdb's top-level actions, each opening in a dialog, and, for the owner, adds the selected
+ *  view to a Data API key. Hidden formulas show only when showHidden is set, for members who can write formulas. */
+
+import { useMemo, useState } from "react";
+import type { Formula } from "../../api/formulas";
+import { Badge } from "../../components/Badge";
+import { Button } from "../../components/Button";
+import { Dialog } from "../../components/Dialog";
+import { EmptyState } from "../../components/EmptyState";
+import { FormulaView } from "../../components/Formula";
+import {
+  formulaTitle,
+  topLevelFormulas,
+} from "../../components/Formula/selectors";
+import {
+  CalendarDays,
+  ChevronDown,
+  KeyRound,
+  LayoutGrid,
+  ListTodo,
+  SquareKanban,
+  Table2,
+  Zap,
+  type LucideIcon,
+} from "../../components/icons";
+import { Menu, type MenuItem } from "../../components/Menu";
+import { Select } from "../../components/Select";
+import { SkeletonRows } from "../../components/Skeleton";
+import { useToast } from "../../components/Toast";
+import { useBdb } from "../../hooks/useBdb";
+import {
+  useAddDataAPIKeyFormula,
+  useDataAPIKeys,
+} from "../../hooks/useDataAPIKeys";
+import { useFormulas } from "../../hooks/useFormulas";
+import { useMediaQuery } from "../../hooks/useMediaQuery";
+import styles from "./BdbViews.module.css";
+
+/** How many view tabs show before the rest go behind More. A phone gets a single view picker instead of tabs. */
+const VISIBLE_TABS = 6;
+
+const MODE_ICONS: Record<string, LucideIcon> = {
+  table: Table2,
+  checklist: ListTodo,
+  cards: LayoutGrid,
+  board: SquareKanban,
+  calendar: CalendarDays,
+};
+
+/** Returns the icon of a view's display mode; a view with no display config shows as a table. */
+function modeIcon(formula: Formula): LucideIcon {
+  return MODE_ICONS[formula.display?.mode ?? "table"] ?? Table2;
+}
+
+interface BdbViewsProps {
+  bdbId: string;
+  /** The view to show, by ID; the first view when it is unset or names no view. */
+  viewId: string | null;
+  onSelectView: (id: string) => void;
+  showHidden: boolean;
+}
+
+export function BdbViews({
+  bdbId,
+  viewId,
+  onSelectView,
+  showHidden,
+}: BdbViewsProps) {
+  const { data: formulas, isLoading, error } = useFormulas(bdbId);
+  const { data: bdb } = useBdb(bdbId);
+  const isOwner = bdb?.my_role === "owner" && !bdb.deleted_at;
+  const { data: keys = [] } = useDataAPIKeys(isOwner ? bdbId : undefined);
+  const addToKey = useAddDataAPIKeyFormula();
+  const { toast } = useToast();
+  const phone = useMediaQuery("(max-width: 768px)");
+  const [openAction, setOpenAction] = useState<Formula | null>(null);
+  const [addToKeyOpen, setAddToKeyOpen] = useState(false);
+  const [keyToAddTo, setKeyToAddTo] = useState("");
+
+  const topLevel = useMemo(() => topLevelFormulas(formulas ?? []), [formulas]);
+  // The server already omits hidden formulas for viewers; showHidden only matters for writers.
+  const shown = showHidden ? topLevel : topLevel.filter((f) => !f.hidden);
+  const views = shown.filter((f) => f.kind === "view");
+  const actions = shown.filter((f) => f.kind !== "view");
+  const selected = views.find((f) => f.id === viewId) ?? views[0] ?? null;
+  const keysOn = selected
+    ? keys.filter((k) => k.formula_ids.includes(selected.id))
+    : [];
+  const keysOff = selected
+    ? keys.filter((k) => !k.formula_ids.includes(selected.id))
+    : [];
+
+  if (isLoading) return <SkeletonRows />;
+  if (error) {
+    return (
+      <p className={styles.error}>
+        {error instanceof Error ? error.message : "Failed to load formulas"}
+      </p>
+    );
+  }
+  if (topLevel.length === 0) {
+    return (
+      <EmptyState
+        icon={SquareKanban}
+        title="No formulas yet."
+        hint="Ask your assistant to create one for this bdb."
+      />
+    );
+  }
+
+  // Past VISIBLE_TABS, the views go behind More; the selected one always keeps a tab of its own.
+  let tabs = views.slice(0, VISIBLE_TABS);
+  if (selected && !tabs.includes(selected))
+    tabs = [...tabs.slice(0, VISIBLE_TABS - 1), selected];
+  const overflow = views.filter((f) => !tabs.includes(f));
+
+  const actionItems: MenuItem[] = [
+    ...actions.map((action) => ({
+      label: (
+        <span className={styles.actionItem}>
+          <span className={styles.actionName}>
+            {formulaTitle(action)}
+            {action.hidden && <Badge variant="viewer">hidden</Badge>}
+          </span>
+          {action.description && (
+            <span className={styles.actionDescription}>
+              {action.description}
+            </span>
+          )}
+        </span>
+      ),
+      onSelect: () => setOpenAction(action),
+    })),
+    ...(isOwner && selected
+      ? [
+          {
+            label: "Add this view to a Data API key…",
+            onSelect: () => {
+              setKeyToAddTo(keysOff[0]?.id ?? "");
+              setAddToKeyOpen(true);
+            },
+            separatorBefore: actions.length > 0,
+          },
+        ]
+      : []),
+  ];
+
+  function handleAddToKey() {
+    const key = keysOff.find((k) => k.id === keyToAddTo);
+    if (!selected || !key) return;
+    addToKey.mutate(
+      { bdbId, keyId: key.id, formulaId: selected.id },
+      {
+        onSuccess: () => {
+          toast(`${key.name} now runs ${formulaTitle(selected)}`, "success");
+          setAddToKeyOpen(false);
+        },
+        onError: (err) =>
+          toast(
+            err instanceof Error ? err.message : "Failed to add it to the key",
+            "error",
+          ),
+      },
+    );
+  }
+
+  return (
+    <div className={styles.views}>
+      <div className={styles.bar}>
+        {phone ? (
+          <div className={styles.picker}>
+            {selected ? (
+              <Menu
+                aria-label="Pick a view"
+                align="left"
+                label={<ViewName view={selected} chevron />}
+                items={views.map((view) => ({
+                  label: <ViewName view={view} />,
+                  onSelect: () => onSelectView(view.id),
+                }))}
+              />
+            ) : null}
+          </div>
+        ) : (
+          <div role="tablist" aria-label="Views" className={styles.tabs}>
+            {tabs.map((view) => {
+              const Icon = modeIcon(view);
+              const active = view.id === selected?.id;
+              return (
+                <button
+                  key={view.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  className={[styles.tab, active ? styles.tabActive : ""].join(
+                    " ",
+                  )}
+                  onClick={() => onSelectView(view.id)}
+                  title={formulaTitle(view)}
+                >
+                  <Icon size={15} aria-hidden="true" />
+                  <span className={styles.tabLabel}>{formulaTitle(view)}</span>
+                  {view.hidden && <Badge variant="viewer">hidden</Badge>}
+                </button>
+              );
+            })}
+            {overflow.length > 0 && (
+              <span className={styles.moreWrap}>
+                <Menu
+                  aria-label="More views"
+                  label={
+                    <span className={styles.more}>
+                      More <ChevronDown size={14} aria-hidden="true" />
+                    </span>
+                  }
+                  items={overflow.map((view) => ({
+                    label: <ViewName view={view} />,
+                    onSelect: () => onSelectView(view.id),
+                  }))}
+                />
+              </span>
+            )}
+          </div>
+        )}
+        {actionItems.length > 0 && (
+          <Menu
+            aria-label="Actions"
+            label={
+              <span className={styles.actionsLabel}>
+                <Zap size={15} aria-hidden="true" />
+                <span className={styles.actionsText}>Actions</span>
+              </span>
+            }
+            items={actionItems}
+          />
+        )}
+      </div>
+
+      {keysOn.length > 0 && (
+        <p className={styles.keys}>
+          <KeyRound size={14} aria-hidden="true" />
+          <span>
+            Apps run this view with the Data API{" "}
+            {keysOn.length === 1 ? "key" : "keys"}{" "}
+            {keysOn.map((k) => k.name).join(", ")}
+          </span>
+        </p>
+      )}
+
+      {selected ? (
+        <FormulaView
+          key={selected.id}
+          bdbId={bdbId}
+          formula={selected}
+          chrome="compact"
+        />
+      ) : (
+        <p className={styles.noViews}>
+          This bdb has no views yet: its formulas are actions, under Actions.
+        </p>
+      )}
+
+      <Dialog
+        open={openAction !== null}
+        onClose={() => setOpenAction(null)}
+        title={openAction ? formulaTitle(openAction) : ""}
+      >
+        {openAction && (
+          <FormulaView
+            key={openAction.id}
+            bdbId={bdbId}
+            formula={openAction}
+            chrome="compact"
+          />
+        )}
+      </Dialog>
+
+      <Dialog
+        open={addToKeyOpen}
+        onClose={() => setAddToKeyOpen(false)}
+        title={`Add ${selected ? formulaTitle(selected) : ""} to a Data API key`}
+      >
+        <div className={styles.dialogBody}>
+          {keys.length === 0 ? (
+            <p className={styles.hint}>
+              No Data API keys yet: create one from Share.
+            </p>
+          ) : keysOff.length === 0 ? (
+            <p className={styles.hint}>
+              Every Data API key of this bdb already runs it.
+            </p>
+          ) : (
+            <>
+              <Select
+                label="Key"
+                options={keysOff.map((k) => ({ value: k.id, label: k.name }))}
+                value={keyToAddTo}
+                onChange={(e) => setKeyToAddTo(e.target.value)}
+              />
+              <p className={styles.hint}>
+                The app using the key can run it from its next call.
+              </p>
+            </>
+          )}
+          <div className={styles.dialogActions}>
+            <Button variant="ghost" onClick={() => setAddToKeyOpen(false)}>
+              {keysOff.length === 0 ? "Close" : "Cancel"}
+            </Button>
+            {keysOff.length > 0 && (
+              <Button onClick={handleAddToKey} loading={addToKey.isPending}>
+                Add
+              </Button>
+            )}
+          </div>
+        </div>
+      </Dialog>
+    </div>
+  );
+}
+
+/** A view's mode icon and title, with its hidden badge, and a chevron when it opens the phone's view picker. */
+function ViewName({
+  view,
+  chevron = false,
+}: {
+  view: Formula;
+  chevron?: boolean;
+}) {
+  const Icon = modeIcon(view);
+  return (
+    <span className={styles.viewName}>
+      <Icon size={15} aria-hidden="true" className={styles.viewIcon} />
+      <span className={styles.viewNameText}>{formulaTitle(view)}</span>
+      {view.hidden && <Badge variant="viewer">hidden</Badge>}
+      {chevron && <ChevronDown size={14} aria-hidden="true" className={styles.viewIcon} />}
+    </span>
+  );
+}

@@ -22,12 +22,16 @@ interface MenuProps {
   label?: ReactNode;
   items: MenuItem[];
   "aria-label"?: string;
+  /** Which edge of the trigger the open list lines up with; "right" (the default) suits a trigger at the right end of
+   *  a row, "left" one at its start. */
+  align?: "left" | "right";
 }
 
 export function Menu({
   label = <Ellipsis size={16} aria-hidden="true" />,
   items,
   "aria-label": ariaLabel,
+  align = "right",
 }: MenuProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -35,9 +39,9 @@ export function Menu({
 
   useLayoutEffect(() => {
     if (open && rootRef.current && listRef.current) {
-      showAnchoredPopover(rootRef.current, listRef.current, "right");
+      showAnchoredPopover(rootRef.current, listRef.current, align);
     }
-  }, [open]);
+  }, [open, align]);
 
   useEffect(() => {
     if (!open) return;

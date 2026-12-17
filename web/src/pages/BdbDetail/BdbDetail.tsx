@@ -15,10 +15,14 @@ import { useToast } from "../../components/Toast";
 import { EmptyState } from "../../components/EmptyState";
 import { SchemaList } from "../../components/SchemaList";
 import { Skeleton, SkeletonRows } from "../../components/Skeleton";
-import { BookOpen, History, ShieldCheck, SquareKanban, Table2, X } from "../../components/icons";
+import { ChevronLeft, History, Table2, UserPlus, X } from "../../components/icons";
 import { TruncatedCell } from "../../components/TruncatedCell/TruncatedCell";
 import { bdbCanWrite } from "../../api/bdbs";
 import { useBdb } from "../../hooks/useBdb";
+import { useFormulas } from "../../hooks/useFormulas";
+import { BdbTile } from "../../components/BdbTile";
+import { topLevelFormulas } from "../../components/Formula/selectors";
+import { bdbTileText } from "../../utils/bdbTile";
 import { useBdbInvites } from "../../hooks/useInvites";
 import { useCreateInvite, useRevokeInvite } from "../../hooks/useInviteMutations";
 import { useRecordBdbVisit, useRestoreBdb, useUpdateMemberRole, useRemoveMember } from "../../hooks/useBdbMutations";
@@ -29,7 +33,7 @@ import { ChangesTab } from "./ChangesTab";
 import { DataAPIKeysSection } from "./DataAPIKeysSection";
 import { DeleteBdbModal } from "./DeleteBdbModal";
 import { EditBdbModal } from "./EditBdbModal";
-import { FormulasTab } from "./FormulasTab";
+import { BdbViews } from "./BdbViews";
 import { SkillsTab } from "./SkillsTab";
 import { bdbOwnerAttribution, roleBadgeVariant } from "../../utils/bdbDisplay";
 import styles from "./BdbDetail.module.css";
@@ -48,11 +52,13 @@ function formatExpiration(expiresAt: string): string {
   return `expires in ${days}d`;
 }
 
-type TabId = "tables" | "formulas" | "skills" | "access" | "changes";
+/** What the page shows below its header: the views, or one of the bdb's other parts, picked from the header. */
+type Section = "views" | "tables" | "skills" | "access" | "changes";
+
+const SECTIONS: Section[] = ["views", "tables", "skills", "access", "changes"];
 
 export function BdbDetail() {
   const { id } = useParams<{ id: string }>();
-  const [activeTab, setActiveTab] = useState<TabId>("formulas");
   const [selectedTable, setSelectedTable] = useState<string | null>(null);
   const [rowQuery, setRowQuery] = useState("");
   const [rowLimit, setRowLimit] = useState(50);
@@ -72,17 +78,35 @@ export function BdbDetail() {
     selectTable(null);
   }
 
-  // A ?table= link (the sidebar's unfolded tables) opens that table on the Tables tab. Read during render, as above,
-  // so the tab and the table switch in the same paint.
-  const [searchParams] = useSearchParams();
+  // The URL holds what the page shows, so a link or a reload opens it again: ?section= one of the bdb's parts (the views
+  // when absent), ?view= the selected view, ?hidden=1 hidden formulas shown, and ?table= one table on the Tables part.
+  const [searchParams, setSearchParams] = useSearchParams();
   const linkedTable = searchParams.get("table");
+  const sectionParam = searchParams.get("section") as Section | null;
+  const section: Section = linkedTable ? "tables" : sectionParam && SECTIONS.includes(sectionParam) ? sectionParam : "views";
+  const showHidden = searchParams.get("hidden") === "1";
+
+  // Sets or clears URL parameters, keeping the others.
+  function updateParams(changes: Record<string, string | null>) {
+    setSearchParams((params) => {
+      const next = new URLSearchParams(params);
+      for (const [key, value] of Object.entries(changes)) {
+        if (value === null) next.delete(key);
+        else next.set(key, value);
+      }
+      return next;
+    });
+  }
+
+  function openSection(next: Section) {
+    updateParams({ section: next === "views" ? null : next, table: null });
+  }
+
+  // A ?table= link opens that table. Read during render, as above, so the part and the table switch in the same paint.
   const [lastLinkedTable, setLastLinkedTable] = useState<string | null>(null);
   if (linkedTable !== lastLinkedTable) {
     setLastLinkedTable(linkedTable);
-    if (linkedTable) {
-      setActiveTab("tables");
-      selectTable(linkedTable);
-    }
+    if (linkedTable) selectTable(linkedTable);
   }
   const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
   const [inviteRole, setInviteRole] = useState("editor");
@@ -105,6 +129,9 @@ export function BdbDetail() {
   const { data: tables = [], isLoading: tablesLoading } = useTables(id);
   const { data: tableSchema } = useTableSchema(id, selectedTable);
   const { data: tableData } = useTableData(id, selectedTable, rowLimit);
+
+  const { data: formulas = [] } = useFormulas(id);
+  const hiddenCount = topLevelFormulas(formulas).filter((f) => f.hidden).length;
 
   const isOwner = bdb?.my_role === "owner";
   const isSoftDeleted = Boolean(bdb?.deleted_at);
@@ -223,28 +250,65 @@ export function BdbDetail() {
         </div>
       )}
       <div className={styles.header}>
-        <h1 className={styles.title}>{bdb.name}</h1>
-        <Badge variant={roleBadgeVariant(bdb.my_role ?? "")}>
-          {bdb.my_role ?? "member"}
-        </Badge>
+        <BdbTile id={bdb.id} name={bdb.name} size={40} />
+        <h1 className={styles.title}>{bdbTileText(bdb.name).label}</h1>
         {bdbOwnerAttribution(bdb) && (
-          <span className={styles.ownerAttribution}>by {bdbOwnerAttribution(bdb)}</span>
+          <span className={styles.ownerAttribution}>
+            by {bdbOwnerAttribution(bdb)}, {bdb.my_role}
+          </span>
         )}
-        {canManage && (
-          <div className={styles.headerActions}>
-            <Menu
-              aria-label="bdb actions"
-              items={[
-                { label: "Export…", onSelect: () => setExportDialogOpen(true) },
-                { label: "Edit…", onSelect: () => setEditDialogOpen(true) },
-                { label: "Delete…", onSelect: () => setDeleteDialogOpen(true), destructive: true },
-              ]}
-            />
-          </div>
-        )}
+        <div className={styles.headerActions}>
+          {bdbCanWrite(bdb) && (
+            <button
+              type="button"
+              className={[styles.headerButton, section === "changes" ? styles.headerButtonOn : ""].join(" ")}
+              onClick={() => openSection(section === "changes" ? "views" : "changes")}
+              aria-label="Changes"
+              aria-pressed={section === "changes"}
+              title="Changes"
+            >
+              <History size={17} aria-hidden="true" />
+            </button>
+          )}
+          <button
+            type="button"
+            className={[styles.headerButton, styles.shareButton, section === "access" ? styles.headerButtonOn : ""].join(
+              " ",
+            )}
+            onClick={() => openSection(section === "access" ? "views" : "access")}
+            aria-pressed={section === "access"}
+          >
+            <UserPlus size={16} aria-hidden="true" />
+            Share
+          </button>
+          <Menu
+            aria-label="bdb menu"
+            items={[
+              { label: "Tables", onSelect: () => openSection("tables") },
+              { label: "Skills", onSelect: () => openSection("skills") },
+              ...(bdbCanWrite(bdb) && hiddenCount > 0
+                ? [
+                    {
+                      label: showHidden ? "Hide hidden formulas" : `Show hidden formulas (${hiddenCount})`,
+                      onSelect: () => updateParams({ hidden: showHidden ? null : "1", section: null }),
+                    },
+                  ]
+                : []),
+              ...(canManage
+                ? [
+                    { label: "Export…", onSelect: () => setExportDialogOpen(true), separatorBefore: true },
+                    { label: "Edit name and description…", onSelect: () => setEditDialogOpen(true) },
+                    { label: "Delete bdb…", onSelect: () => setDeleteDialogOpen(true), destructive: true },
+                  ]
+                : []),
+            ]}
+          />
+        </div>
       </div>
       {bdb.description ? (
-        <p className={styles.description}>{bdb.description}</p>
+        <p className={styles.description} title={bdb.description}>
+          {bdb.description}
+        </p>
       ) : (
         canManage && (
           <button
@@ -257,34 +321,18 @@ export function BdbDetail() {
         )
       )}
 
-      <div className={styles.tabBar}>
-        {(
-          [
-            { id: "formulas", label: "Formulas", Icon: SquareKanban },
-            { id: "tables", label: "Tables", Icon: Table2 },
-            { id: "skills", label: "Skills", Icon: BookOpen },
-            { id: "access", label: "Access", Icon: ShieldCheck },
-            // Undoing or reverting a change writes to the bdb, so the tab is only shown to members who can write.
-            ...(bdbCanWrite(bdb) ? [{ id: "changes", label: "Changes", Icon: History }] : []),
-          ] as { id: TabId; label: string; Icon: typeof SquareKanban }[]
-        ).map((tab) => (
-          <button
-            key={tab.id}
-            className={[styles.tab, activeTab === tab.id ? styles.tabActive : ""].join(" ")}
-            onClick={(e) => {
-              setActiveTab(tab.id);
-              // Scrolls the bar so that the tab is fully visible, when the edge of the bar was cutting it.
-              e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
-            }}
-          >
-            <tab.Icon size={16} aria-hidden="true" />
-            {tab.label}
+      {section !== "views" && (
+        <div className={styles.sectionBar}>
+          {/* Each part carries its own heading below, so the bar only leads back. */}
+          <button type="button" className={styles.backToViews} onClick={() => openSection("views")}>
+            <ChevronLeft size={16} aria-hidden="true" />
+            Views
           </button>
-        ))}
-      </div>
+        </div>
+      )}
 
       <div className={styles.sections}>
-        {activeTab === "access" && (
+        {section === "access" && (
           <>
         {/* Members */}
         <section>
@@ -390,7 +438,7 @@ export function BdbDetail() {
           </>
         )}
 
-        {activeTab === "tables" && (
+        {section === "tables" && (
         /* Tables */
         <section>
           <h2 className={styles.sectionTitle}>Tables</h2>
@@ -523,11 +571,18 @@ export function BdbDetail() {
         </section>
         )}
 
-        {activeTab === "formulas" && id && <FormulasTab bdbId={id} />}
+        {section === "views" && id && (
+          <BdbViews
+            bdbId={id}
+            viewId={searchParams.get("view")}
+            onSelectView={(viewId) => updateParams({ view: viewId })}
+            showHidden={showHidden}
+          />
+        )}
 
-        {activeTab === "changes" && id && bdbCanWrite(bdb) && <ChangesTab bdbId={id} members={bdb.members} />}
+        {section === "changes" && id && bdbCanWrite(bdb) && <ChangesTab bdbId={id} members={bdb.members} />}
 
-        {activeTab === "skills" && id && (
+        {section === "skills" && id && (
           <SkillsTab
             bdbId={id}
             canEdit={bdbCanWrite(bdb)}
