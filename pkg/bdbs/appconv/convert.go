@@ -9,20 +9,20 @@ import (
 
 	"github.com/alexandremgo/baguettedb/pkg/bdbs/domain"
 	"github.com/alexandremgo/baguettedb/pkg/common/apptypes"
-	"github.com/alexandremgo/baguettedb/pkg/common/authz"
 )
 
-// Bdb maps a bdb as viewerID sees it: viewerID's role goes into MyRole, and each member is enriched with its entry
-// in profiles when there is one (profiles may be nil or incomplete). Tables is left unset.
+// Bdb maps a bdb as viewerID sees it: viewerID's role, star and last visit go into MyRole, MyFavoritedAt and
+// MyLastVisitedAt, and each member is enriched with its entry in profiles when there is one (profiles may be nil or
+// incomplete). Tables is left unset.
 func Bdb(b *domain.Bdb, viewerID uuid.UUID, profiles map[uuid.UUID]*apptypes.UserProfile) apptypes.Bdb {
 	members := make([]apptypes.BdbMember, len(b.Members))
 	for i, m := range b.Members {
 		members[i] = BdbMember(&m, profiles[m.UserID])
 	}
 
-	var myRole authz.BdbRole
+	var viewer domain.Member
 	if m := b.FindMember(viewerID); m != nil {
-		myRole = m.Role
+		viewer = *m
 	}
 
 	var owner *apptypes.BdbMember
@@ -32,16 +32,18 @@ func Bdb(b *domain.Bdb, viewerID uuid.UUID, profiles map[uuid.UUID]*apptypes.Use
 	}
 
 	return apptypes.Bdb{
-		ID:          b.ID,
-		Name:        b.Name,
-		Description: b.Description,
-		MyRole:      myRole,
-		Owner:       owner,
-		Members:     members,
-		CreatedAt:   b.CreatedAt,
-		UpdatedAt:   b.UpdatedAt,
-		DeletedAt:   b.DeletedAt,
-		PurgeAt:     b.PurgeAt(),
+		ID:              b.ID,
+		Name:            b.Name,
+		Description:     b.Description,
+		MyRole:          viewer.Role,
+		MyFavoritedAt:   viewer.FavoritedAt,
+		MyLastVisitedAt: viewer.LastVisitedAt,
+		Owner:           owner,
+		Members:         members,
+		CreatedAt:       b.CreatedAt,
+		UpdatedAt:       b.UpdatedAt,
+		DeletedAt:       b.DeletedAt,
+		PurgeAt:         b.PurgeAt(),
 	}
 }
 

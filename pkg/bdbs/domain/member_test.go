@@ -3,6 +3,7 @@ package domain
 import (
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -75,6 +76,36 @@ func TestDiffMembers(t *testing.T) {
 			}
 			if !slices.Equal(removed, tt.wantRemoved) {
 				t.Errorf("removed = %v, want %v", removed, tt.wantRemoved)
+			}
+		})
+	}
+}
+
+// TestMemberVisitDue checks that VisitDue records a first visit, skips one sooner than VisitInterval after the last,
+// and records one at VisitInterval or later.
+func TestMemberVisitDue(t *testing.T) {
+	now := time.Date(2026, 12, 15, 9, 30, 0, 0, time.UTC)
+	ago := func(d time.Duration) *time.Time {
+		at := now.Add(-d)
+		return &at
+	}
+
+	tests := []struct {
+		name      string
+		lastVisit *time.Time
+		want      bool
+	}{
+		{name: "no visit recorded yet", lastVisit: nil, want: true},
+		{name: "a second ago", lastVisit: ago(time.Second), want: false},
+		{name: "just under the interval", lastVisit: ago(VisitInterval - time.Millisecond), want: false},
+		{name: "exactly the interval", lastVisit: ago(VisitInterval), want: true},
+		{name: "an hour ago", lastVisit: ago(time.Hour), want: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			m := Member{LastVisitedAt: tt.lastVisit}
+			if got := m.VisitDue(now); got != tt.want {
+				t.Errorf("VisitDue() = %v, want %v", got, tt.want)
 			}
 		})
 	}

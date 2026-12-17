@@ -50,6 +50,14 @@ func (m *mockBdbRepo) ReorderForUser(_ context.Context, _ uuid.UUID, ids []uuid.
 	return m.err
 }
 
+func (m *mockBdbRepo) Favorite(context.Context, uuid.UUID, uuid.UUID, time.Time) error { return m.err }
+
+func (m *mockBdbRepo) Unfavorite(context.Context, uuid.UUID, uuid.UUID) error { return m.err }
+
+func (m *mockBdbRepo) RecordVisit(context.Context, uuid.UUID, uuid.UUID, time.Time) error {
+	return m.err
+}
+
 type mockAuthApp struct{}
 
 func (m *mockAuthApp) GetUserRoles(_ context.Context, _ uuid.UUID) ([]authz.Role, error) {

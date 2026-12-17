@@ -53,6 +53,14 @@ func (r *purgeFakeRepo) ReorderForUser(_ context.Context, _ uuid.UUID, _ []uuid.
 	return nil
 }
 
+func (r *purgeFakeRepo) Favorite(context.Context, uuid.UUID, uuid.UUID, time.Time) error { return nil }
+
+func (r *purgeFakeRepo) Unfavorite(context.Context, uuid.UUID, uuid.UUID) error { return nil }
+
+func (r *purgeFakeRepo) RecordVisit(context.Context, uuid.UUID, uuid.UUID, time.Time) error {
+	return nil
+}
+
 // purgeFakeDBApp records DeleteDatabase calls and optionally returns errors.
 type purgeFakeDBApp struct {
 	deleted  []uuid.UUID
