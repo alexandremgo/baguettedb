@@ -452,3 +452,13 @@ function buildGroupRow(
   }
   return out;
 }
+
+/** Reports whether a filter field holds a value that narrows the view: a switch turned on, a group with rows, a touched
+ *  multi-select (an empty pick narrows to nothing), or a non-blank value. */
+export function filterIsSet(param: FormulaParam, field: ParamFieldValue | undefined): boolean {
+  if (!field) return false;
+  if (param.type === "boolean") return field.raw === "true";
+  if (param.type === "group") return (field.rows?.length ?? 0) > 0;
+  if (param.multiple) return field.values !== undefined;
+  return field.raw.trim() !== "";
+}

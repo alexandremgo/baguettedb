@@ -180,6 +180,16 @@
   font-size: var(--text-xs);
 }
 
+.noticeLink {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--color-text);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .notice {
   padding: var(--space-2) var(--space-3);
   background: var(--color-surface-hover);

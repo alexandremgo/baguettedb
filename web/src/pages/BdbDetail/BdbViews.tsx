@@ -22,7 +22,6 @@ import {
   SquareKanban,
   Table2,
   Zap,
-  type LucideIcon,
 } from "../../components/icons";
 import { Menu, type MenuItem } from "../../components/Menu";
 import { Select } from "../../components/Select";
@@ -40,17 +39,21 @@ import styles from "./BdbViews.module.css";
 /** How many view tabs show before the rest go behind More. A phone gets a single view picker instead of tabs. */
 const VISIBLE_TABS = 6;
 
-const MODE_ICONS: Record<string, LucideIcon> = {
-  table: Table2,
-  checklist: ListTodo,
-  cards: LayoutGrid,
-  board: SquareKanban,
-  calendar: CalendarDays,
-};
-
-/** Returns the icon of a view's display mode; a view with no display config shows as a table. */
-function modeIcon(formula: Formula): LucideIcon {
-  return MODE_ICONS[formula.display?.mode ?? "table"] ?? Table2;
+/** Draws a view's display mode as an icon; a view with no display config shows as a table. */
+function ModeIcon({ view, className }: { view: Formula; className?: string }) {
+  const props = { size: 15, "aria-hidden": true, className };
+  switch (view.display?.mode) {
+    case "checklist":
+      return <ListTodo {...props} />;
+    case "cards":
+      return <LayoutGrid {...props} />;
+    case "board":
+      return <SquareKanban {...props} />;
+    case "calendar":
+      return <CalendarDays {...props} />;
+    default:
+      return <Table2 {...props} />;
+  }
 }
 
 interface BdbViewsProps {
@@ -185,7 +188,6 @@ export function BdbViews({
         ) : (
           <div role="tablist" aria-label="Views" className={styles.tabs}>
             {tabs.map((view) => {
-              const Icon = modeIcon(view);
               const active = view.id === selected?.id;
               return (
                 <button
@@ -199,7 +201,7 @@ export function BdbViews({
                   onClick={() => onSelectView(view.id)}
                   title={formulaTitle(view)}
                 >
-                  <Icon size={15} aria-hidden="true" />
+                  <ModeIcon view={view} />
                   <span className={styles.tabLabel}>{formulaTitle(view)}</span>
                   {view.hidden && <Badge variant="viewer">hidden</Badge>}
                 </button>
@@ -327,10 +329,9 @@ function ViewName({
   view: Formula;
   chevron?: boolean;
 }) {
-  const Icon = modeIcon(view);
   return (
     <span className={styles.viewName}>
-      <Icon size={15} aria-hidden="true" className={styles.viewIcon} />
+      <ModeIcon view={view} className={styles.viewIcon} />
       <span className={styles.viewNameText}>{formulaTitle(view)}</span>
       {view.hidden && <Badge variant="viewer">hidden</Badge>}
       {chevron && <ChevronDown size={14} aria-hidden="true" className={styles.viewIcon} />}

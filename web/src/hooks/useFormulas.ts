@@ -127,6 +127,26 @@ export function useLookupOptions(
   });
 }
 
+/** Fetches the label of the lookup row whose value is value, for showing a picked row that the options page may not
+ *  hold (a big table loads only its first rows). Disabled while lookup or value is unset. */
+export function useLookupLabel(bdbId: string, lookup: LookupConfig | undefined, value: string | undefined) {
+  return useQuery({
+    queryKey: ["lookup-label", bdbId, lookup?.table, lookup?.value_column, lookup?.label_column, value],
+    queryFn: async (): Promise<string | null> => {
+      const result = await executeQuery(bdbId, {
+        // Bound as text: comparing against the column applies its affinity, so a numeric column still matches.
+        sql:
+          `SELECT ${quoteIdent(lookup!.label_column)} FROM ${quoteIdent(lookup!.table)} ` +
+          `WHERE ${quoteIdent(lookup!.value_column)} = ? LIMIT 1`,
+        args: [{ type: "text", value: value! }],
+      });
+      const label = result.rows[0]?.[0]?.value;
+      return label === null || label === undefined ? null : String(label);
+    },
+    enabled: !!lookup && value !== undefined && value !== "",
+  });
+}
+
 /** Reverts a change batch (e.g. one action run, addressed by the batch_id its run returned) and
  *  refreshes any cached view runs — the undo behind the checklist's one-tap delete. */
 export function useRevertChangeBatch(bdbId: string) {

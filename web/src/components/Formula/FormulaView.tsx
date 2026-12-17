@@ -27,6 +27,7 @@ import { FormulaCalendarView } from "./FormulaCalendarView";
 import { FormulaCardsView } from "./FormulaCardsView";
 import { FormulaChecklistView } from "./FormulaChecklistView";
 import { FormulaTableView } from "./FormulaTableView";
+import { FilterChips } from "./FilterChips";
 import { FormulaParamForm } from "./FormulaParamForm";
 import type { RecordEdit } from "./cells";
 import { FormulaRowDetail } from "./FormulaRowDetail";
@@ -41,6 +42,8 @@ import {
   buildRunParams,
   defaultFields,
   defaultedSelects,
+  emptyParamField,
+  filterIsSet,
   visibleParams,
   windowRunParams,
   type ParamFieldValue,
@@ -125,15 +128,7 @@ export function FormulaView({
 
   // Fields holding a value, counted so the collapsed header says a hidden filter is narrowing the
   // data; conditionally hidden params don't count — their values never reach the run.
-  const activeFilterCount = visibleParams(promptParams, fields).filter((p) => {
-    const field = fields[p.name];
-    if (!field) return false;
-    if (p.type === "boolean") return field.raw === "true";
-    if (p.type === "group") return (field.rows?.length ?? 0) > 0;
-    // A touched multi-select counts even at zero checked — an empty selection narrows to nothing.
-    if (p.multiple) return field.values !== undefined;
-    return field.raw.trim() !== "";
-  }).length;
+  const activeFilterCount = visibleParams(promptParams, fields).filter((p) => filterIsSet(p, fields[p.name])).length;
 
   const query = useInfiniteQuery({
     queryKey: [
@@ -167,10 +162,23 @@ export function FormulaView({
       !(error instanceof ApiError && (error.status === 504 || error.status === 413)),
   });
 
-  function handleRun() {
-    setCommittedParams(buildRunParams(promptParams, fields));
+  function runWith(values: Record<string, ParamFieldValue>) {
+    setCommittedParams(buildRunParams(promptParams, values));
     setRunNonce((nonce) => nonce + 1);
     setSelected(new Set());
+  }
+
+  function handleRun() {
+    runWith(fields);
+    // In the compact layout the chips summarise the filters, so the form folds away once they apply.
+    if (compact) setFiltersOpen(false);
+  }
+
+  // Clears one filter from its chip and runs at once, without opening the form.
+  function clearFilter(name: string) {
+    const next = { ...fields, [name]: emptyParamField };
+    setFields(next);
+    runWith(next);
   }
 
   const pages = query.data?.pages ?? [];
@@ -341,7 +349,17 @@ export function FormulaView({
         // sparse form whose description is its main context, so it renders no toolbar at all.
         isView && (
           <div className={styles.compactToolbar}>
-            {filtersToggle}
+            {promptParams.length > 0 && (
+              <FilterChips
+                bdbId={bdbId}
+                params={visibleParams(promptParams, fields)}
+                fields={fields}
+                labelFor={columnPresentation(display).label}
+                open={filtersOpen}
+                onOpen={() => setFiltersOpen((open) => !open)}
+                onClear={clearFilter}
+              />
+            )}
             <span className={styles.compactSpacer} />
             {layoutToggle}
             {infoToggle}
@@ -401,6 +419,22 @@ export function FormulaView({
               >
                 Run
               </Button>
+            </div>
+          )}
+
+          {/* A view with a required filter runs only once it is filled, so say what it waits for. */}
+          {committedParams === null && !filtersOpen && (
+            <div className={styles.notice}>
+              This view needs{" "}
+              {listNames(
+                visibleParams(promptParams, fields)
+                  .filter((p) => !p.optional && p.type !== "boolean")
+                  .map((p) => columnPresentation(display).label(p.name)),
+              )}{" "}
+              before it can show anything.{" "}
+              <button type="button" className={styles.noticeLink} onClick={() => setFiltersOpen(true)}>
+                Fill in the filters
+              </button>
             </div>
           )}
 
@@ -589,4 +623,10 @@ export function FormulaView({
       )}
     </div>
   );
+}
+
+/** Joins names into an English list: "A", "A and B", "A, B and C". */
+function listNames(names: string[]): string {
+  if (names.length <= 1) return names[0] ?? "a filter";
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
