@@ -1,8 +1,8 @@
 /** Bdb detail page: its formulas, tables and skills, and its Access tab with the members, the invites and, for the
  *  owner, the Data API keys. */
 
-import { useState } from "react";
-import { useParams } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useParams, useSearchParams } from "react-router-dom";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { Card } from "../../components/Card";
@@ -21,7 +21,7 @@ import { bdbCanWrite } from "../../api/bdbs";
 import { useBdb } from "../../hooks/useBdb";
 import { useBdbInvites } from "../../hooks/useInvites";
 import { useCreateInvite, useRevokeInvite } from "../../hooks/useInviteMutations";
-import { useRestoreBdb, useUpdateMemberRole, useRemoveMember } from "../../hooks/useBdbMutations";
+import { useRecordBdbVisit, useRestoreBdb, useUpdateMemberRole, useRemoveMember } from "../../hooks/useBdbMutations";
 import { useTables, useTableSchema, useTableData } from "../../hooks/useTables";
 import { formatCellValue, isNullValue } from "../../utils/cellValue";
 import { formatPurgeDate } from "../../utils/date";
@@ -71,6 +71,19 @@ export function BdbDetail() {
     setLastBdbId(id);
     selectTable(null);
   }
+
+  // A ?table= link (the sidebar's unfolded tables) opens that table on the Tables tab. Read during render, as above,
+  // so the tab and the table switch in the same paint.
+  const [searchParams] = useSearchParams();
+  const linkedTable = searchParams.get("table");
+  const [lastLinkedTable, setLastLinkedTable] = useState<string | null>(null);
+  if (linkedTable !== lastLinkedTable) {
+    setLastLinkedTable(linkedTable);
+    if (linkedTable) {
+      setActiveTab("tables");
+      selectTable(linkedTable);
+    }
+  }
   const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
   const [inviteRole, setInviteRole] = useState("editor");
   const [generatedInviteUrl, setGeneratedInviteUrl] = useState<string | null>(null);
@@ -81,6 +94,14 @@ export function BdbDetail() {
 
   const { toast } = useToast();
   const { data: bdb, isLoading, error } = useBdb(id);
+
+  // Records a visit once the bdb has loaded, which also proves the caller can open it; the server skips repeats
+  // within a minute, so a reload or a quick back-and-forth doesn't write.
+  const { mutate: recordVisit } = useRecordBdbVisit();
+  const loadedId = bdb?.id;
+  useEffect(() => {
+    if (loadedId) recordVisit(loadedId);
+  }, [loadedId, recordVisit]);
   const { data: tables = [], isLoading: tablesLoading } = useTables(id);
   const { data: tableSchema } = useTableSchema(id, selectedTable);
   const { data: tableData } = useTableData(id, selectedTable, rowLimit);

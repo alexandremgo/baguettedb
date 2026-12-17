@@ -197,3 +197,22 @@ func TestRecordBdbVisit_SetsTheLastVisit(t *testing.T) {
 		t.Errorf("listed my_last_visited_at = %v, want %v", got, visit)
 	}
 }
+
+// TestFavoriteBdb_MovesToTheTop checks that starring a bdb moves it to the top of the caller's order, so it leads
+// their favourites, and that starring a bdb already starred leaves the order the caller arranged since.
+func TestFavoriteBdb_MovesToTheTop(t *testing.T) {
+	truncateAll(t)
+	router := setupRouter(t)
+	token := userToken(t, seedUser(t, "fav-top@test.com"))
+	_, first := createBdb(t, router, token, "Bread log", "")
+	_, second := createBdb(t, router, token, "Market days", "")
+	_, third := createBdb(t, router, token, "Recipes", "")
+	assertOrder(t, listedNames(t, router, token), "Recipes", "Market days", "Bread log")
+
+	sendNoBody(t, router, http.MethodPut, favoritePath(first["id"].(string)), token)
+	assertOrder(t, listedNames(t, router, token), "Bread log", "Recipes", "Market days")
+
+	reorder(t, router, token, third["id"].(string), first["id"].(string), second["id"].(string))
+	sendNoBody(t, router, http.MethodPut, favoritePath(first["id"].(string)), token)
+	assertOrder(t, listedNames(t, router, token), "Recipes", "Bread log", "Market days")
+}

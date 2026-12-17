@@ -1,14 +1,21 @@
-/** Dropdown menu shown when the user clicks their avatar in the TopBar; the dropdown header carries the name
- *  and email so the bar itself stays quiet. */
+/** Account menu at the top of the sidebar: the baguette mark and the user's name open a dropdown headed by their
+ *  email, with the extension items, Admin for admins, Settings, the light or dark theme, and Sign out. */
 
 import { useEffect, useRef, useState } from "react";
 import { NavLink } from "react-router-dom";
 import { useAuth } from "../../auth";
 import { extPlugin, type ExtUserMenuItem } from "../../extPlugins";
+import { useTheme } from "../../hooks/useTheme";
+import { BaguetteLogo } from "../BaguetteLogo";
+import { ChevronDown, LogOut, Moon, Settings, ShieldCheck, Sun, type LucideIcon } from "../icons";
 import styles from "./UserMenu.module.css";
+
+/** A menu entry: an extension's, or a built-in one, which also carries an icon. */
+type MenuEntry = ExtUserMenuItem & { icon?: LucideIcon };
 
 export function UserMenu() {
   const { user, logout } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -29,25 +36,26 @@ export function UserMenu() {
   const isAdmin = user.roles?.includes("admin") ?? false;
 
   // Built-in items live at the bottom; plugin items are prepended.
-  const builtInItems: ExtUserMenuItem[] = [
-    ...(isAdmin ? [{ type: "link" as const, to: "/admin", label: "Admin" }] : []),
-    { type: "link", to: "/settings", label: "Settings" },
+  const builtInItems: MenuEntry[] = [
+    ...(isAdmin ? [{ type: "link" as const, to: "/admin", label: "Admin", icon: ShieldCheck }] : []),
+    { type: "link", to: "/settings", label: "Settings", icon: Settings },
+    {
+      type: "action",
+      label: theme === "light" ? "Dark mode" : "Light mode",
+      onClick: toggleTheme,
+      icon: theme === "light" ? Moon : Sun,
+    },
     { type: "separator" },
-    { type: "action", label: "Sign Out", onClick: logout, variant: "danger" },
+    { type: "action", label: "Sign out", onClick: logout, variant: "danger", icon: LogOut },
   ];
 
-  const items: ExtUserMenuItem[] = [...extPlugin.userMenuItems, ...builtInItems];
+  const items: MenuEntry[] = [...extPlugin.userMenuItems, ...builtInItems];
 
   const fullName =
     user.first_name || user.last_name
       ? `${user.first_name} ${user.last_name}`.trim()
       : user.email;
-  const initial = (
-    user.first_name?.[0] ||
-    user.last_name?.[0] ||
-    user.email?.[0] ||
-    "?"
-  ).toUpperCase();
+  const shortName = user.first_name || user.email.split("@")[0];
 
   return (
     <div className={styles.container} ref={containerRef}>
@@ -56,19 +64,16 @@ export function UserMenu() {
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={fullName}
+        aria-label={`Account menu, ${fullName}`}
       >
-        <span className={styles.avatar} aria-hidden="true">
-          {initial}
-        </span>
+        <BaguetteLogo size={20} className={styles.logo} />
+        <span className={styles.name}>{shortName}</span>
+        <ChevronDown size={12} aria-hidden="true" className={styles.chevron} />
       </button>
 
       {open && (
         <div className={styles.menu} role="menu">
-          <div className={styles.identity}>
-            <div className={styles.identityName}>{fullName}</div>
-            {fullName !== user.email && <div className={styles.identityEmail}>{user.email}</div>}
-          </div>
+          <div className={styles.identity}>{user.email}</div>
           <div className={styles.separator} role="separator" />
           {items.map((item, i) => (
             <UserMenuEntry key={i} item={item} onNavigate={() => setOpen(false)} />
@@ -80,7 +85,7 @@ export function UserMenu() {
 }
 
 interface UserMenuEntryProps {
-  item: ExtUserMenuItem;
+  item: MenuEntry;
   onNavigate: () => void;
 }
 
@@ -98,6 +103,7 @@ function UserMenuEntry({ item, onNavigate }: UserMenuEntryProps) {
           role="menuitem"
           onClick={onNavigate}
         >
+          <EntryIcon icon={item.icon} />
           {item.label}
         </NavLink>
       );
@@ -113,9 +119,15 @@ function UserMenuEntry({ item, onNavigate }: UserMenuEntryProps) {
             onNavigate();
           }}
         >
+          <EntryIcon icon={item.icon} />
           {item.label}
         </button>
       );
     }
   }
+}
+
+/** Draws an entry's icon, or keeps its room empty for an extension's entry, so every label starts at the same place. */
+function EntryIcon({ icon: Icon }: { icon?: LucideIcon }) {
+  return Icon ? <Icon size={16} aria-hidden="true" className={styles.itemIcon} /> : <span className={styles.itemIcon} />;
 }

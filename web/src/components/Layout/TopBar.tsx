@@ -1,38 +1,27 @@
-/** Top bar with hamburger menu, theme toggle, and user dropdown menu. */
+/** Top bar holding the button that brings the sidebar back: shown on a phone, where the sidebar is a drawer, and on a
+ *  computer once the sidebar is collapsed. Renders nothing otherwise. */
 
-import { useTheme } from "../../hooks/useTheme";
-import { MenuIcon, Moon, Sun } from "../icons";
-import { UserMenu } from "./UserMenu";
+import { MenuIcon } from "../icons";
 import styles from "./TopBar.module.css";
 
 interface TopBarProps {
+  showMenuButton: boolean;
   onMenuClick: () => void;
 }
 
-export function TopBar({ onMenuClick }: TopBarProps) {
-  const { theme, toggleTheme } = useTheme();
-
+export function TopBar({ showMenuButton, onMenuClick }: TopBarProps) {
+  if (!showMenuButton) return null;
   return (
     <header className={styles.topBar}>
       <button
+        type="button"
         className={styles.menuButton}
         onClick={onMenuClick}
-        aria-label="Toggle menu"
+        aria-label="Show the sidebar (⌘\)"
+        title="Show the sidebar (⌘\)"
       >
         <MenuIcon size={20} aria-hidden="true" />
       </button>
-      <div className={styles.spacer} />
-      <div className={styles.user}>
-        <button
-          className={styles.themeToggle}
-          onClick={toggleTheme}
-          aria-label={theme === "light" ? "Switch to dark mode" : "Switch to light mode"}
-          title={theme === "light" ? "Dark mode" : "Light mode"}
-        >
-          {theme === "light" ? <Moon size={18} aria-hidden="true" /> : <Sun size={18} aria-hidden="true" />}
-        </button>
-        <UserMenu />
-      </div>
     </header>
   );
 }

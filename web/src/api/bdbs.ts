@@ -1,6 +1,6 @@
 /** Bdbs API — CRUD for bdbs and member management. */
 
-import { get, post, patch, del } from "./client";
+import { get, post, patch, put, del } from "./client";
 
 /** Role a member holds in a bdb. */
 export type BdbRole = "owner" | "editor" | "viewer";
@@ -22,6 +22,10 @@ export interface Bdb {
   name: string;
   description: string;
   my_role?: BdbRole;
+  /** When the caller starred the bdb as a favourite; undefined when it isn't one. Only ever the caller's own. */
+  my_favorited_at?: string;
+  /** When the caller last opened the bdb in the web app; undefined before the first visit. Only ever the caller's own. */
+  my_last_visited_at?: string;
   members: Member[];
   created_at: string;
   updated_at: string;
@@ -78,6 +82,21 @@ export function deleteBdb(id: string): Promise<void> {
  */
 export function reorderBdbs(bdbIds: string[]): Promise<void> {
   return patch<void>(`${BASE}/order`, { bdb_ids: bdbIds });
+}
+
+/** Stars the bdb in the caller's own list; starring it again keeps the first star's time. */
+export function favoriteBdb(id: string): Promise<void> {
+  return put<void>(`${BASE}/${id}/favorite`);
+}
+
+/** Removes the caller's star from the bdb. */
+export function unfavoriteBdb(id: string): Promise<void> {
+  return del(`${BASE}/${id}/favorite`);
+}
+
+/** Records that the caller opened the bdb; the server skips it within a minute of the last recorded visit. */
+export function recordBdbVisit(id: string): Promise<void> {
+  return post<void>(`${BASE}/${id}/visit`);
 }
 
 export function restoreBdb(id: string): Promise<Bdb> {

@@ -77,7 +77,8 @@ type bdbRepository interface {
 	// CountActive returns the number of bdbs that are not soft-deleted.
 	CountActive(ctx context.Context) (int64, error)
 
-	// Favorite stars the bdb bdbID for its member userID at at, keeping the time of an earlier star.
+	// Favorite stars the bdb bdbID for its member userID at at and moves it to the top of their own order, keeping
+	// the time of an earlier star.
 	Favorite(ctx context.Context, bdbID, userID uuid.UUID, at time.Time) error
 
 	// Unfavorite removes the star the member userID put on the bdb bdbID, if any.
@@ -511,7 +512,8 @@ func (s *BdbService) ReorderBdbs(ctx context.Context, userID uuid.UUID, orderedB
 
 // SetFavorite stars the bdb in the caller's own list when favorite is true, and removes the star otherwise. Like
 // ReorderBdbs it is a personal mark, not a change to the bdb: any member may set it, viewers included, and no other
-// member sees it. Starring a bdb already starred keeps the time of the first star.
+// member sees it. A newly starred bdb moves to the top of the caller's order, so it leads their favourites; starring
+// a bdb already starred changes nothing.
 //
 // The caller must be able to read the bdb, as GetBdb decides: a non-member, or a member other than the owner once the
 // bdb is soft-deleted, gets domain.ErrNotBdbMember.
@@ -525,7 +527,8 @@ func (s *BdbService) SetFavorite(ctx context.Context, userID, bdbID uuid.UUID, f
 	)
 	defer span.End()
 
-	if _, err := s.GetBdb(ctx, userID, bdbID); err != nil {
+	bdb, err := s.GetBdb(ctx, userID, bdbID)
+	if err != nil {
 		return err
 	}
 
@@ -533,6 +536,9 @@ func (s *BdbService) SetFavorite(ctx context.Context, userID, bdbID uuid.UUID, f
 		if err := s.repo.Unfavorite(ctx, bdbID, userID); err != nil {
 			return fmt.Errorf("unstarring bdb: %w", err)
 		}
+		return nil
+	}
+	if bdb.FindMember(userID).FavoritedAt != nil {
 		return nil
 	}
 	if err := s.repo.Favorite(ctx, bdbID, userID, time.Now().UTC()); err != nil {

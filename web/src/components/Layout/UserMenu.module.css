@@ -1,60 +1,62 @@
 .container {
   position: relative;
-  display: inline-block;
+  flex: 1;
+  min-width: 0;
 }
 
 .trigger {
-  display: inline-flex;
+  display: flex;
   align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+  font: inherit;
   font-size: var(--text-sm);
-  color: var(--color-text-secondary);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
   background: none;
   border: none;
   cursor: pointer;
-  padding: var(--space-1) var(--space-2);
+  padding: var(--space-1-5) var(--space-2);
   border-radius: var(--radius-md);
+  text-align: left;
   transition: background-color var(--duration-fast);
 }
 
 .trigger:hover {
   background-color: var(--color-surface-hover);
-  color: var(--color-text);
 }
 
-.avatar {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius-full, 9999px);
-  background-color: var(--color-primary-subtle);
-  color: var(--color-primary-text);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-semibold);
+/* Keeps the mark at its size however long the name beside it is. */
+.logo {
+  flex: none;
+}
+
+.name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chevron {
+  flex: none;
+  color: var(--color-text-secondary);
 }
 
 .identity {
   padding: var(--space-1) var(--space-3) var(--space-2);
-}
-
-.identityName {
   font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-  color: var(--color-text);
-}
-
-.identityEmail {
-  font-size: var(--text-xs);
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
   overflow-wrap: anywhere;
 }
 
 .menu {
   position: absolute;
   top: calc(100% + 4px);
-  right: 0;
-  min-width: 200px;
+  left: 0;
+  width: 280px;
+  max-width: calc(100vw - 2 * var(--space-4));
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
@@ -74,7 +76,9 @@
 }
 
 .item {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
   width: 100%;
   text-align: left;
   padding: var(--space-2) var(--space-3);
@@ -89,6 +93,16 @@
 
 .item:hover {
   background-color: var(--color-surface-hover);
+}
+
+.itemIcon {
+  flex: none;
+  width: 16px;
+  color: var(--color-text-secondary);
+}
+
+.danger .itemIcon {
+  color: inherit;
 }
 
 .danger {

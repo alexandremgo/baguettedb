@@ -338,17 +338,26 @@ func (r *BdbRepo) ReorderForUser(ctx context.Context, userID uuid.UUID, orderedB
 // for a member who has none yet.
 const joinMemberState = `LEFT JOIN bdb_member_state s ON s.bdb_id = m.bdb_id AND s.user_id = m.user_id`
 
-// Favorite stars the bdb bdbID for its member userID at at. A bdb already starred keeps the time of its first star.
+// Favorite stars the bdb bdbID for its member userID at at, and moves it to the top of that member's own order, as a
+// new membership is placed. A bdb already starred keeps the time of its first star.
 func (r *BdbRepo) Favorite(ctx context.Context, bdbID, userID uuid.UUID, at time.Time) error {
-	if _, err := r.db.ExecContext(ctx,
-		`INSERT INTO bdb_member_state (bdb_id, user_id, favorited_at) VALUES ($1, $2, $3)
-		 ON CONFLICT (bdb_id, user_id)
-		 DO UPDATE SET favorited_at = COALESCE(bdb_member_state.favorited_at, excluded.favorited_at)`,
-		bdbID, userID, at,
-	); err != nil {
-		return fmt.Errorf("starring bdb: %w", err)
-	}
-	return nil
+	return database.InTx(ctx, r.db, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE bdb_members SET display_order = `+topOfListDisplayOrder+` WHERE bdb_id = $1 AND user_id = $2`,
+			bdbID, userID,
+		); err != nil {
+			return fmt.Errorf("moving starred bdb to the top: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO bdb_member_state (bdb_id, user_id, favorited_at) VALUES ($1, $2, $3)
+			 ON CONFLICT (bdb_id, user_id)
+			 DO UPDATE SET favorited_at = COALESCE(bdb_member_state.favorited_at, excluded.favorited_at)`,
+			bdbID, userID, at,
+		); err != nil {
+			return fmt.Errorf("starring bdb: %w", err)
+		}
+		return nil
+	})
 }
 
 // Unfavorite removes the star the member userID put on the bdb bdbID; a bdb without one is left as it is.
