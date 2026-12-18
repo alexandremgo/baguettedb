@@ -378,9 +378,11 @@ export function FormulaView({
               />
             )}
             <span className={styles.compactSpacer} />
-            {layoutToggle}
-            {infoToggle}
-            {actionsMenu}
+            <div className={promptParams.length > 0 ? styles.chipLineEnd : styles.toolbarEnd}>
+              {layoutToggle}
+              {infoToggle}
+              {actionsMenu}
+            </div>
           </div>
         )
       ) : (

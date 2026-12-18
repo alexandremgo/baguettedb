@@ -22,10 +22,11 @@
 }
 
 /* The name gives way before the value: a long name is cut, the value stays whole up to its own limit. The whole text
-   shows on hover. */
+   shows on hover. Name and value share a size, so centering them keeps them on one baseline, and in the middle of a
+   chip made taller on a phone. */
 .chipButton {
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
   gap: 0.3em;
   min-width: 0;
   padding: var(--space-1) var(--space-3);
