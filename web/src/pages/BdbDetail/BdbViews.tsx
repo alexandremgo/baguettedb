@@ -8,7 +8,7 @@ import { bdbCanWrite } from "../../api/bdbs";
 import type { Formula } from "../../api/formulas";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
-import { Dialog } from "../../components/Dialog";
+import { Dialog, PanelBar } from "../../components/Dialog";
 import { EmptyState } from "../../components/EmptyState";
 import { FormulaView } from "../../components/Formula";
 import { AddOpenerContext } from "../../components/Formula/addOpener";
@@ -307,6 +307,7 @@ export function BdbViews({
             formula={openAction}
             chrome="compact"
             inPanel
+            onClose={() => setOpenAction(null)}
           />
         )}
       </Dialog>
@@ -315,7 +316,26 @@ export function BdbViews({
         open={addToKeyOpen}
         onClose={() => setAddToKeyOpen(false)}
         title={`Add ${selected ? formulaTitle(selected) : ""} to a Data API key`}
+        side
       >
+        <PanelBar>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => setAddToKeyOpen(false)}
+          >
+            {keysOff.length === 0 ? "Close" : "Cancel"}
+          </Button>
+          {keysOff.length > 0 && (
+            <Button
+              size="sm"
+              onClick={handleAddToKey}
+              loading={addToKey.isPending}
+            >
+              Add
+            </Button>
+          )}
+        </PanelBar>
         <div className={styles.dialogBody}>
           {keys.length === 0 ? (
             <p className={styles.hint}>
@@ -338,16 +358,6 @@ export function BdbViews({
               </p>
             </>
           )}
-          <div className={styles.dialogActions}>
-            <Button variant="ghost" onClick={() => setAddToKeyOpen(false)}>
-              {keysOff.length === 0 ? "Close" : "Cancel"}
-            </Button>
-            {keysOff.length > 0 && (
-              <Button onClick={handleAddToKey} loading={addToKey.isPending}>
-                Add
-              </Button>
-            )}
-          </div>
         </div>
       </Dialog>
     </div>

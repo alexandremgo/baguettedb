@@ -6,7 +6,7 @@ import { useParams, useSearchParams } from "react-router-dom";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { Card } from "../../components/Card";
-import { Dialog } from "../../components/Dialog";
+import { Dialog, PanelBar } from "../../components/Dialog";
 import { ExportBdbDialog } from "../../components/Export";
 import { Menu } from "../../components/Menu";
 import { Select } from "../../components/Select";
@@ -616,7 +616,18 @@ export function BdbDetail() {
       )}
 
       {/* Invite creation dialog */}
-      <Dialog open={inviteDialogOpen} onClose={handleCloseInviteDialog} title="Invite to bdb">
+      <Dialog open={inviteDialogOpen} onClose={handleCloseInviteDialog} title="Invite to bdb" side>
+        <PanelBar>
+          {!generatedInviteUrl ? (
+            <Button size="sm" onClick={handleGenerateInvite} loading={createInviteMutation.isPending}>
+              Generate link
+            </Button>
+          ) : (
+            <Button size="sm" variant="secondary" onClick={handleCloseInviteDialog}>
+              Done
+            </Button>
+          )}
+        </PanelBar>
         {!generatedInviteUrl ? (
           <div className={styles.inviteForm}>
             <Select
@@ -628,12 +639,6 @@ export function BdbDetail() {
               value={inviteRole}
               onChange={(e) => setInviteRole(e.target.value)}
             />
-            <Button
-              onClick={handleGenerateInvite}
-              loading={createInviteMutation.isPending}
-            >
-              Generate Link
-            </Button>
           </div>
         ) : (
           <div className={styles.inviteResult}>

@@ -65,6 +65,8 @@ interface FormulaViewProps {
   annotation?: ReactNode;
   /** Set when the formula shows in a side panel: an action's form fills it, its button at the bottom. */
   inPanel?: boolean;
+  /** Closes the panel the formula shows in: an action's bar then offers Cancel, or Close once it has run. */
+  onClose?: () => void;
 }
 
 export function FormulaView({
@@ -74,6 +76,7 @@ export function FormulaView({
   menuItems = [],
   annotation,
   inPanel = false,
+  onClose,
 }: FormulaViewProps) {
   const compact = chrome === "compact";
   const promptParams = formula.params.filter(
@@ -415,6 +418,7 @@ export function FormulaView({
           canWrite={canWrite}
           inPanel={inPanel}
           description={inPanel ? formula.description : undefined}
+          onClose={onClose}
         />
       ) : (
         <>

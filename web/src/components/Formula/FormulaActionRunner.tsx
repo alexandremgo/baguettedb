@@ -25,6 +25,8 @@ interface FormulaActionRunnerProps {
   inPanel?: boolean;
   /** Text shown at the top of the form, under the run button's bar in a panel. */
   description?: string;
+  /** Closes the panel the form shows in: the bar offers Cancel, or Close once the action has run. */
+  onClose?: () => void;
 }
 
 export function FormulaActionRunner({
@@ -33,6 +35,7 @@ export function FormulaActionRunner({
   canWrite,
   inPanel = false,
   description,
+  onClose,
 }: FormulaActionRunnerProps) {
   const promptParams = formula.params.filter((p) => p.source === "prompt" || p.source === "lookup");
   const destructive = isDestructive(formula);
@@ -165,6 +168,11 @@ export function FormulaActionRunner({
       )}
 
       <div className={styles.runBar}>
+        {onClose && (
+          <Button size="sm" variant="secondary" onClick={onClose}>
+            {success ? "Close" : "Cancel"}
+          </Button>
+        )}
         <Button
           size="sm"
           variant={destructive ? "destructive" : "primary"}

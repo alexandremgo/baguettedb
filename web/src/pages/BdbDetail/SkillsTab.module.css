@@ -44,11 +44,6 @@
 
 /* Skill detail modal */
 
-.dialog {
-  max-width: 720px;
-  width: 90vw;
-}
-
 .modalContent {
   display: flex;
   flex-direction: column;

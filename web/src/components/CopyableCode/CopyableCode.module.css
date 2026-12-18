@@ -38,13 +38,42 @@
   border-color: var(--color-border-strong);
 }
 
+/* A block keeps its text as it is while copying: the button in its corner says when it has, and the text sits clear
+   of the button. The hover tip of the inline snippet would be cut off by the block's scrolling, so it has none. */
+.blockWrap {
+  position: relative;
+  margin-top: var(--space-2);
+}
+
 .block {
   display: block;
-  margin-top: var(--space-2);
-  padding: var(--space-3);
+  margin: 0;
+  padding: var(--space-3) 4.5rem var(--space-3) var(--space-3);
   white-space: pre;
   word-break: normal;
   overflow-x: auto;
+}
+
+.block::after {
+  content: none;
+}
+
+.copyButton {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.copyButton:hover {
+  color: var(--color-text);
+  border-color: var(--color-border-strong);
 }
 
 .copied {

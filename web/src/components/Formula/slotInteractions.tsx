@@ -329,10 +329,10 @@ export function useSlotInteractions({
         onSuccess: (res) => {
           if (dialog.draft) clearDraft(dialog.draft.key);
           closeDialog();
-          // A saved change to a row can be undone from the toast. Two dialogs show none:
-          // - an add, which has no row yet;
-          // - a delete-verb action, whose dialog says it can't be undone from here.
-          if (dialog.rowId != null && !dialog.destructive && res.batch_id) toastWithUndo("Saved", res.batch_id);
+          // A change to a row can be undone from the toast; an add, which has no row yet, shows none.
+          if (dialog.rowId != null && res.batch_id) {
+            toastWithUndo(dialog.destructive ? "Deleted" : "Saved", res.batch_id);
+          }
         },
       },
     );
@@ -520,7 +520,7 @@ export function useSlotInteractions({
           )}
           {dialog.destructive && (
             <p className={styles.confirmText}>
-              This can’t be undone from here once confirmed.
+              You can undo it right after, from the message that follows.
             </p>
           )}
           {errorMessage && <div className={styles.error}>{errorMessage}</div>}

@@ -6,7 +6,7 @@ import type { Bdb } from "../../api/bdbs";
 import type { Starter } from "../../api/starters";
 import { Button } from "../Button";
 import { Card } from "../Card";
-import { Dialog } from "../Dialog";
+import { Dialog, PanelBar } from "../Dialog";
 import { Input } from "../Input";
 import { Skeleton } from "../Skeleton";
 import { useToast } from "../Toast";
@@ -136,9 +136,20 @@ export function StarterGallery({
         open={selected !== null}
         onClose={() => setSelected(null)}
         title={selected ? `Create from ${selected.name}` : undefined}
+        side
       >
         {selected && (
-          <form onSubmit={handleCreate} className={styles.dialogForm}>
+          <PanelBar>
+            <Button size="sm" variant="secondary" type="button" onClick={() => setSelected(null)}>
+              Cancel
+            </Button>
+            <Button size="sm" type="submit" form="create-from-starter" loading={createFromStarter.isPending}>
+              Create
+            </Button>
+          </PanelBar>
+        )}
+        {selected && (
+          <form id="create-from-starter" onSubmit={handleCreate} className={styles.dialogForm}>
             <Input label="Name" name="name" required defaultValue={selected.name} />
             <Input
               label="Description"
@@ -146,14 +157,6 @@ export function StarterGallery({
               placeholder={selected.description}
             />
             {error && <p className={styles.error}>{error}</p>}
-            <div className={styles.dialogActions}>
-              <Button variant="secondary" type="button" onClick={() => setSelected(null)}>
-                Cancel
-              </Button>
-              <Button type="submit" loading={createFromStarter.isPending}>
-                Create
-              </Button>
-            </div>
           </form>
         )}
       </Dialog>
