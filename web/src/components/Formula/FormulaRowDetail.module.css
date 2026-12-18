@@ -26,3 +26,54 @@ dialog.writingRoom {
     border-radius: 0;
   }
 }
+
+.peek {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.rowActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* A section of other rows under the row's own fields, such as the batches of a pantry item. */
+.section {
+  margin: var(--space-2) 0 calc(var(--space-2) * -1);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
+}
+
+.headerButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.headerButton:hover:not(:disabled) {
+  background: var(--color-surface-hover);
+  color: var(--color-text);
+}
+
+.headerButton:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* An action that removes or rewrites rows reads in red, without the weight of a filled red button. */
+.destructiveAction {
+  color: var(--color-destructive);
+}

@@ -48,6 +48,9 @@ interface SlotInteractionsArgs {
    *  to. Slotted actions declaring :parent_rowid receive it — the add slot must, so inserts land
    *  in that row's children; the row-bound slots may. */
   parentRowId?: number | null;
+  /** Whether the view's add dialog is handed to the page for its Actions menu: false for a second rendering of a
+   *  view, such as the row actions of its row details. */
+  offersAdd?: boolean;
 }
 
 export function useSlotInteractions({
@@ -59,6 +62,7 @@ export function useSlotInteractions({
   onOpenDetail,
   columns,
   parentRowId,
+  offersAdd = true,
 }: SlotInteractionsArgs) {
   const run = useRunFormula(bdbId);
   const revert = useRevertChangeBatch(bdbId);
@@ -279,7 +283,7 @@ export function useSlotInteractions({
 
   // A top-level view whose page offers its add elsewhere hands the page its add dialog, and drops its own Add button.
   const registerAddOpener = useContext(AddOpenerContext);
-  const addInHeader = registerAddOpener !== null && parentRowId == null;
+  const addInHeader = registerAddOpener !== null && parentRowId == null && offersAdd;
   // The page keeps one opener for as long as the view has an add; it calls the latest openDialog through a ref.
   const openAddRef = useRef<() => void>(() => {});
   useEffect(() => {
@@ -328,7 +332,9 @@ export function useSlotInteractions({
     );
   }
 
-  function menuItemsFor(rowId: number, row: Value[]): MenuItem[] {
+  /** Builds a row's menu; omitEdit leaves out the edit slot's entry, for a place that offers the edit on its own, and
+   *  openDetail, when given, is what Details does in place of opening the row's details plainly. */
+  function menuItemsFor(rowId: number, row: Value[], omitEdit = false, openDetail?: () => void): MenuItem[] {
     // The built-in chrome every row carries, keyed by the slot ref a row_actions entry may repeat
     // to position it. A missing entry (no detail, or a viewer without the write slots) stays out
     // wherever it would have gone.
@@ -336,12 +342,12 @@ export function useSlotInteractions({
       [
         slots.detail,
         hasDetail
-          ? { label: "Details", onSelect: () => onOpenDetail(rowId) }
+          ? { label: "Details", onSelect: openDetail ?? (() => onOpenDetail(rowId)) }
           : null,
       ],
       [
         slots.edit,
-        editAction
+        editAction && !omitEdit
           ? {
               // The slot's authored label names what the edit touches ("Edit line…"), which matters
               // when the menu also carries edit-ish row actions; a label-less slot keeps the generic

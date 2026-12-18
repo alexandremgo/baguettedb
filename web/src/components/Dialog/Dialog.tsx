@@ -1,6 +1,6 @@
 /** Modal dialog using the native <dialog> element. Closes on backdrop click or Escape. */
 
-import { type ReactNode, useEffect, useRef } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useRef } from "react";
 import { openDialogCount, registerOpenDialog } from "./openDialogs";
 import styles from "./Dialog.module.css";
 
@@ -20,12 +20,34 @@ interface DialogProps {
   /** Sizes the dialog to the window, less a margin wide enough to click beside it and close it. Opened over other
    *  dialogs, it sits a step further in for each one, so those behind show around its edges. */
   fillWindow?: boolean;
+  /** Opens the dialog as a panel along the window's right edge, the full window on a phone. Panels opened over one
+   *  another sit in the same place, so the top one reads as the content of the panel. */
+  side?: boolean;
+  /** Drawn before the title, e.g. a back button. */
+  headerStart?: ReactNode;
+  /** Drawn before the close button, e.g. previous and next buttons. */
+  headerEnd?: ReactNode;
+  /** Receives the keys pressed inside this dialog, not inside a dialog opened over it. */
+  onKeyDown?: (e: KeyboardEvent<HTMLDialogElement>) => void;
 }
 
 /** The deepest step a window-filling dialog takes in; dialogs opened over more share it. */
 const MAX_DEPTH = 3;
 
-export function Dialog({ open, onClose, title, children, className, canClose, fillHeight, fillWindow }: DialogProps) {
+export function Dialog({
+  open,
+  onClose,
+  title,
+  children,
+  className,
+  canClose,
+  fillHeight,
+  fillWindow,
+  side,
+  headerStart,
+  headerEnd,
+  onKeyDown,
+}: DialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   function dismiss() {
@@ -57,6 +79,7 @@ export function Dialog({ open, onClose, title, children, className, canClose, fi
         styles.dialog,
         fillHeight ? styles.fillHeight : "",
         fillWindow ? styles.fillWindow : "",
+        side ? styles.side : "",
         className ?? "",
       ]
         .filter(Boolean)
@@ -74,6 +97,10 @@ export function Dialog({ open, onClose, title, children, className, canClose, fi
           e.preventDefault();
         }
       }}
+      onKeyDown={(e) => {
+        // A dialog opened over this one sits inside it in the page, so its keys arrive here too.
+        if (onKeyDown && (e.target as Element).closest("dialog") === dialogRef.current) onKeyDown(e);
+      }}
       onClick={(e) => {
         if (e.target === dialogRef.current) {
           dismiss();
@@ -83,7 +110,9 @@ export function Dialog({ open, onClose, title, children, className, canClose, fi
       <div className={styles.content}>
         {title && (
           <div className={styles.header}>
+            {headerStart}
             <h2 className={styles.title}>{title}</h2>
+            {headerEnd}
             <button
               className={styles.close}
               onClick={dismiss}

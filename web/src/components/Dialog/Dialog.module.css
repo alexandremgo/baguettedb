@@ -45,14 +45,17 @@
 .header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: var(--space-2);
   padding: var(--space-4) var(--space-6);
   border-bottom: 1px solid var(--color-border);
 }
 
 .title {
+  flex: 1;
+  min-width: 0;
   font-size: var(--text-lg);
   font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
 }
 
 .close {
@@ -125,4 +128,68 @@
   flex-direction: column;
   overflow-y: auto;
   scrollbar-color: var(--color-border) transparent;
+}
+
+/* A panel along the window's right edge, the page still showing beside it. Panels opened over it take its place
+   exactly, and dim nothing more. */
+.side {
+  width: min(520px, 100vw);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0 0 0 auto;
+  border-width: 0 0 0 1px;
+  border-radius: 0;
+}
+
+.side[open] {
+  display: flex;
+  flex-direction: column;
+  animation: sideIn var(--duration-normal) ease-out;
+}
+
+.side::backdrop {
+  background-color: hsl(var(--color-black) / 0.15);
+}
+
+.side:not([data-depth="0"])::backdrop {
+  background-color: transparent;
+}
+
+.side:not([data-depth="0"])[open] {
+  animation: none;
+}
+
+.side .content {
+  flex: 1;
+  min-height: 0;
+}
+
+.side .header {
+  padding: var(--space-3) var(--space-4);
+}
+
+.side .body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-5) var(--space-6);
+}
+
+@keyframes sideIn {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+
+@media (max-width: 768px) {
+  .side {
+    width: 100vw;
+    border-width: 0;
+  }
+
+  .side .body {
+    padding: var(--space-4);
+  }
 }

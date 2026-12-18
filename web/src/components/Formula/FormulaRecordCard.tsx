@@ -133,7 +133,7 @@ export function FormulaRecordCard({
             </dd>
           );
         } else if (isNull) {
-          value = <dd className={styles.null}>—</dd>;
+          value = <dd className={styles.null}>Empty</dd>;
         } else {
           const structured = asMarkdown ? null : parseStructuredValue(cell.value);
           const shown = asMarkdown || structured ? null : showValue(cell.value, presentation.format(col.name));

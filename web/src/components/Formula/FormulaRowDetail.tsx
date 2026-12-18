@@ -1,19 +1,22 @@
 /**
- * Shows a clicked row's detail in a modal: runs the parent view's row-detail formula with the
- * row's rowid and renders the result. A detail view carrying its own display config renders
+ * Shows a clicked row's detail in a panel along the window's right edge: the row's title, its own actions as buttons,
+ * then the result of the parent view's row-detail formula, run with the row's rowid. A detail view carrying its own display config renders
  * interactively (a checklist or card grid of the row's children, with the parent row bound as
  * :parent_rowid to slotted actions declaring it); otherwise a single row renders as a record card
- * (field: value) and several rows as a table. Stays mounted with rowId=null while closed so the
- * run only fires on a click. An interactive detail filling its own detail slot renders this
- * component recursively — each drill level stacks its dialog in the browser top layer.
+ * (field: value) and several rows as a table, under the row's own fields. Stays mounted with rowId=null while closed
+ * so the run only fires on a click. An interactive detail filling its own detail slot renders this component
+ * recursively: each drill level opens a panel in the same place, with a back button.
  */
 
-import { useRef, useState } from "react";
+import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
+import type { Column, Value } from "../../api/databases";
 import type { Formula } from "../../api/formulas";
 import { roleColumn, runFormula } from "../../api/formulas";
 import { columnPresentation } from "../../utils/columnDisplay";
+import { Button } from "../Button";
 import { Dialog } from "../Dialog";
+import { ChevronDown, ChevronLeft, ChevronUp } from "../icons";
 import { QueryResultTable } from "../QueryResultTable";
 import { SkeletonRows } from "../Skeleton";
 import { useFormulas } from "../../hooks/useFormulas";
@@ -27,8 +30,22 @@ import { FormulaChecklistView } from "./FormulaChecklistView";
 import { type RecordEdit, recordEditParams } from "./cells";
 import { FormulaRecordCard, type RecordCardHandle } from "./FormulaRecordCard";
 import { isLongTextParam, windowRunParams } from "./params";
+import { useSlotInteractions } from "./slotInteractions";
 import { initialWindowOf, type DayWindow } from "../../utils/calendar";
 import styles from "./FormulaRowDetail.module.css";
+
+/** The row details are opened on, as the view listing it holds it. */
+export interface DetailRow {
+  view: Formula;
+  /** The formulas attached to the view, for the row's own actions. */
+  attached: Formula[];
+  columns: Column[];
+  values: Value[];
+  /** When the view's rows were last loaded. */
+  loadedAt: number;
+  /** Set when the view itself lists the children of a row, bound as :parent_rowid to the row's actions. */
+  parentRowId?: number | null;
+}
 
 interface FormulaRowDetailProps {
   bdbId: string;
@@ -39,9 +56,41 @@ interface FormulaRowDetailProps {
   canWrite: boolean | null;
   /** Lets a single row's fields be edited in place, through the opening view's edit action. */
   edit?: RecordEdit;
+  /** The row the details are about: its title heads the panel, and its actions and fields show in it. */
+  row?: DetailRow;
+  /** Open the row before or after this one in the view; null at either end. */
+  onPrev?: (() => void) | null;
+  onNext?: (() => void) | null;
+  /** Set for details opened from within other details: shows a back button that closes these. */
+  onBack?: () => void;
 }
 
-export function FormulaRowDetail({ bdbId, formula, rowId, onClose, canWrite, edit }: FormulaRowDetailProps) {
+/** Returns a row's title: its view's title column, or else its first column, as text. */
+function rowTitle(row: DetailRow): string | null {
+  const titleName = roleColumn(row.view.display, "title");
+  let index = titleName ? row.columns.findIndex((c) => c.name === titleName) : -1;
+  if (index === -1) index = row.columns.findIndex((c) => c.name !== "rowid");
+  const value = index === -1 ? null : row.values[index]?.value;
+  return value == null || value === "" ? null : String(value);
+}
+
+/** Keeps the arrow keys for the field being typed in. */
+function typingIn(target: EventTarget): boolean {
+  return target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+}
+
+export function FormulaRowDetail({
+  bdbId,
+  formula,
+  rowId,
+  onClose,
+  canWrite,
+  edit,
+  row,
+  onPrev,
+  onNext,
+  onBack,
+}: FormulaRowDetailProps) {
   // A calendar detail's visible days, bound to its window pair like a top-level calendar's.
   const [calendarWindow, setCalendarWindow] = useState<DayWindow>(() =>
     initialWindowOf(formula.display?.window, new Date()),
@@ -101,7 +150,12 @@ export function FormulaRowDetail({ bdbId, formula, rowId, onClose, canWrite, edi
   if (rowId === null && childRowId !== null) setChildRowId(null);
   // A child's record is edited through this detail's own edit action, from the child's row here.
   const childEditAction = canWrite === true ? attached.find((f) => f.id === display?.slots?.edit) : undefined;
-  const childRow = result?.rows.find((row) => row[rowIdColumn]?.value === childRowId);
+  const childIndex = result ? result.rows.findIndex((r) => r[rowIdColumn]?.value === childRowId) : -1;
+  const childRow = childIndex === -1 ? undefined : result?.rows[childIndex];
+  const childStep = (by: number) => {
+    const next = result?.rows[childIndex + by];
+    return childIndex === -1 || !next ? null : () => setChildRowId(Number(next[rowIdColumn]?.value));
+  };
   const childEdit: RecordEdit | undefined =
     childEditAction && childRowId !== null
       ? {
@@ -112,19 +166,47 @@ export function FormulaRowDetail({ bdbId, formula, rowId, onClose, canWrite, edi
         }
       : undefined;
 
-  return (
-    <Dialog
-      open={rowId !== null}
-      onClose={onClose}
-      title={formulaTitle(formula)}
-      className={editsLongText ? styles.writingRoom : undefined}
-      fillWindow
-      fillHeight
-      // An edit in progress is saved first; the dialog closes once it is.
-      canClose={() => recordRef.current?.leave(onClose) ?? true}
-    >
+  // The row's own fields head a detail that lists other rows; a detail that is a record already is the row's fields.
+  const showsRowFields = row != null && rowId !== null && result != null && !isRecord;
+  // The row's own fields leave out what the view writes only to draw it: the title the panel is headed with, a card's
+  // body, and the display_ columns a view composes that text in.
+  const drawnOnly = row
+    ? new Set([roleColumn(row.view.display, "title"), roleColumn(row.view.display, "body")].filter(Boolean))
+    : new Set();
+  const fieldIndexes = row
+    ? row.columns.flatMap((c, i) =>
+        c.name === "rowid" || drawnOnly.has(c.name) || c.name.startsWith("display_") ? [] : [i],
+      )
+    : [];
+
+  function handleKeyDown(e: KeyboardEvent<HTMLDialogElement>) {
+    if (typingIn(e.target)) return;
+    const step = e.key === "ArrowUp" ? onPrev : e.key === "ArrowDown" ? onNext : null;
+    if (!step) return;
+    e.preventDefault();
+    step();
+  }
+
+  const content = (
+    <>
       {query.isLoading && <SkeletonRows count={2} />}
       {errorMessage && <div className={styles.error}>{errorMessage}</div>}
+
+      {showsRowFields && (
+        <FormulaRecordCard
+          ref={recordRef}
+          bdbId={bdbId}
+          formula={row.view}
+          columns={fieldIndexes.map((i) => row.columns[i])}
+          row={fieldIndexes.map((i) => row.values[i])}
+          rowId={rowId}
+          loadedAt={row.loadedAt}
+          edit={edit}
+        />
+      )}
+      {showsRowFields && (activeMode != null || result.rows.length > 1) && (
+        <h3 className={styles.section}>{formulaTitle(formula)}</h3>
+      )}
 
       {result && activeMode === "checklist" && (
         <FormulaChecklistView
@@ -206,6 +288,61 @@ export function FormulaRowDetail({ bdbId, formula, rowId, onClose, canWrite, edi
         <QueryResultTable result={result} emptyMessage="No rows." hideRowIdColumn presentation={presentation} />
       )}
 
+    </>
+  );
+
+  return (
+    <Dialog
+      open={rowId !== null}
+      onClose={onClose}
+      title={(row && rowTitle(row)) ?? formulaTitle(formula)}
+      className={editsLongText ? styles.writingRoom : undefined}
+      side
+      // An edit in progress is saved first; the panel closes once it is.
+      canClose={() => recordRef.current?.leave(onClose) ?? true}
+      onKeyDown={handleKeyDown}
+      headerStart={
+        onBack && (
+          <button type="button" className={styles.headerButton} aria-label="Back" title="Back" onClick={onBack}>
+            <ChevronLeft size={18} aria-hidden="true" />
+          </button>
+        )
+      }
+      headerEnd={
+        (onPrev !== undefined || onNext !== undefined) && (
+          <>
+            <button
+              type="button"
+              className={styles.headerButton}
+              aria-label="Previous row"
+              title="Previous row (↑)"
+              disabled={!onPrev}
+              onClick={() => onPrev?.()}
+            >
+              <ChevronUp size={18} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className={styles.headerButton}
+              aria-label="Next row"
+              title="Next row (↓)"
+              disabled={!onNext}
+              onClick={() => onNext?.()}
+            >
+              <ChevronDown size={18} aria-hidden="true" />
+            </button>
+          </>
+        )
+      }
+    >
+      {row && rowId !== null && canWrite !== null ? (
+        <RowPeek bdbId={bdbId} rowId={rowId} row={row} canWrite={canWrite}>
+          {content}
+        </RowPeek>
+      ) : (
+        content
+      )}
+
       {childView && (
         <FormulaRowDetail
           bdbId={bdbId}
@@ -214,8 +351,74 @@ export function FormulaRowDetail({ bdbId, formula, rowId, onClose, canWrite, edi
           onClose={() => setChildRowId(null)}
           canWrite={canWrite}
           edit={childEdit}
+          row={
+            childRow
+              ? { view: formula, attached, columns, values: childRow, loadedAt: query.dataUpdatedAt, parentRowId: rowId }
+              : undefined
+          }
+          onPrev={childStep(-1)}
+          onNext={childStep(1)}
+          onBack={() => setChildRowId(null)}
         />
       )}
     </Dialog>
+  );
+}
+
+/** Puts the row's own actions above its details, one button each, the edit first. */
+function RowPeek({
+  bdbId,
+  rowId,
+  row,
+  canWrite,
+  children,
+}: {
+  bdbId: string;
+  rowId: number;
+  row: DetailRow;
+  canWrite: boolean;
+  children: ReactNode;
+}) {
+  const slot = useSlotInteractions({
+    bdbId,
+    formula: row.view,
+    attached: row.attached,
+    canWrite,
+    hasDetail: false,
+    onOpenDetail: () => {},
+    columns: row.columns,
+    parentRowId: row.parentRowId,
+    offersAdd: false,
+  });
+  const items = slot.menuItemsFor(rowId, row.values, true);
+  const editAction = slot.editAction;
+  const values = Object.fromEntries(row.columns.map((c, i) => [c.name, row.values[i]?.value ?? null]));
+
+  return (
+    <div className={styles.peek}>
+      {(editAction || items.length > 0) && (
+        <div className={styles.rowActions}>
+          {editAction && (
+            <Button size="sm" variant="secondary" onClick={() => slot.openDialog(editAction, rowId, values)}>
+              {`${editAction.label || "Edit"}…`}
+            </Button>
+          )}
+          {items.map((item, i) => (
+            <Button
+              key={i}
+              size="sm"
+              variant="secondary"
+              className={item.destructive ? styles.destructiveAction : undefined}
+              onClick={item.onSelect}
+            >
+              {item.label}
+            </Button>
+          ))}
+        </div>
+      )}
+      {slot.errorMessage && !slot.dialogOpen && <div className={styles.error}>{slot.errorMessage}</div>}
+      {children}
+      {slot.dialogNode}
+    </div>
   );
 }

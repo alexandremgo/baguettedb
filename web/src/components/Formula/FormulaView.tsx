@@ -119,6 +119,12 @@ export function FormulaView({
   const [selected, setSelected] = useState<Set<number>>(new Set());
   // The clicked row's rowid while its detail modal is open; null when closed.
   const [detailRowId, setDetailRowId] = useState<number | null>(null);
+  // The order a board or calendar reads its rows in, given as a row opens; the load order serves otherwise.
+  const [detailOrder, setDetailOrder] = useState<number[] | null>(null);
+  const openDetail = (rowId: number, order?: number[]) => {
+    setDetailRowId(rowId);
+    setDetailOrder(order ?? null);
+  };
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
   // The filter panel starts collapsed so the data leads; collapsing hides the controls, never
   // clears them — typed values and the applied filtering persist until a reload resets the page.
@@ -191,7 +197,18 @@ export function FormulaView({
 
   // The opened row's record is edited through this view's edit action, from the row as loaded here.
   const editAction = canWrite === true ? attached.find((f) => f.id === formula.display?.slots?.edit) : undefined;
-  const detailRow = rows.find((row) => row[rowIdColumn]?.value === detailRowId);
+  const detailIndex = rows.findIndex((row) => row[rowIdColumn]?.value === detailRowId);
+  const detailRow = detailIndex === -1 ? undefined : rows[detailIndex];
+  // A row gone from a fresh load (deleted from its details, say) takes its details with it.
+  if (detailRowId !== null && !detailRow && query.isSuccess && !query.isFetching) setDetailRowId(null);
+  const detailStep = (by: number) => {
+    if (detailOrder && detailRowId !== null && detailOrder.includes(detailRowId)) {
+      const next = detailOrder[detailOrder.indexOf(detailRowId) + by];
+      return next === undefined ? null : () => setDetailRowId(next);
+    }
+    const next = rows[detailIndex + by];
+    return detailIndex === -1 || !next ? null : () => setDetailRowId(Number(next[rowIdColumn]?.value));
+  };
   const detailEdit: RecordEdit | undefined =
     editAction && detailRowId !== null
       ? {
@@ -490,7 +507,7 @@ export function FormulaView({
                   attached={attached}
                   canWrite={canWrite === true}
                   hasDetail={detailView != null}
-                  onOpenDetail={setDetailRowId}
+                  onOpenDetail={openDetail}
                   reorderDisabled={activeFilterCount > 0}
                 />
               ) : activeMode === "cards" ? (
@@ -503,7 +520,7 @@ export function FormulaView({
                   attached={attached}
                   canWrite={canWrite === true}
                   hasDetail={detailView != null}
-                  onOpenDetail={setDetailRowId}
+                  onOpenDetail={openDetail}
                   reorderDisabled={activeFilterCount > 0}
                 />
               ) : activeMode === "board" ? (
@@ -516,7 +533,7 @@ export function FormulaView({
                   attached={attached}
                   canWrite={canWrite === true}
                   hasDetail={detailView != null}
-                  onOpenDetail={setDetailRowId}
+                  onOpenDetail={openDetail}
                   reorderDisabled={
                     activeFilterCount > 0 || query.hasNextPage === true
                   }
@@ -532,7 +549,7 @@ export function FormulaView({
                   attached={attached}
                   canWrite={canWrite === true}
                   hasDetail={detailView != null}
-                  onOpenDetail={setDetailRowId}
+                  onOpenDetail={openDetail}
                   reorderDisabled={activeFilterCount > 0}
                   window={calendarWindow}
                   onWindowChange={setCalendarWindow}
@@ -549,7 +566,7 @@ export function FormulaView({
                   attached={attached}
                   canWrite={canWrite === true}
                   hasDetail={detailView != null}
-                  onOpenDetail={setDetailRowId}
+                  onOpenDetail={openDetail}
                   selection={
                     selectable
                       ? {
@@ -570,7 +587,7 @@ export function FormulaView({
                   presentation={columnPresentation(display)}
                   rowClick={
                     clickable
-                      ? { rowIdColumn, onOpen: setDetailRowId }
+                      ? { rowIdColumn, onOpen: openDetail }
                       : undefined
                   }
                 />
@@ -584,6 +601,13 @@ export function FormulaView({
                   onClose={() => setDetailRowId(null)}
                   canWrite={canWrite}
                   edit={detailEdit}
+                  row={
+                    detailRow
+                      ? { view: formula, attached, columns, values: detailRow, loadedAt: query.dataUpdatedAt }
+                      : undefined
+                  }
+                  onPrev={detailStep(-1)}
+                  onNext={detailStep(1)}
                 />
               )}
 

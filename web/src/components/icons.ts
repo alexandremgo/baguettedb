@@ -13,6 +13,7 @@ export {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   ChevronsLeft,
   CircleAlert,
   Columns3,
