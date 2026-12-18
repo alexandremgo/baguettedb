@@ -63,6 +63,8 @@ interface FormulaViewProps {
   menuItems?: MenuItem[];
   /** A line the full layout shows under the header, such as what the formula is shared with. */
   annotation?: ReactNode;
+  /** Set when the formula shows in a side panel: an action's form fills it, its button at the bottom. */
+  inPanel?: boolean;
 }
 
 export function FormulaView({
@@ -71,6 +73,7 @@ export function FormulaView({
   chrome = "full",
   menuItems = [],
   annotation,
+  inPanel = false,
 }: FormulaViewProps) {
   const compact = chrome === "compact";
   const promptParams = formula.params.filter(
@@ -360,7 +363,7 @@ export function FormulaView({
     ) : null;
 
   return (
-    <div className={styles.view}>
+    <div className={[styles.view, inPanel ? styles.viewInPanel : ""].join(" ").trim()}>
       {compact ? (
         // The toolbar row is a view concern (filters, export, dense results); an action screen is a
         // sparse form whose description is its main context, so it renders no toolbar at all.
@@ -400,7 +403,8 @@ export function FormulaView({
         </div>
       )}
       {!compact && annotation}
-      {formula.description && (!isView || infoOpen) && (
+      {/* In a panel an action's description goes inside its form, under the run button's bar. */}
+      {formula.description && (isView ? infoOpen : !inPanel) && (
         <p className={styles.description}>{formula.description}</p>
       )}
 
@@ -409,6 +413,8 @@ export function FormulaView({
           bdbId={bdbId}
           formula={formula}
           canWrite={canWrite}
+          inPanel={inPanel}
+          description={inPanel ? formula.description : undefined}
         />
       ) : (
         <>

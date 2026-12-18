@@ -46,7 +46,7 @@ export function ExportFormulaDialog({ bdbId, formula, params, open, onClose }: E
   }
 
   return (
-    <Dialog open={open} onClose={handleClose} title={`Export ${formulaTitle(formula)} as CSV`}>
+    <Dialog open={open} onClose={handleClose} title={`Export ${formulaTitle(formula)} as CSV`} side>
       <div className={styles.body}>
         <p className={styles.explain}>
           Downloads the full result of this view with the parameter values currently entered,

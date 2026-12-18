@@ -21,10 +21,14 @@ function stored(): number {
 let width = stored();
 const listeners = new Set<() => void>();
 
-/** Keeps a width between the narrowest a panel reads well at and what still leaves the page beside it. */
+/** The widest a panel opens at: what still leaves the page beside it. */
+function widest(): number {
+  return Math.max(MIN_WIDTH, window.innerWidth - PAGE_LEFT);
+}
+
+/** Keeps a width between the narrowest a panel reads well at and the widest. */
 function clamp(next: number): number {
-  const widest = Math.max(MIN_WIDTH, window.innerWidth - PAGE_LEFT);
-  return Math.round(Math.min(Math.max(next, MIN_WIDTH), widest));
+  return Math.round(Math.min(Math.max(next, MIN_WIDTH), widest()));
 }
 
 /** Sets the width of every side panel, and remembers it. */
@@ -41,6 +45,12 @@ export function setSidePanelWidth(next: number) {
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
+}
+
+/** Switches side panels between their starting width and the widest: from the starting width to the widest, from
+ *  any other width back to the starting one. */
+export function toggleSidePanelWidth() {
+  setSidePanelWidth(width === DEFAULT_SIDE_WIDTH ? widest() : DEFAULT_SIDE_WIDTH);
 }
 
 /** useSidePanelWidth returns the width side panels open at. */

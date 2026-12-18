@@ -391,6 +391,7 @@ function RowPeek({
     columns: row.columns,
     parentRowId: row.parentRowId,
     offersAdd: false,
+    inPanel: true,
   });
   const items = slot.menuItemsFor(rowId, row.values, true);
   const editAction = slot.editAction;

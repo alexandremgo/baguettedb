@@ -133,7 +133,13 @@
 /* A panel along the window's right edge, the page still showing beside it. Panels opened over it take its place
    exactly, and dim nothing more. */
 .side {
-  width: min(var(--side-width, 520px), 100vw);
+  transition: border-color var(--duration-fast);
+  /* The body's padding, which a form's bar at the bottom reaches over to run the panel's width. */
+  --panel-pad-top: var(--space-5);
+  --panel-pad-x: var(--space-6);
+  --panel-pad-bottom: var(--space-6);
+  /* 100% of the window less its scrollbar: 100vw counts the scrollbar and pushes the panel past the left edge. */
+  width: min(var(--side-width, 520px), 100%);
   max-width: none;
   height: 100dvh;
   max-height: none;
@@ -169,11 +175,15 @@
   padding: var(--space-3) var(--space-4);
 }
 
+/* The body is a column its content can share out, as a form whose buttons stay at the bottom does, and it scrolls
+   when that content needs more. */
 .side .body {
   flex: 1;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
   overflow-y: auto;
-  padding: var(--space-5) var(--space-6);
+  padding: var(--panel-pad-top) var(--panel-pad-x) var(--panel-pad-bottom);
 }
 
 @keyframes sideIn {
@@ -185,12 +195,13 @@
 
 @media (max-width: 768px) {
   .side {
-    width: 100vw;
+    width: 100%;
     border-width: 0;
   }
 
-  .side .body {
-    padding: var(--space-4);
+  .side {
+    --panel-pad-top: var(--space-4);
+    --panel-pad-x: var(--space-4);
   }
 }
 
@@ -201,20 +212,23 @@
   top: 0;
   bottom: 0;
   left: 0;
-  z-index: 1;
+  /* Above a form's buttons bar, which sticks over the panel's content with a z-index of its own. */
+  z-index: 3;
   width: 6px;
   cursor: col-resize;
   touch-action: none;
   outline: none;
 }
 
+/* The line is the panel's own left border, coloured, plus 1px beside it: drawn inside the border alone, it left the
+   border showing next to it. */
 .resizeHandle::after {
   content: "";
   position: absolute;
   top: 0;
   bottom: 0;
   left: 0;
-  width: 2px;
+  width: 1px;
   background: transparent;
   transition: background-color var(--duration-fast);
 }
@@ -222,6 +236,11 @@
 .resizeHandle:hover::after,
 .resizeHandle:focus-visible::after {
   background: var(--color-primary);
+}
+
+.side:has(> .resizeHandle:hover),
+.side:has(> .resizeHandle:focus-visible) {
+  border-left-color: var(--color-primary);
 }
 
 @media (max-width: 768px) {

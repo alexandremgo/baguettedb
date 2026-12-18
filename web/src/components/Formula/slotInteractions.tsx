@@ -11,10 +11,10 @@ import type { Column, Value } from "../../api/databases";
 import type { Formula } from "../../api/formulas";
 import { Button } from "../Button";
 import { Dialog } from "../Dialog";
+import { ChevronLeft } from "../icons";
 import type { MenuItem } from "../Menu";
 import { useToast } from "../Toast";
 import { useRevertChangeBatch, useRunFormula } from "../../hooks/useFormulas";
-import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { columnPresentation } from "../../utils/columnDisplay";
 import { clearDraft } from "../../utils/drafts";
 import { isDestructive, promptParamsOf, selectionParams } from "./actions";
@@ -51,6 +51,8 @@ interface SlotInteractionsArgs {
   /** Whether the view's add dialog is handed to the page for its Actions menu: false for a second rendering of a
    *  view, such as the row actions of its row details. */
   offersAdd?: boolean;
+  /** Set for a rendering inside a row's details panel: a form it opens takes the panel's place with a back button. */
+  inPanel?: boolean;
 }
 
 export function useSlotInteractions({
@@ -63,6 +65,7 @@ export function useSlotInteractions({
   columns,
   parentRowId,
   offersAdd = true,
+  inPanel = false,
 }: SlotInteractionsArgs) {
   const run = useRunFormula(bdbId);
   const revert = useRevertChangeBatch(bdbId);
@@ -99,6 +102,8 @@ export function useSlotInteractions({
     draft: FormDraft | null;
   } | null>(null);
   const [fields, setFields] = useState<FormFields>({});
+  // The fields as the dialog opened, to tell whether the person has changed anything since.
+  const [openedFields, setOpenedFields] = useState<FormFields>({});
   const [confirmingClose, setConfirmingClose] = useState(false);
   // What the dialog would be seeded with now, set when a save finds the row changed since the dialog opened: the
   // save then waits for a choice between the two versions.
@@ -198,6 +203,7 @@ export function useSlotInteractions({
       ({ draft: dialogDraft, initial } = openFormDraft(key, seeded));
     }
     setFields(initial);
+    setOpenedFields(initial);
     resetDialogPrompts();
     // A select pre-filled with a valid option drops its blank entry: the blank could only mean
     // "unchanged" (seeded) or "the default" (defaulted) — both already expressed by the selected
@@ -406,9 +412,9 @@ export function useSlotInteractions({
   // hidden one doesn't count, since the run doesn't require it while its condition is off.
   const missingDialogRequired = missingVisibleRequired(dialogParams, fields);
 
-  // On a screen with room, the form fills the dialog's height, its buttons at the bottom and a long text's editor
-  // taking the room the other fields leave; on a phone a long-text form is a full-screen sheet, which scrolls as one.
-  const fillsHeight = useMediaQuery("(min-width: 641px)");
+
+  // Whether the form holds anything the person typed or picked since it opened.
+  const changed = dialog !== null && JSON.stringify(fields) !== JSON.stringify(openedFields);
 
   const dialogNode: ReactNode = (
     <Dialog
@@ -419,14 +425,30 @@ export function useSlotInteractions({
         setConfirmingClose(true);
         return false;
       }}
+      // A click beside the panel keeps a changed form open, and shakes it.
+      holdOnOutsideClick={() => changed}
       title={dialog ? formulaTitle(dialog.action) : ""}
       className={draft ? styles.longTextDialog : undefined}
-      fillWindow
-      fillHeight={fillsHeight}
+      side
+      headerStart={
+        inPanel && (
+          <button
+            type="button"
+            className={styles.backButton}
+            aria-label="Back"
+            title="Back"
+            onClick={requestClose}
+          >
+            <ChevronLeft size={18} aria-hidden="true" />
+          </button>
+        )
+      }
     >
       {dialog && (
         <div
-          className={[styles.dialogForm, fillsHeight ? styles.dialogFormFill : ""].filter(Boolean).join(" ")}
+          // The form fills the panel's height, on a phone too: its buttons sit in a bar at the bottom, and a long
+          // text's editor takes the room the other fields leave.
+          className={`${styles.dialogForm} ${styles.dialogFormFill}`}
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
               e.preventDefault();
@@ -489,7 +511,7 @@ export function useSlotInteractions({
               values={fields}
               seededSelects={dialog.seededSelects}
               selectionRowId={dialog.rowId}
-              fillLongText={fillsHeight}
+              fillLongText
               labelFor={labelFor}
               onChange={(name, value) =>
                 setFields((prev) => ({ ...prev, [name]: value }))
@@ -524,9 +546,12 @@ export function useSlotInteractions({
                 </Button>
               </>
             ) : (
-              <Button size="sm" variant="secondary" onClick={requestClose}>
-                Cancel
-              </Button>
+              <>
+                {changed && <span className={styles.unsavedMark}>Unsaved changes</span>}
+                <Button size="sm" variant="secondary" onClick={requestClose}>
+                  Cancel
+                </Button>
+              </>
             )}
             <Button
               size="sm"

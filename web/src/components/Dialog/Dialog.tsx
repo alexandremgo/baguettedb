@@ -2,7 +2,7 @@
 
 import { type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useRef } from "react";
 import { openDialogCount, registerOpenDialog } from "./openDialogs";
-import { DEFAULT_SIDE_WIDTH, setSidePanelWidth, useSidePanelWidth } from "./sidePanelWidth";
+import { setSidePanelWidth, toggleSidePanelWidth, useSidePanelWidth } from "./sidePanelWidth";
 import styles from "./Dialog.module.css";
 
 interface DialogProps {
@@ -162,8 +162,8 @@ export function Dialog({
   );
 }
 
-/** The left edge of a side panel, dragged to set its width. The arrow keys move it too, and a double click puts the
- *  width back to where it started. */
+/** The left edge of a side panel, dragged to set its width. The arrow keys move it too, and a double click switches
+ *  between the starting width and the widest. */
 function ResizeHandle({ width }: { width: number }) {
   // Where the drag started, and the width then: the pointer's travel to the left widens the panel by as much.
   const drag = useRef<{ x: number; width: number } | null>(null);
@@ -190,7 +190,7 @@ function ResizeHandle({ width }: { width: number }) {
       onPointerCancel={() => {
         drag.current = null;
       }}
-      onDoubleClick={() => setSidePanelWidth(DEFAULT_SIDE_WIDTH)}
+      onDoubleClick={toggleSidePanelWidth}
       onKeyDown={(e) => {
         const by = e.key === "ArrowLeft" ? 32 : e.key === "ArrowRight" ? -32 : 0;
         if (!by) return;

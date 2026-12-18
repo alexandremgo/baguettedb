@@ -102,6 +102,7 @@ export function FormulaSelectionActions({
         open={active !== null}
         onClose={() => setActive(null)}
         title={active ? active.name : ""}
+        side
       >
         {active && (
           <>

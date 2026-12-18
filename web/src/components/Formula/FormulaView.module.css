@@ -4,6 +4,11 @@
   gap: var(--space-3);
 }
 
+/* In a side panel the formula takes the panel's height, so an action's button can sit at its bottom. */
+.viewInPanel {
+  flex: 1 0 auto;
+}
+
 .header {
   display: flex;
   align-items: center;

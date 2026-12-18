@@ -298,6 +298,7 @@ export function BdbViews({
         open={openAction !== null}
         onClose={() => setOpenAction(null)}
         title={openAction ? formulaTitle(openAction) : ""}
+        side
       >
         {openAction && (
           <FormulaView
@@ -305,6 +306,7 @@ export function BdbViews({
             bdbId={bdbId}
             formula={openAction}
             chrome="compact"
+            inPanel
           />
         )}
       </Dialog>
