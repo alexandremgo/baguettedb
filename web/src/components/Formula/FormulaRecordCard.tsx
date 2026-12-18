@@ -1,8 +1,8 @@
 /**
- * A row detail's single row as a record: one field per column, its name over its value. A field named like a
- * param of the opening view's edit action is edited where it stands — a short value as a table cell is, a long
- * text in an editor that takes its place — and saved through that action, seeded from the row as the opening view
- * holds it, exactly as the edit dialog is.
+ * A row detail's single row as a record: one field per column, its name beside its value, and the long texts after the
+ * others, each under its name across the whole width. A field named like a param of the opening view's edit action is
+ * edited where it stands — a short value as a table cell is, a long text in an editor that takes its place — and saved
+ * through that action, seeded from the row as the opening view holds it, exactly as the edit dialog is.
  */
 
 import { useImperativeHandle, useRef, type Ref } from "react";
@@ -24,6 +24,9 @@ import { isLongTextParam, seedRaw } from "./params";
 import { freshRowValues } from "./rowCache";
 import { useCellWrites } from "./useCellWrites";
 import styles from "./FormulaRecordCard.module.css";
+
+/** How many characters a value has before it reads as a long text, shown under its name across the whole width. */
+const LONG_TEXT = 100;
 
 /** What a dialog asks of the record it shows before closing. */
 export interface RecordCardHandle {
@@ -78,9 +81,7 @@ export function FormulaRecordCard({
     },
   }));
 
-  return (
-    <dl className={styles.record}>
-      {columns.map((col, colIndex) => {
+  const fields = columns.map((col, colIndex) => {
         const cell = row[colIndex];
         const isNull = !cell || isNullValue(cell.value);
         const asMarkdown = markdown.has(col.name);
@@ -152,16 +153,29 @@ export function FormulaRecordCard({
           );
         }
 
-        return (
-          <div key={`${col.name}-${colIndex}`} className={styles.field}>
-            <dt className={styles.label}>
-              {label}
-              {param && <Pencil size={11} className={styles.editableMark} role="img" aria-label="Editable" />}
-            </dt>
-            {value}
-          </div>
-        );
-      })}
+        // A long text, edited or read, takes the whole width under its name, after the short fields.
+        const text = isNull ? "" : String(cell.value);
+        const wide =
+          (param != null && isLongTextParam(param)) || asMarkdown || text.length > LONG_TEXT || text.includes("\n");
+
+        return {
+          wide,
+          node: (
+            <div key={`${col.name}-${colIndex}`} className={wide ? styles.fieldWide : styles.field}>
+              <dt className={styles.label}>
+                {label}
+                {param && <Pencil size={11} className={styles.editableMark} role="img" aria-label="Editable" />}
+              </dt>
+              {value}
+            </div>
+          ),
+        };
+      });
+
+  return (
+    <dl className={styles.record}>
+      {fields.filter((field) => !field.wide).map((field) => field.node)}
+      {fields.filter((field) => field.wide).map((field) => field.node)}
     </dl>
   );
 }
