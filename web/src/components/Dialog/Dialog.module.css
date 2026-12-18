@@ -133,7 +133,7 @@
 /* A panel along the window's right edge, the page still showing beside it. Panels opened over it take its place
    exactly, and dim nothing more. */
 .side {
-  width: min(520px, 100vw);
+  width: min(var(--side-width, 520px), 100vw);
   max-width: none;
   height: 100dvh;
   max-height: none;
@@ -191,5 +191,41 @@
 
   .side .body {
     padding: var(--space-4);
+  }
+}
+
+/* The panel's left edge, that a drag or the arrow keys move. It is a few pixels wide to be easy to grab, and shows as
+   a thin line along the edge while pointed at or focused. */
+.resizeHandle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+
+.resizeHandle::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 2px;
+  background: transparent;
+  transition: background-color var(--duration-fast);
+}
+
+.resizeHandle:hover::after,
+.resizeHandle:focus-visible::after {
+  background: var(--color-primary);
+}
+
+@media (max-width: 768px) {
+  .resizeHandle {
+    display: none;
   }
 }

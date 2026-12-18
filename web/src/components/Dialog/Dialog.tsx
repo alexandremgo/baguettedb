@@ -1,7 +1,8 @@
 /** Modal dialog using the native <dialog> element. Closes on backdrop click or Escape. */
 
-import { type KeyboardEvent, type ReactNode, useEffect, useRef } from "react";
+import { type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useRef } from "react";
 import { openDialogCount, registerOpenDialog } from "./openDialogs";
+import { DEFAULT_SIDE_WIDTH, setSidePanelWidth, useSidePanelWidth } from "./sidePanelWidth";
 import styles from "./Dialog.module.css";
 
 interface DialogProps {
@@ -49,6 +50,7 @@ export function Dialog({
   onKeyDown,
 }: DialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const sideWidth = useSidePanelWidth();
 
   function dismiss() {
     if (canClose && !canClose()) return;
@@ -84,6 +86,7 @@ export function Dialog({
       ]
         .filter(Boolean)
         .join(" ")}
+      style={side ? ({ "--side-width": `${sideWidth}px` } as CSSProperties) : undefined}
       onClose={(e) => {
         // React's synthetic onClose propagates up the component tree (the native close event does
         // not bubble), so a nested dialog closing — e.g. an action dialog inside an interactive
@@ -107,6 +110,7 @@ export function Dialog({
         }
       }}
     >
+      {side && <ResizeHandle width={sideWidth} />}
       <div className={styles.content}>
         {title && (
           <div className={styles.header}>
@@ -125,5 +129,44 @@ export function Dialog({
         <div className={styles.body}>{children}</div>
       </div>
     </dialog>
+  );
+}
+
+/** The left edge of a side panel, dragged to set its width. The arrow keys move it too, and a double click puts the
+ *  width back to where it started. */
+function ResizeHandle({ width }: { width: number }) {
+  // Where the drag started, and the width then: the pointer's travel to the left widens the panel by as much.
+  const drag = useRef<{ x: number; width: number } | null>(null);
+
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Resize the panel"
+      aria-valuenow={width}
+      tabIndex={0}
+      className={styles.resizeHandle}
+      onPointerDown={(e: PointerEvent<HTMLDivElement>) => {
+        e.preventDefault();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        drag.current = { x: e.clientX, width };
+      }}
+      onPointerMove={(e) => {
+        if (drag.current) setSidePanelWidth(drag.current.width + drag.current.x - e.clientX);
+      }}
+      onPointerUp={() => {
+        drag.current = null;
+      }}
+      onPointerCancel={() => {
+        drag.current = null;
+      }}
+      onDoubleClick={() => setSidePanelWidth(DEFAULT_SIDE_WIDTH)}
+      onKeyDown={(e) => {
+        const by = e.key === "ArrowLeft" ? 32 : e.key === "ArrowRight" ? -32 : 0;
+        if (!by) return;
+        e.preventDefault();
+        setSidePanelWidth(width + by);
+      }}
+    />
   );
 }
