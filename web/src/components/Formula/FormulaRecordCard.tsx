@@ -33,6 +33,8 @@ export interface RecordCardHandle {
   /** Ends any edit in progress, saving what changed. Returns true when there was none; otherwise false, `then`
    *  running once the edit has ended, and not at all if its save is held or refused. */
   leave: (then: () => void) => boolean;
+  /** Whether a field is being edited with text not saved yet. */
+  hasChanges: () => boolean;
 }
 
 interface FormulaRecordCardProps {
@@ -79,6 +81,7 @@ export function FormulaRecordCard({
       open.forEach((field, i) => field.leave(i === 0 ? then : undefined));
       return open.length === 0;
     },
+    hasChanges: () => [...longTexts.current.values()].some((field) => field.hasChanges()),
   }));
 
   const fields = columns.map((col, colIndex) => {

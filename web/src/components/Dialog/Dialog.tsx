@@ -28,6 +28,9 @@ interface DialogProps {
   headerStart?: ReactNode;
   /** Drawn before the close button, e.g. previous and next buttons. */
   headerEnd?: ReactNode;
+  /** Consulted on a click outside the dialog: returning true keeps it open and shakes it, to say it holds input not
+   *  saved yet. Escape and the close button are left to canClose. */
+  holdOnOutsideClick?: () => boolean;
   /** Receives the keys pressed inside this dialog, not inside a dialog opened over it. */
   onKeyDown?: (e: KeyboardEvent<HTMLDialogElement>) => void;
 }
@@ -47,10 +50,29 @@ export function Dialog({
   side,
   headerStart,
   headerEnd,
+  holdOnOutsideClick,
   onKeyDown,
 }: DialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const sideWidth = useSidePanelWidth();
+
+  /** Shakes the dialog. It runs apart from the dialog's CSS animations, so the opening one does not play again after
+   *  it; a reader who asks for reduced motion gets no shake. */
+  function shake() {
+    const dialog = dialogRef.current;
+    if (!dialog || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    dialog.animate(
+      [
+        { transform: "translateX(0)" },
+        { transform: "translateX(-6px)" },
+        { transform: "translateX(6px)" },
+        { transform: "translateX(-6px)" },
+        { transform: "translateX(6px)" },
+        { transform: "translateX(0)" },
+      ],
+      { duration: 320, easing: "ease-in-out" },
+    );
+  }
 
   function dismiss() {
     if (canClose && !canClose()) return;
@@ -104,11 +126,19 @@ export function Dialog({
         // A dialog opened over this one sits inside it in the page, so its keys arrive here too.
         if (onKeyDown && (e.target as Element).closest("dialog") === dialogRef.current) onKeyDown(e);
       }}
-      onClick={(e) => {
-        if (e.target === dialogRef.current) {
-          dismiss();
+      onMouseDown={(e) => {
+        // The press beside a held dialog keeps the focus where it is: a field that saves when left stays open.
+        if (e.target === dialogRef.current && holdOnOutsideClick?.()) {
+          e.preventDefault();
+          shake();
         }
       }}
+      onClick={(e) => {
+        if (e.target !== dialogRef.current) return;
+        if (holdOnOutsideClick?.()) return;
+        dismiss();
+      }}
+
     >
       {side && <ResizeHandle width={sideWidth} />}
       <div className={styles.content}>

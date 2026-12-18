@@ -300,6 +300,8 @@ export function FormulaRowDetail({
       side
       // An edit in progress is saved first; the panel closes once it is.
       canClose={() => recordRef.current?.leave(onClose) ?? true}
+      // A click beside the panel keeps it open while a field holds text not saved yet.
+      holdOnOutsideClick={() => recordRef.current?.hasChanges() ?? false}
       onKeyDown={handleKeyDown}
       headerStart={
         onBack && (
