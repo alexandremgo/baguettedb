@@ -164,12 +164,6 @@
   max-width: 32rem;
 }
 
-.dialogActions {
-  display: flex;
-  gap: var(--space-2);
-  justify-content: flex-end;
-}
-
 @media (max-width: 768px) {
   .tab {
     min-height: 44px;

@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route } from "react-router-dom";
 import { AppLayout, RequireAuth } from "./components/Layout";
 import { Home } from "./pages/Home/Home";
 import { LoginCallback } from "./pages/LoginCallback/LoginCallback";
@@ -11,16 +11,7 @@ import { BdbCreate } from "./pages/BdbCreate/BdbCreate";
 import { BdbNew } from "./pages/BdbNew/BdbNew";
 import { BdbDetail } from "./pages/BdbDetail/BdbDetail";
 import { Settings } from "./pages/Settings/Settings";
-import { StarterGallery } from "./components/StarterGallery";
 import { extPlugin } from "./extPlugins";
-import {
-  StandaloneLayout,
-  StandaloneHome,
-  FormulasScreen,
-  FormulaScreen,
-  TablesScreen,
-  TableScreen,
-} from "./standalone";
 
 // The Licenses page carries the full third-party notices text (a few hundred KB), so it loads as its own chunk on
 // visit instead of weighing on every page load.
@@ -61,32 +52,6 @@ export function AppRoutes() {
           {extPlugin.routes.map((r, i) => (
             <Route key={`plugin-${i}`} path={r.path} element={r.element} />
           ))}
-        </Route>
-      </Route>
-
-      {/* Standalone shell — a parallel protected tree for the installed/standalone PWA experience. */}
-      <Route element={<RequireAuth />}>
-        <Route element={<StandaloneLayout />}>
-          <Route path="/app" element={<Navigate to="/app/bdbs" replace />} />
-          <Route path="/app/bdbs" element={<StandaloneHome />} />
-          {/* Create flow stays inside the standalone shell: same gallery + blank form, /app-scoped navigation. */}
-          <Route
-            path="/app/bdbs/new"
-            element={
-              <StarterGallery
-                blankTo="/app/bdbs/new/blank"
-                createdTo={(bdb) => `/app/bdbs/${bdb.id}/formulas`}
-              />
-            }
-          />
-          <Route
-            path="/app/bdbs/new/blank"
-            element={<BdbCreate createdTo={(bdb) => `/app/bdbs/${bdb.id}/formulas`} />}
-          />
-          <Route path="/app/bdbs/:bdbId/formulas" element={<FormulasScreen />} />
-          <Route path="/app/bdbs/:bdbId/formulas/:formulaId" element={<FormulaScreen />} />
-          <Route path="/app/bdbs/:bdbId/tables" element={<TablesScreen />} />
-          <Route path="/app/bdbs/:bdbId/tables/:table" element={<TableScreen />} />
         </Route>
       </Route>
     </Routes>

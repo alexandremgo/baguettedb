@@ -202,7 +202,10 @@
   .side {
     --panel-pad-top: var(--space-4);
     --panel-pad-x: var(--space-4);
+    /* Full screen on a phone: the content keeps clear of the home bar at the bottom. */
+    --panel-pad-bottom: max(var(--space-6), env(safe-area-inset-bottom));
   }
+
 }
 
 /* The panel's left edge, that a drag or the arrow keys move. It is a few pixels wide to be easy to grab, and shows as

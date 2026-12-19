@@ -4,12 +4,15 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  height: 100vh;
+  /* The visible height: 100vh is taller than what an installed app on a phone shows, and cut the bottom off. */
+  height: 100dvh;
   position: sticky;
   top: 0;
   background-color: var(--color-surface-secondary);
   border-right: 1px solid var(--color-border);
-  padding: var(--space-2);
+  /* Clear of a phone's home bar, and of its notch when held sideways. */
+  padding: var(--space-2) var(--space-2) max(var(--space-2), env(safe-area-inset-bottom))
+    max(var(--space-2), env(safe-area-inset-left));
   font-size: var(--text-sm);
 }
 

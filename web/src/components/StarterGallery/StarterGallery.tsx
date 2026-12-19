@@ -2,7 +2,6 @@
 
 import { type SubmitEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import type { Bdb } from "../../api/bdbs";
 import type { Starter } from "../../api/starters";
 import { Button } from "../Button";
 import { Card } from "../Card";
@@ -19,17 +18,11 @@ interface StarterGalleryProps {
   title?: string;
   /** Continuation of the intro line after the leading "Start blank, or " link. */
   subtitle?: string;
-  /** Route of the blank-creation form; the standalone shell points it inside /app. */
-  blankTo?: string;
-  /** Builds the post-create destination; the standalone shell keeps it inside /app. */
-  createdTo?: (bdb: Bdb) => string;
 }
 
 export function StarterGallery({
   title = "Create a bdb",
   subtitle = "pick a starter, which comes with its tables, formulas and a skill.",
-  blankTo = "/bdbs/new/blank",
-  createdTo = (bdb) => `/bdbs/${bdb.id}`,
 }: StarterGalleryProps) {
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -56,7 +49,7 @@ export function StarterGallery({
         description: form.get("description") as string,
       });
       toast("bdb created!", "success");
-      navigate(createdTo(bdb), { replace: true });
+      navigate(`/bdbs/${bdb.id}`, { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create the bdb");
     }
@@ -83,7 +76,7 @@ export function StarterGallery({
     <div className={styles.container}>
       <h1 className={styles.title}>{title}</h1>
       <p className={styles.subtitle}>
-        <Link to={blankTo} className={styles.blankLink}>
+        <Link to="/bdbs/new/blank" className={styles.blankLink}>
           Start blank
         </Link>
         , or {subtitle}

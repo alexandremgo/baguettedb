@@ -34,9 +34,3 @@
 .formWrap {
   margin-bottom: var(--space-4);
 }
-
-.confirmActions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
-}

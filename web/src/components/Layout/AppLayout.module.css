@@ -1,6 +1,6 @@
 .layout {
   display: flex;
-  min-height: 100vh;
+  min-height: 100dvh;
 }
 
 .main {
@@ -17,7 +17,7 @@
 }
 
 .footer {
-  padding: var(--space-4) var(--space-6);
+  padding: var(--space-4) var(--space-6) max(var(--space-4), env(safe-area-inset-bottom));
   text-align: center;
   font-size: var(--text-xs);
   color: var(--color-text-tertiary);

@@ -2,19 +2,13 @@
 
 import { type SubmitEvent, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import type { Bdb } from "../../api/bdbs";
 import { Button } from "../../components/Button";
 import { Input } from "../../components/Input";
 import { useToast } from "../../components/Toast";
 import { useCreateBdb } from "../../hooks/useBdbMutations";
 import styles from "./BdbCreate.module.css";
 
-interface BdbCreateProps {
-  /** Builds the post-create destination; the standalone shell keeps it inside /app. */
-  createdTo?: (bdb: Bdb) => string;
-}
-
-export function BdbCreate({ createdTo = (bdb) => `/bdbs/${bdb.id}` }: BdbCreateProps) {
+export function BdbCreate() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const [error, setError] = useState<string | null>(null);
@@ -32,7 +26,7 @@ export function BdbCreate({ createdTo = (bdb) => `/bdbs/${bdb.id}` }: BdbCreateP
         description: form.get("description") as string,
       });
       toast("bdb created!", "success");
-      navigate(createdTo(bdb), { replace: true });
+      navigate(`/bdbs/${bdb.id}`, { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create bdb");
     }

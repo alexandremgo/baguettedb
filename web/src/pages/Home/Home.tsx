@@ -1,7 +1,6 @@
 import { Navigate, useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../../auth";
 import { isTokenMode } from "../../config";
-import { isStandalone } from "../../standalone/isStandalone";
 import { BaguetteLogo } from "../../components/BaguetteLogo";
 import { Button } from "../../components/Button";
 import { Skeleton } from "../../components/Skeleton";
@@ -21,7 +20,7 @@ export function Home() {
   }
 
   if (isAuthenticated) {
-    return <Navigate to={isStandalone() ? "/app/bdbs" : "/bdbs"} replace />;
+    return <Navigate to="/bdbs" replace />;
   }
 
   // Under `bdb serve` the sign-in page is the only way in, so it opens at once instead of behind a button.

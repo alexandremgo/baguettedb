@@ -125,7 +125,4 @@
   /* =============================
      Layout
      ============================= */
-  /* Max content width for the installable standalone shell — full-width on a phone (below this),
-     centered above it. Applied directly as max-width (CSS vars can't be used in @media queries). */
-  --standalone-max-width: 34rem;
 }

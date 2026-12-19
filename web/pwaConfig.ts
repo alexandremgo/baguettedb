@@ -29,9 +29,9 @@ export function pwaOptions(branding: PwaBranding = {}): Partial<VitePWAOptions> 
     manifest: {
       name: branding.name ?? "BaguetteDB",
       short_name: branding.shortName ?? "BaguetteDB",
-      // Installed launches open the standalone shell directly; scope stays "/" so the rest of the app
-      // (including the OAuth/login flow outside /app) still opens inside the installed window.
-      start_url: "/app/bdbs",
+      // An installed app opens on the bdbs, the same pages as in a browser; scope "/" keeps the whole app,
+      // the OAuth/login flow included, inside the installed window.
+      start_url: "/bdbs",
       scope: "/",
       display: "standalone",
       theme_color: branding.themeColor ?? "#c9731d",
