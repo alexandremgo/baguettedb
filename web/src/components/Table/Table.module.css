@@ -82,3 +82,10 @@
   text-align: center;
   color: var(--color-text-tertiary);
 }
+
+/* On a phone a row is tall enough for a finger. A cell's height is a minimum: a longer value still makes it grow. */
+@media (max-width: 768px) {
+  .td {
+    height: 44px;
+  }
+}

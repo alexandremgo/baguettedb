@@ -375,7 +375,8 @@
     box-shadow: var(--shadow-lg);
   }
 
-  .navItem {
+  .navItem,
+  .showAll {
     min-height: 44px;
   }
 

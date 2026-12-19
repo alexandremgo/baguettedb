@@ -54,6 +54,20 @@ html {
   }
 }
 
+/* Under a finger, a button reacts to a tap on at least 44px by 44px, whatever its size on screen: an invisible box
+   around a smaller one takes the taps that land just beside it. :where keeps a component's own position. */
+@media (pointer: coarse) {
+  :where(button) {
+    position: relative;
+  }
+
+  :where(button)::before {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - 44px) / 2));
+  }
+}
+
 ::selection {
   background-color: hsl(var(--color-caramel-200));
   color: hsl(var(--color-caramel-900));

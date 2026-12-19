@@ -41,6 +41,19 @@
   }
 }
 
+/* A link this small takes the taps that land just beside it, as small buttons do. */
+@media (pointer: coarse) {
+  .footerLink {
+    position: relative;
+  }
+
+  .footerLink::before {
+    content: "";
+    position: absolute;
+    inset: -15px 0;
+  }
+}
+
 .overlay {
   display: none;
 }

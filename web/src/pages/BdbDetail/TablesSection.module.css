@@ -215,6 +215,30 @@
   background-color: var(--color-surface-secondary);
 }
 
+/* On a phone the first column stays in place as the others scroll sideways, cut when its values are long. The line at
+   its right is a shadow: a border of the table's stays behind with the cells that scroll. */
+@media (max-width: 768px) {
+  .grid th:first-child,
+  .grid td:first-child {
+    position: sticky;
+    left: 0;
+    max-width: 45vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    border-right: none;
+    box-shadow: inset -1px 0 0 var(--color-border-strong);
+  }
+
+  .grid td:first-child {
+    z-index: 1;
+    background-color: var(--color-surface);
+  }
+
+  .grid th:first-child {
+    z-index: 2;
+  }
+}
+
 .columnName {
   color: var(--color-text);
   font-size: var(--text-xs);

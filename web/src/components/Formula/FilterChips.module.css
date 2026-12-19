@@ -108,13 +108,20 @@
 }
 
 @media (max-width: 768px) {
+  /* The label and the value cut themselves: cut here too, the button would lose the taps that land just beside it. */
   .chipButton {
     min-height: 36px;
+    overflow: visible;
     font-size: var(--text-sm);
   }
 
   .clear {
     width: 32px;
     height: 32px;
+  }
+
+  /* Takes no tap meant for the chip's text, right before it. */
+  .clear::before {
+    left: 0;
   }
 }
