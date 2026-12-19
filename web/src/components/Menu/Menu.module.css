@@ -74,6 +74,7 @@
   border-radius: var(--radius-xl) var(--radius-xl) 0 0;
   background-color: var(--color-surface);
   color: var(--color-text);
+  text-align: left;
   box-shadow: var(--shadow-lg);
   animation: sheetIn var(--duration-normal) ease-out;
 }

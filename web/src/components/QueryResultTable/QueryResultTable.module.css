@@ -5,18 +5,40 @@
   border-radius: var(--radius-lg);
   background: var(--color-surface);
   overflow: hidden;
+  container-type: inline-size;
 }
 
-/* Values are truncated at ~50 chars, so single-line cells stay bounded and a squeezed layout
-   keeps short cells (dates) on one line. */
-.surface td {
+/* Values stay on one line. A long one is cut, so that no column takes more than about half of the table. */
+.surface td,
+.surface th {
+  --cell-max-width: 42cqi;
   white-space: nowrap;
+}
+
+.columnName {
+  display: inline-block;
+  max-width: var(--cell-max-width);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+
+/* On a phone half of the table is too little: a value can take the width of the screen. */
+@media (max-width: 480px) {
+  .surface td,
+  .surface th {
+    --cell-max-width: 100cqi;
+  }
 }
 
 .null {
   color: var(--color-text-tertiary);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
+}
+
+.blank {
+  color: var(--color-text-tertiary);
 }
 
 .checkbox {

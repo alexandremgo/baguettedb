@@ -14,6 +14,9 @@ interface Column<T> {
   /** Shrink-wraps the column to its content — for control columns (checkbox, row menu), so data
    *  columns share the leftover width. */
   fit?: boolean;
+  /** Keeps the column in view while the others scroll sideways. "start" and "end" are for a narrow control column,
+   *  at the left and at the right. "first" is for the first data column: on a phone it scrolls with the rest. */
+  pinned?: "start" | "first" | "end";
   render?: (row: T) => ReactNode;
 }
 
@@ -49,22 +52,45 @@ export function Table<T>({
     row?.scrollIntoView({ block: "nearest" });
   }, [highlightedKey]);
 
+  // Tells the styles which sides have columns out of view, to draw an edge on the pinned columns there.
+  useEffect(() => {
+    const wrapper = wrapperRef.current;
+    if (!wrapper) return;
+    const update = () => {
+      const hidden = wrapper.scrollWidth - wrapper.clientWidth;
+      wrapper.toggleAttribute("data-more-left", wrapper.scrollLeft > 1);
+      wrapper.toggleAttribute("data-more-right", hidden - wrapper.scrollLeft > 1);
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(wrapper);
+    if (wrapper.firstElementChild) observer.observe(wrapper.firstElementChild);
+    wrapper.addEventListener("scroll", update, { passive: true });
+    return () => {
+      observer.disconnect();
+      wrapper.removeEventListener("scroll", update);
+    };
+  }, []);
+
+  const pinClasses = { start: styles.pinnedStart, first: styles.pinnedFirst, end: styles.pinnedEnd };
+  const hasStart = columns.some((col) => col.pinned === "start");
+  const cellClass = (base: string, col: Column<T>) =>
+    [
+      base,
+      col.align === "right" ? styles.right : "",
+      col.fit ? styles.fit : "",
+      col.pinned ? `${styles.pinned} ${pinClasses[col.pinned]}` : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+
   return (
     <div ref={wrapperRef} className={[styles.wrapper, className ?? ""].filter(Boolean).join(" ")}>
-      <table className={styles.table}>
+      <table className={[styles.table, hasStart ? styles.withStart : ""].filter(Boolean).join(" ")}>
         <thead>
           <tr>
             {columns.map((col) => (
-              <th
-                key={col.key}
-                className={[
-                  styles.th,
-                  col.align === "right" ? styles.right : "",
-                  col.fit ? styles.fit : "",
-                ]
-                  .filter(Boolean)
-                  .join(" ")}
-              >
+              <th key={col.key} className={cellClass(styles.th, col)}>
                 {col.header}
               </th>
             ))}
@@ -97,16 +123,7 @@ export function Table<T>({
               role={onRowClick ? "button" : undefined}
             >
               {columns.map((col) => (
-                <td
-                  key={col.key}
-                  className={[
-                    styles.td,
-                    col.align === "right" ? styles.right : "",
-                    col.fit ? styles.fit : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" ")}
-                >
+                <td key={col.key} className={cellClass(styles.td, col)}>
                   {col.render
                     ? col.render(row)
                     : formatCellValue((row as Record<string, unknown>)[col.key], "")}

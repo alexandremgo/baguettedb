@@ -1,7 +1,14 @@
 .cell {
   position: relative;
   display: inline-block;
-  max-width: 100%;
+  max-width: var(--cell-max-width, 100%);
+  vertical-align: bottom;
+}
+
+.trigger {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .interactive .trigger {

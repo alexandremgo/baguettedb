@@ -175,7 +175,7 @@ formulas:
         edit: edit-grocery
         delete: remove-grocery
         detail: grocery-at-home
-        # The two edits side by side, the list's own line first; Details and Remove line trail them.
+        # The two edits side by side, the list's own line first, between Details and Remove line.
         row_actions:
           - edit-grocery
           - edit-item

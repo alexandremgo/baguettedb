@@ -197,7 +197,7 @@ Creates a formula: saved SQL with parameters, kept in the bdb under a name, that
   - `edit` (string): Any-verb action with :rowid + at least one prompt/lookup param (seeded form).
   - `move` (string): Update action with :rowid + one target param: option-declaring (board) or date (calendar).
   - `reorder` (string): Update action with :ordered_rowids, enabling drag-to-reorder.
-  - `row_actions` (array of string): Formula refs (name or UUID) giving the per-row menu in order: extra single-row actions, plus optionally the formula filling the edit, delete, or detail slot, which places that built-in entry (unlisted ones trail as Details, Edit, Delete).
+  - `row_actions` (array of string): Formula refs (name or UUID) giving the per-row menu in order: extra single-row actions, plus optionally the formula filling the edit, delete, or detail slot, which places that built-in entry (unlisted, Details comes first, Edit and Delete last).
   - `toggle` (string): Any-verb action flipping the check-role column; :rowid + optional extras.
 - `window` (object): Calendar only: the days shown. EITHER a weekly window (week_start/week_end weekday names, default monday..sunday, week_start alone = a full week from it, repeats every 7 days) OR a fixed range (start YYYY-MM-DD + days 1..31, default 7, steps by its length). Never both.
   - `days` (integer): Length of a fixed range in days, 1..31.

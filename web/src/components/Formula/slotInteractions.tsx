@@ -345,8 +345,11 @@ export function useSlotInteractions({
     );
   }
 
-  /** Builds a row's menu; omitEdit leaves out the edit slot's entry, for a place that offers the edit on its own, and
-   *  openDetail, when given, is what Details does in place of opening the row's details plainly. */
+  /** Builds a row's menu: Details first, then the view's row_actions in their order, then Edit and Delete. An entry of
+   *  row_actions that names the detail, edit or delete formula moves it to that place.
+   *
+   *  omitEdit leaves out the edit slot's entry, for a place that offers the edit on its own. openDetail, when given, is
+   *  what Details does in place of opening the row's details plainly. */
   function menuItemsFor(rowId: number, row: Value[], omitEdit = false, openDetail?: () => void): MenuItem[] {
     // The built-in chrome every row carries, keyed by the slot ref a row_actions entry may repeat
     // to position it. A missing entry (no detail, or a viewer without the write slots) stays out
@@ -384,7 +387,10 @@ export function useSlotInteractions({
 
     const items: MenuItem[] = [];
     const placed = new Set<string>();
-    for (const ref of rowMenuRefs) {
+    const details = builtIn[0][1];
+    const refs =
+      slots.detail == null || rowMenuRefs.includes(slots.detail) ? rowMenuRefs : [slots.detail, ...rowMenuRefs];
+    for (const ref of refs) {
       const chrome = builtIn.find(([slotRef]) => slotRef === ref);
       if (chrome) {
         placed.add(ref);
@@ -399,12 +405,12 @@ export function useSlotInteractions({
         onSelect: () => runRowAction(action, rowId, rowValues(row)),
       });
     }
-    // Built-ins the list left unplaced trail it as their own group.
+    // Built-ins the list left unplaced come last, as a group of their own when the view has actions above them.
     let trailing = true;
     for (const [slotRef, item] of builtIn) {
       if (!item || (slotRef != null && placed.has(slotRef))) continue;
       items.push(
-        trailing && items.length > 0
+        trailing && items.some((above) => above !== details)
           ? { ...item, separatorBefore: true }
           : item,
       );

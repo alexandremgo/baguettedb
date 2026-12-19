@@ -2,6 +2,7 @@
   position: relative;
   display: inline-flex;
   flex-wrap: nowrap;
+  max-width: var(--cell-max-width, none);
   gap: var(--space-1);
   vertical-align: middle;
 }
@@ -12,6 +13,7 @@
 
 .chip {
   display: inline-flex;
+  min-width: 0;
   align-items: baseline;
   gap: var(--space-1);
   padding: var(--space-0-5) var(--space-2);
@@ -35,6 +37,7 @@
 .chipKey,
 .chipValue {
   display: inline-block;
+  min-width: 0;
   max-width: 9rem;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -42,6 +45,7 @@
 
 .moreChip {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   padding: var(--space-0-5) var(--space-2);
   border: none;

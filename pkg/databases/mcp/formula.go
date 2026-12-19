@@ -259,7 +259,7 @@ func formulaDisplayProperties() map[string]any {
 					"items": map[string]any{"type": "string"},
 					"description": "Formula refs (name or UUID) giving the per-row menu in order: extra " +
 						"single-row actions, plus optionally the formula filling the edit, delete, or detail " +
-						"slot, which places that built-in entry (unlisted ones trail as Details, Edit, Delete).",
+						"slot, which places that built-in entry (unlisted, Details comes first, Edit and Delete last).",
 				},
 			},
 		},

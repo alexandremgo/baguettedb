@@ -301,8 +301,8 @@ across all slots, with one exception noted below):
 - `slots.row_actions`: the per-row `…` menu in order (every mode incl. table; row-detail views too):
   extra single-row `:rowid` actions of any verb, and optionally the formula filling the `edit`,
   `delete`, or `detail` slot; naming it here places that built-in entry at that position (the one
-  allowed repeat). Built-in entries left unlisted trail the list as Details, Edit, Delete behind a
-  separator.
+  allowed repeat). Left unlisted, Details comes first in the menu, and Edit then Delete come last,
+  behind a separator.
 
 An attached action not named anywhere renders nothing: there is no inferred toolbar or menu.
 

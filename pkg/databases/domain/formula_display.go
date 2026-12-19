@@ -68,8 +68,8 @@ const (
 
 	// DisplaySlotRowActions is the ordered per-row menu: extra single-row actions — the view's own
 	// verbs, each binding the tapped row as :rowid — and, optionally, the edit, delete, or detail
-	// slot's own formula, which places that built-in menu entry at its position. Built-in entries
-	// left unlisted trail the list in the order details, edit, delete.
+	// slot's own formula, which places that built-in menu entry at its position. Left unlisted,
+	// details comes first in the menu, and edit then delete come last.
 	DisplaySlotRowActions DisplaySlot = "row_actions"
 
 	// DisplaySlotReorder enables drag-to-reorder on a checklist, a cards grid, or within a board
