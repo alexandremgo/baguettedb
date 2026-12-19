@@ -117,6 +117,10 @@
   }
 }
 
+.phoneBack {
+  display: none;
+}
+
 .ownerAttribution {
   color: var(--color-text-tertiary);
   font-size: var(--text-sm);
@@ -177,7 +181,8 @@
   color: var(--color-destructive);
 }
 
-/* On a phone the buttons take a row of their own above the name, so a long name gets the full width. */
+/* On a phone the buttons take a row of their own above the name, so a long name gets the full width. It is the top row
+   of the page, with the way back at its start. */
 @media (max-width: 768px) {
   .header {
     flex-wrap: wrap;
@@ -187,6 +192,31 @@
     order: -1;
     width: 100%;
     justify-content: flex-end;
+    gap: var(--space-1);
+    margin-top: calc(var(--space-2) * -1);
+  }
+
+  /* Its arrow starts where the text below starts: the padding sits outside. */
+  .phoneBack {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-height: 44px;
+    margin: 0 auto 0 calc(var(--space-2) * -1);
+    padding: 0 var(--space-3) 0 var(--space-1);
+    border-radius: var(--radius-md);
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+    text-decoration: none;
+  }
+
+  .phoneBack:active {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+
+  .sectionBar {
+    display: none;
   }
 
   .headerButton {

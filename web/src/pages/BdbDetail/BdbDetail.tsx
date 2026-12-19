@@ -1,7 +1,7 @@
 /** Bdb detail page: its views, and its other parts opened from the header: changes, access, tables and skills. */
 
 import { useEffect, useState } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Button } from "../../components/Button";
 import { ExportBdbDialog } from "../../components/Export";
 import { Menu } from "../../components/Menu";
@@ -92,6 +92,7 @@ export function BdbDetail() {
   if (isLoading) {
     return (
       <div>
+        <PhoneBack />
         <Skeleton className={styles.skeletonTitle} />
         <SkeletonRows />
       </div>
@@ -99,7 +100,12 @@ export function BdbDetail() {
   }
 
   if (error || !bdb) {
-    return <p className={styles.error}>{error instanceof Error ? error.message : "bdb not found"}</p>;
+    return (
+      <div>
+        <PhoneBack />
+        <p className={styles.error}>{error instanceof Error ? error.message : "bdb not found"}</p>
+      </div>
+    );
   }
 
   return (
@@ -130,6 +136,7 @@ export function BdbDetail() {
           </span>
         )}
         <div className={styles.headerActions}>
+          <PhoneBack onViews={section === "views" ? undefined : () => openSection("views")} />
           {bdbCanWrite(bdb) && (
             <button
               type="button"
@@ -258,5 +265,24 @@ export function BdbDetail() {
         />
       )}
     </div>
+  );
+}
+
+/** On a phone, where the top bar leaves its place to this page's buttons, leads back: to the views from one of the
+ *  bdb's other parts, to Home otherwise. */
+function PhoneBack({ onViews }: { onViews?: () => void }) {
+  if (onViews) {
+    return (
+      <button type="button" className={styles.phoneBack} onClick={onViews}>
+        <ChevronLeft size={20} aria-hidden="true" />
+        Views
+      </button>
+    );
+  }
+  return (
+    <Link to="/bdbs" className={styles.phoneBack}>
+      <ChevronLeft size={20} aria-hidden="true" />
+      Home
+    </Link>
   );
 }

@@ -1,8 +1,8 @@
 /** App shell: the sidebar, which collapses on a computer and slides in on a phone, the ⌘K quick switcher, and the
- *  page with its footer. */
+ *  page with its footer. On a phone, a bdb's page draws its own row at the top in place of the top bar. */
 
 import { useCallback, useEffect, useState } from "react";
-import { Outlet, Link } from "react-router-dom";
+import { Link, Outlet, useMatch } from "react-router-dom";
 import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
 import { QuickSwitcher } from "./QuickSwitcher";
@@ -14,6 +14,8 @@ const COLLAPSED_KEY = "sidebarCollapsed";
 
 export function AppLayout() {
   const phone = useMediaQuery("(max-width: 768px)");
+  const bdbMatch = useMatch("/bdbs/:id");
+  const onBdb = bdbMatch !== null && bdbMatch.params.id !== "new";
   // On a phone the sidebar is a drawer, closed until the menu button opens it; on a computer it stays out unless the
   // user collapsed it, which is remembered.
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -64,7 +66,7 @@ export function AppLayout() {
         }}
       />
       <div className={styles.main}>
-        <TopBar showMenuButton={phone || collapsed} onMenuClick={toggleSidebar} />
+        {!(phone && onBdb) && <TopBar showMenuButton={phone || collapsed} onMenuClick={toggleSidebar} />}
         <div className={styles.content}>
           <Outlet />
         </div>
