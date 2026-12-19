@@ -28,6 +28,8 @@ import (
 // Init initializes OpenTelemetry tracing and metrics providers.
 // When cfg.OtelEnabled is false, it returns a no-op shutdown function and
 // the global OTel providers remain as no-ops.
+//
+// The query of a URL is removed from the spans before they are sent.
 func Init(
 	ctx context.Context, serviceName string, cfg config.Config,
 ) (shutdown func(context.Context) error, err error) {
@@ -75,7 +77,7 @@ func Init(
 	}
 
 	tp := sdktrace.NewTracerProvider(
-		sdktrace.WithBatcher(traceExporter),
+		sdktrace.WithBatcher(queryFreeExporter{traceExporter}),
 		sdktrace.WithResource(res),
 	)
 	otel.SetTracerProvider(tp)
