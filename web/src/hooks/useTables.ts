@@ -1,13 +1,7 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { listTables, describeTable, executeQuery } from "../api/databases";
+import { tableEntries } from "../utils/tableEntries";
 import { tableCountQuery, tableRowsQuery } from "../utils/tableQuery";
-
-export interface TableEntry {
-  name: string;
-  kind: "table" | "view" | "virtual";
-}
-
-const KIND_ORDER = { table: 0, view: 1, virtual: 2 };
 
 /** Fetches what a bdb's database holds that can be read as a table: its tables, then its views, then its virtual
  *  tables, each by name. */
@@ -16,12 +10,7 @@ export function useTables(bdbId: string | undefined) {
     queryKey: ["tables", bdbId],
     queryFn: async () => {
       const result = await listTables(bdbId!);
-      return result.rows
-        .map((row): TableEntry => {
-          const kind = row[1]?.value;
-          return { name: String(row[0].value), kind: kind === "view" || kind === "virtual" ? kind : "table" };
-        })
-        .sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.name.localeCompare(b.name));
+      return tableEntries(result.rows);
     },
     enabled: !!bdbId,
   });

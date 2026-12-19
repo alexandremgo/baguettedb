@@ -38,6 +38,7 @@ import {
 } from "../../hooks/useDataAPIKeys";
 import { useFormulas } from "../../hooks/useFormulas";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { splitTabs } from "../../utils/viewTabs";
 import styles from "./BdbViews.module.css";
 
 /** How many view tabs show before the rest go behind More. A phone gets a single view picker instead of tabs. */
@@ -127,11 +128,7 @@ export function BdbViews({
     );
   }
 
-  // Past VISIBLE_TABS, the views go behind More; the selected one always keeps a tab of its own.
-  let tabs = views.slice(0, VISIBLE_TABS);
-  if (selected && !tabs.includes(selected))
-    tabs = [...tabs.slice(0, VISIBLE_TABS - 1), selected];
-  const overflow = views.filter((f) => !tabs.includes(f));
+  const { tabs, overflow } = splitTabs(views, selected, VISIBLE_TABS);
 
   const actionItems: MenuItem[] = [
     ...(addAction

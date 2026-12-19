@@ -9,7 +9,8 @@ import { Menu } from "../../components/Menu";
 import { SkeletonRows } from "../../components/Skeleton";
 import { Table } from "../../components/Table";
 import { ChevronDown, CornerDownLeft, Search, Table2, X } from "../../components/icons";
-import { type TableEntry, useTableCount, useTables, useTableSchema } from "../../hooks/useTables";
+import { useTableCount, useTables, useTableSchema } from "../../hooks/useTables";
+import type { TableEntry } from "../../utils/tableEntries";
 import { TableRows } from "./TableRows";
 import styles from "./TablesSection.module.css";
 
