@@ -40,6 +40,14 @@
   font-weight: var(--weight-medium);
 }
 
-.steps a:hover {
-  color: var(--color-primary-hover);
+@media (hover: hover) {
+  .steps a:hover {
+    color: var(--color-primary-hover);
+  }
+}
+
+@media (hover: none) {
+  .steps a:active {
+    color: var(--color-primary-hover);
+  }
 }

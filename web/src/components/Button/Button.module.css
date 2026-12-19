@@ -47,8 +47,10 @@
   color: var(--color-text-on-primary);
 }
 
-.primary:hover:not(:disabled) {
-  background-color: var(--color-primary-hover);
+@media (hover: hover) {
+  .primary:hover:not(:disabled) {
+    background-color: var(--color-primary-hover);
+  }
 }
 
 .primary:active:not(:disabled) {
@@ -61,8 +63,10 @@
   box-shadow: inset 0 0 0 1px var(--color-border);
 }
 
-.secondary:hover:not(:disabled) {
-  background-color: var(--color-surface-hover);
+@media (hover: hover) {
+  .secondary:hover:not(:disabled) {
+    background-color: var(--color-surface-hover);
+  }
 }
 
 .secondary:active:not(:disabled) {
@@ -74,9 +78,11 @@
   color: var(--color-text-secondary);
 }
 
-.ghost:hover:not(:disabled) {
-  background-color: var(--color-surface-hover);
-  color: var(--color-text);
+@media (hover: hover) {
+  .ghost:hover:not(:disabled) {
+    background-color: var(--color-surface-hover);
+    color: var(--color-text);
+  }
 }
 
 .ghost:active:not(:disabled) {
@@ -88,8 +94,16 @@
   color: var(--color-text-on-primary);
 }
 
-.destructive:hover:not(:disabled) {
-  background-color: var(--color-destructive-hover);
+@media (hover: hover) {
+  .destructive:hover:not(:disabled) {
+    background-color: var(--color-destructive-hover);
+  }
+}
+
+@media (hover: none) {
+  .destructive:active:not(:disabled) {
+    background-color: var(--color-destructive-hover);
+  }
 }
 
 /* Loading */

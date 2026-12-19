@@ -17,6 +17,13 @@
   }
 }
 
+@media (hover: none) {
+  .resting:active {
+    border-color: var(--color-border-strong);
+    background-color: var(--color-surface);
+  }
+}
+
 .resting:focus-visible {
   outline: none;
   border-color: var(--color-primary);

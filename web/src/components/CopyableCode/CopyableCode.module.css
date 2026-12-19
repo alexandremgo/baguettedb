@@ -29,13 +29,26 @@
   transition: opacity 150ms ease;
 }
 
-.code:hover::after {
-  opacity: 1;
+@media (hover: hover) {
+  .code:hover::after {
+    opacity: 1;
+  }
+
+  .code:hover {
+    background: var(--color-surface-hover);
+    border-color: var(--color-border-strong);
+  }
 }
 
-.code:hover {
-  background: var(--color-surface-hover);
-  border-color: var(--color-border-strong);
+@media (hover: none) {
+  .code:active::after {
+    opacity: 1;
+  }
+
+  .code:active {
+    background: var(--color-surface-hover);
+    border-color: var(--color-border-strong);
+  }
 }
 
 /* A block keeps its text as it is while copying: the button in its corner says when it has, and the text sits clear
@@ -71,9 +84,18 @@
   cursor: pointer;
 }
 
-.copyButton:hover {
-  color: var(--color-text);
-  border-color: var(--color-border-strong);
+@media (hover: hover) {
+  .copyButton:hover {
+    color: var(--color-text);
+    border-color: var(--color-border-strong);
+  }
+}
+
+@media (hover: none) {
+  .copyButton:active {
+    color: var(--color-text);
+    border-color: var(--color-border-strong);
+  }
 }
 
 .copied {

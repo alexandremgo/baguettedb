@@ -47,8 +47,16 @@
   padding-right: var(--space-1);
 }
 
-.chipButton:hover {
-  color: var(--color-text);
+@media (hover: hover) {
+  .chipButton:hover {
+    color: var(--color-text);
+  }
+}
+
+@media (hover: none) {
+  .chipButton:active {
+    color: var(--color-text);
+  }
 }
 
 .chipLabel {
@@ -85,9 +93,18 @@
   cursor: pointer;
 }
 
-.clear:hover {
-  background: var(--color-surface-hover);
-  color: var(--color-text);
+@media (hover: hover) {
+  .clear:hover {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+}
+
+@media (hover: none) {
+  .clear:active {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+  }
 }
 
 @media (max-width: 768px) {

@@ -159,9 +159,18 @@
   cursor: pointer;
 }
 
-.groupRemove:hover {
-  color: var(--color-destructive);
-  border-color: var(--color-destructive);
+@media (hover: hover) {
+  .groupRemove:hover {
+    color: var(--color-destructive);
+    border-color: var(--color-destructive);
+  }
+}
+
+@media (hover: none) {
+  .groupRemove:active {
+    color: var(--color-destructive);
+    border-color: var(--color-destructive);
+  }
 }
 
 .groupAdd {
@@ -175,8 +184,16 @@
   cursor: pointer;
 }
 
-.groupAdd:hover {
-  background-color: var(--color-surface-hover);
+@media (hover: hover) {
+  .groupAdd:hover {
+    background-color: var(--color-surface-hover);
+  }
+}
+
+@media (hover: none) {
+  .groupAdd:active {
+    background-color: var(--color-surface-hover);
+  }
 }
 
 /* Multiline text param: the Input look, grown into a resizable textarea. */

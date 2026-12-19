@@ -63,9 +63,18 @@ dialog.writingRoom {
   cursor: pointer;
 }
 
-.headerButton:hover:not(:disabled) {
-  background: var(--color-surface-hover);
-  color: var(--color-text);
+@media (hover: hover) {
+  .headerButton:hover:not(:disabled) {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+}
+
+@media (hover: none) {
+  .headerButton:active:not(:disabled) {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+  }
 }
 
 .headerButton:disabled {

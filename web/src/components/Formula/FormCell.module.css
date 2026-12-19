@@ -21,6 +21,13 @@
   }
 }
 
+@media (hover: none) {
+  .cell:active {
+    border-color: var(--color-border-strong);
+    background-color: var(--color-surface);
+  }
+}
+
 .cell:focus-visible {
   outline: none;
   border-color: var(--color-primary);

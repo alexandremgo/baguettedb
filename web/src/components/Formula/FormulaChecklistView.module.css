@@ -24,8 +24,16 @@
   transition: background-color var(--duration-fast);
 }
 
-.row:hover {
-  background-color: var(--color-surface-hover);
+@media (hover: hover) {
+  .row:hover {
+    background-color: var(--color-surface-hover);
+  }
+}
+
+@media (hover: none) {
+  .row:active {
+    background-color: var(--color-surface-hover);
+  }
 }
 
 .row:first-child {
@@ -69,8 +77,16 @@ div.rowMain {
   transition: background-color var(--duration-fast), border-color var(--duration-fast);
 }
 
-.checkbox:hover {
-  border-color: var(--color-primary);
+@media (hover: hover) {
+  .checkbox:hover {
+    border-color: var(--color-primary);
+  }
+}
+
+@media (hover: none) {
+  .checkbox:active {
+    border-color: var(--color-primary);
+  }
 }
 
 /* In flight: the box already shows its new state, so only the cursor says the run is still out. */
@@ -125,9 +141,18 @@ div.rowMain {
   cursor: pointer;
 }
 
-.reorderToggle:hover {
-  color: var(--color-text);
-  background-color: var(--color-surface-hover);
+@media (hover: hover) {
+  .reorderToggle:hover {
+    color: var(--color-text);
+    background-color: var(--color-surface-hover);
+  }
+}
+
+@media (hover: none) {
+  .reorderToggle:active {
+    color: var(--color-text);
+    background-color: var(--color-surface-hover);
+  }
 }
 
 .reorderToggleActive {
@@ -161,8 +186,16 @@ div.rowMain {
   cursor: grabbing;
 }
 
-.dragHandle:hover {
-  color: var(--color-text);
+@media (hover: hover) {
+  .dragHandle:hover {
+    color: var(--color-text);
+  }
+}
+
+@media (hover: none) {
+  .dragHandle:active {
+    color: var(--color-text);
+  }
 }
 
 

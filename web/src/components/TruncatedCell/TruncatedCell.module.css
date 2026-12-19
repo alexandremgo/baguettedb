@@ -12,9 +12,18 @@
   text-underline-offset: 2px;
 }
 
-.interactive .trigger:hover {
-  text-decoration-color: var(--color-primary);
-  color: var(--color-primary);
+@media (hover: hover) {
+  .interactive .trigger:hover {
+    text-decoration-color: var(--color-primary);
+    color: var(--color-primary);
+  }
+}
+
+@media (hover: none) {
+  .interactive .trigger:active {
+    text-decoration-color: var(--color-primary);
+    color: var(--color-primary);
+  }
 }
 
 /* Positioned at viewport coordinates by showAnchoredPopover; inset/margin/padding reset the
@@ -54,10 +63,20 @@
   transition: all 0.15s ease;
 }
 
-.iconBtn:hover {
-  background: var(--color-surface);
-  border-color: var(--color-border);
-  color: var(--color-text);
+@media (hover: hover) {
+  .iconBtn:hover {
+    background: var(--color-surface);
+    border-color: var(--color-border);
+    color: var(--color-text);
+  }
+}
+
+@media (hover: none) {
+  .iconBtn:active {
+    background: var(--color-surface);
+    border-color: var(--color-border);
+    color: var(--color-text);
+  }
 }
 
 .iconBtnActive {

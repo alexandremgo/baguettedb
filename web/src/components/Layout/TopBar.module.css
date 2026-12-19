@@ -19,11 +19,6 @@
   cursor: pointer;
 }
 
-.menuButton:hover {
-  background-color: var(--color-surface-hover);
-  color: var(--color-text);
-}
-
 .logo {
   display: inline-flex;
   align-items: center;
@@ -34,6 +29,25 @@
   text-decoration: none;
 }
 
-.logo:hover {
-  background-color: var(--color-surface-hover);
+/* A touch screen keeps :hover on what was last tapped, so there the look follows the finger with :active. */
+@media (hover: hover) {
+  .menuButton:hover {
+    background-color: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+
+  .logo:hover {
+    background-color: var(--color-surface-hover);
+  }
+}
+
+@media (hover: none) {
+  .menuButton:active {
+    background-color: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+
+  .logo:active {
+    background-color: var(--color-surface-hover);
+  }
 }

@@ -71,9 +71,18 @@
     color var(--duration-fast);
 }
 
-.close:hover {
-  background-color: var(--color-surface-hover);
-  color: var(--color-text);
+@media (hover: hover) {
+  .close:hover {
+    background-color: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+}
+
+@media (hover: none) {
+  .close:active {
+    background-color: var(--color-surface-hover);
+    color: var(--color-text);
+  }
 }
 
 .body {
@@ -183,6 +192,8 @@
   display: flex;
   flex-direction: column;
   overflow-y: auto;
+  /* Scrolling past the panel's end stops there instead of scrolling the page behind. */
+  overscroll-behavior: contain;
   padding: var(--panel-pad-top) var(--panel-pad-x) var(--panel-pad-bottom);
 }
 
@@ -205,7 +216,6 @@
     /* Full screen on a phone: the content keeps clear of the home bar at the bottom. */
     --panel-pad-bottom: max(var(--space-6), env(safe-area-inset-bottom));
   }
-
 }
 
 /* The panel's left edge, that a drag or the arrow keys move. It is a few pixels wide to be easy to grab, and shows as
@@ -236,14 +246,36 @@
   transition: background-color var(--duration-fast);
 }
 
-.resizeHandle:hover::after,
 .resizeHandle:focus-visible::after {
   background: var(--color-primary);
 }
 
-.side:has(> .resizeHandle:hover),
+@media (hover: hover) {
+  .resizeHandle:hover::after {
+    background: var(--color-primary);
+  }
+}
+
+@media (hover: none) {
+  .resizeHandle:active::after {
+    background: var(--color-primary);
+  }
+}
+
 .side:has(> .resizeHandle:focus-visible) {
   border-left-color: var(--color-primary);
+}
+
+@media (hover: hover) {
+  .side:has(> .resizeHandle:hover) {
+    border-left-color: var(--color-primary);
+  }
+}
+
+@media (hover: none) {
+  .side:has(> .resizeHandle:active) {
+    border-left-color: var(--color-primary);
+  }
 }
 
 @media (max-width: 768px) {

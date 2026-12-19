@@ -95,7 +95,16 @@
   cursor: pointer;
 }
 
-.backButton:hover {
-  background: var(--color-surface-hover);
-  color: var(--color-text);
+@media (hover: hover) {
+  .backButton:hover {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+}
+
+@media (hover: none) {
+  .backButton:active {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+  }
 }

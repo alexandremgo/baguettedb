@@ -46,15 +46,28 @@
   transition: opacity var(--duration-fast);
 }
 
-.sidebar:hover .collapseButton,
 .collapseButton:focus-visible {
   opacity: 1;
 }
 
-.collapseButton:hover,
-.rowButton:hover {
-  background-color: var(--color-surface-active);
-  color: var(--color-text);
+@media (hover: hover) {
+  .sidebar:hover .collapseButton {
+    opacity: 1;
+  }
+
+  .collapseButton:hover,
+  .rowButton:hover {
+    background-color: var(--color-surface-active);
+    color: var(--color-text);
+  }
+}
+
+@media (hover: none) {
+  .collapseButton:active,
+  .rowButton:active {
+    background-color: var(--color-surface-active);
+    color: var(--color-text);
+  }
 }
 
 .primaryNav {
@@ -81,13 +94,23 @@
   cursor: pointer;
 }
 
-.navItem:hover {
-  background-color: var(--color-surface-hover);
-  color: var(--color-text);
+@media (hover: hover) {
+  .navItem:hover {
+    background-color: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+}
+
+@media (hover: none) {
+  .navItem:active {
+    background-color: var(--color-surface-hover);
+    color: var(--color-text);
+  }
 }
 
 .navItemActive,
-.navItemActive:hover {
+.navItemActive:hover,
+.navItemActive:active {
   background-color: var(--color-surface-active);
   color: var(--color-text);
   font-weight: var(--weight-semibold);
@@ -154,10 +177,23 @@
   cursor: pointer;
 }
 
-.reorderToggle:hover,
 .reorderToggle[aria-pressed="true"] {
   background-color: var(--color-surface-active);
   color: var(--color-text);
+}
+
+@media (hover: hover) {
+  .reorderToggle:hover {
+    background-color: var(--color-surface-active);
+    color: var(--color-text);
+  }
+}
+
+@media (hover: none) {
+  .reorderToggle:active {
+    background-color: var(--color-surface-active);
+    color: var(--color-text);
+  }
 }
 
 .sortableRow {
@@ -197,8 +233,16 @@
   cursor: grabbing;
 }
 
-.dragHandle:hover {
-  color: var(--color-text);
+@media (hover: hover) {
+  .dragHandle:hover {
+    color: var(--color-text);
+  }
+}
+
+@media (hover: none) {
+  .dragHandle:active {
+    color: var(--color-text);
+  }
 }
 
 .bdbRow {
@@ -207,8 +251,16 @@
   border-radius: var(--radius-md);
 }
 
-.bdbRow:hover {
-  background-color: var(--color-surface-hover);
+@media (hover: hover) {
+  .bdbRow:hover {
+    background-color: var(--color-surface-hover);
+  }
+}
+
+@media (hover: none) {
+  .bdbRow:active {
+    background-color: var(--color-surface-hover);
+  }
 }
 
 .bdbLink {
@@ -217,8 +269,16 @@
   color: var(--color-text);
 }
 
-.bdbLink:hover {
-  background: transparent;
+@media (hover: hover) {
+  .bdbLink:hover {
+    background: transparent;
+  }
+}
+
+@media (hover: none) {
+  .bdbLink:active {
+    background: transparent;
+  }
 }
 
 .sharedMark {
@@ -233,10 +293,15 @@
   opacity: 0;
 }
 
-.bdbRow:hover .rowButton,
 .rowButton:focus-visible,
 .rowButtonOn {
   opacity: 1;
+}
+
+@media (hover: hover) {
+  .bdbRow:hover .rowButton {
+    opacity: 1;
+  }
 }
 
 .showAll {
@@ -252,9 +317,18 @@
   cursor: pointer;
 }
 
-.showAll:hover {
-  background-color: var(--color-surface-hover);
-  color: var(--color-text);
+@media (hover: hover) {
+  .showAll:hover {
+    background-color: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+}
+
+@media (hover: none) {
+  .showAll:active {
+    background-color: var(--color-surface-hover);
+    color: var(--color-text);
+  }
 }
 
 .footer {
@@ -263,6 +337,14 @@
   gap: 1px;
   padding-top: var(--space-2);
   border-top: 1px solid var(--color-border);
+}
+
+/* With no pointer to hover with, as on a tablet, the buttons that show on hover always show. */
+@media (hover: none) {
+  .collapseButton,
+  .rowButton {
+    opacity: 1;
+  }
 }
 
 @media (max-width: 768px) {

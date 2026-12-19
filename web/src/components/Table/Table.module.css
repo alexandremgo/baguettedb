@@ -32,8 +32,16 @@
   border-bottom: none;
 }
 
-.tr:hover {
-  background-color: var(--color-surface-hover);
+@media (hover: hover) {
+  .tr:hover {
+    background-color: var(--color-surface-hover);
+  }
+}
+
+@media (hover: none) {
+  .tr:active {
+    background-color: var(--color-surface-hover);
+  }
 }
 
 /* A row the eye is drawn to: a tint that fades out. */

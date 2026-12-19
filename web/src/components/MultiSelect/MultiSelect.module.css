@@ -77,9 +77,18 @@
   cursor: pointer;
 }
 
-.headerAction:hover {
-  background-color: var(--color-surface-hover);
-  color: var(--color-text);
+@media (hover: hover) {
+  .headerAction:hover {
+    background-color: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+}
+
+@media (hover: none) {
+  .headerAction:active {
+    background-color: var(--color-surface-hover);
+    color: var(--color-text);
+  }
 }
 
 .search {
@@ -113,8 +122,16 @@
   cursor: pointer;
 }
 
-.option:hover {
-  background-color: var(--color-surface-hover);
+@media (hover: hover) {
+  .option:hover {
+    background-color: var(--color-surface-hover);
+  }
+}
+
+@media (hover: none) {
+  .option:active {
+    background-color: var(--color-surface-hover);
+  }
 }
 
 .note {

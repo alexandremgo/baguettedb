@@ -38,8 +38,16 @@
   white-space: nowrap;
 }
 
-.tab:hover {
-  color: var(--color-text);
+@media (hover: hover) {
+  .tab:hover {
+    color: var(--color-text);
+  }
+}
+
+@media (hover: none) {
+  .tab:active {
+    color: var(--color-text);
+  }
 }
 
 .tabActive {

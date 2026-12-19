@@ -29,8 +29,16 @@
   text-decoration: none;
 }
 
-.footerLink:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  .footerLink:hover {
+    text-decoration: underline;
+  }
+}
+
+@media (hover: none) {
+  .footerLink:active {
+    text-decoration: underline;
+  }
 }
 
 .overlay {

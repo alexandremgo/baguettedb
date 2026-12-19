@@ -57,10 +57,23 @@
   cursor: pointer;
 }
 
-.headerButton:hover,
 .headerButtonOn {
   background: var(--color-surface-hover);
   color: var(--color-text);
+}
+
+@media (hover: hover) {
+  .headerButton:hover {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+}
+
+@media (hover: none) {
+  .headerButton:active {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+  }
 }
 
 .shareButton {
@@ -90,9 +103,18 @@
   cursor: pointer;
 }
 
-.backToViews:hover {
-  background: var(--color-surface-hover);
-  color: var(--color-text);
+@media (hover: hover) {
+  .backToViews:hover {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+}
+
+@media (hover: none) {
+  .backToViews:active {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+  }
 }
 
 .ownerAttribution {
@@ -124,9 +146,18 @@
   margin-bottom: var(--space-6);
 }
 
-.addDescription:hover {
-  color: var(--color-text-secondary);
-  text-decoration: underline;
+@media (hover: hover) {
+  .addDescription:hover {
+    color: var(--color-text-secondary);
+    text-decoration: underline;
+  }
+}
+
+@media (hover: none) {
+  .addDescription:active {
+    color: var(--color-text-secondary);
+    text-decoration: underline;
+  }
 }
 
 
@@ -168,9 +199,18 @@
     color var(--duration-fast);
 }
 
-.tableItem:hover {
-  background-color: var(--color-surface-hover);
-  color: var(--color-text);
+@media (hover: hover) {
+  .tableItem:hover {
+    background-color: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+}
+
+@media (hover: none) {
+  .tableItem:active {
+    background-color: var(--color-surface-hover);
+    color: var(--color-text);
+  }
 }
 
 .tableItemActive {
@@ -249,9 +289,18 @@
   cursor: pointer;
 }
 
-.rowFilterClear:hover {
-  background: var(--color-surface-hover);
-  color: var(--color-text);
+@media (hover: hover) {
+  .rowFilterClear:hover {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+}
+
+@media (hover: none) {
+  .rowFilterClear:active {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+  }
 }
 
 .rowFilter::placeholder {

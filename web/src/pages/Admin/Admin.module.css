@@ -21,8 +21,16 @@
   cursor: pointer;
 }
 
-.tab:hover {
-  color: var(--color-text);
+@media (hover: hover) {
+  .tab:hover {
+    color: var(--color-text);
+  }
+}
+
+@media (hover: none) {
+  .tab:active {
+    color: var(--color-text);
+  }
 }
 
 .tabActive {
@@ -98,6 +106,14 @@
   font-size: var(--text-sm);
 }
 
-.table tr:hover td {
-  background: var(--color-surface);
+@media (hover: hover) {
+  .table tr:hover td {
+    background: var(--color-surface);
+  }
+}
+
+@media (hover: none) {
+  .table tr:active td {
+    background: var(--color-surface);
+  }
 }

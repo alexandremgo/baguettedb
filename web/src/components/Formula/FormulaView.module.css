@@ -139,10 +139,23 @@
   cursor: pointer;
 }
 
-.infoToggle:hover,
 .infoToggleActive {
   background: var(--color-surface-hover);
   color: var(--color-text);
+}
+
+@media (hover: hover) {
+  .infoToggle:hover {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+}
+
+@media (hover: none) {
+  .infoToggle:active {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+  }
 }
 
 /* How many filters hold a value — visible while collapsed, so a hidden filter never silently narrows. */

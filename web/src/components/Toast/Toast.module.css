@@ -61,8 +61,16 @@
   transition: background-color var(--duration-fast);
 }
 
-.action:hover {
-  background-color: var(--color-primary-subtle);
+@media (hover: hover) {
+  .action:hover {
+    background-color: var(--color-primary-subtle);
+  }
+}
+
+@media (hover: none) {
+  .action:active {
+    background-color: var(--color-primary-subtle);
+  }
 }
 
 .dismiss {
@@ -78,9 +86,18 @@
     background-color var(--duration-fast);
 }
 
-.dismiss:hover {
-  background-color: var(--color-surface-hover);
-  color: var(--color-text);
+@media (hover: hover) {
+  .dismiss:hover {
+    background-color: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+}
+
+@media (hover: none) {
+  .dismiss:active {
+    background-color: var(--color-surface-hover);
+    color: var(--color-text);
+  }
 }
 
 /* On a phone the toasts run the width of the screen, clear of its bottom edge. */

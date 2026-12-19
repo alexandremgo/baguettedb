@@ -54,7 +54,13 @@
             white-space: nowrap;
             transition: background-color 150ms ease;
         }
-        .copy-btn:hover { background: var(--color-surface-hover); }
+        @media (hover: hover) {
+            .copy-btn:hover { background: var(--color-surface-hover); }
+        }
+
+        @media (hover: none) {
+            .copy-btn:active { background: var(--color-surface-hover); }
+        }
         .copy-btn.copied {
             background: var(--color-primary);
             color: var(--color-text-on-primary);

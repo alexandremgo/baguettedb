@@ -73,17 +73,27 @@
   transition: opacity var(--duration-fast), background var(--duration-fast);
 }
 
-.laneHeaderRow:hover .laneAdd,
 .laneAdd:focus-visible {
   opacity: 1;
 }
 
-.laneAdd:hover {
-  background: var(--color-surface-active);
-  color: var(--color-text);
+@media (hover: hover) {
+  .laneHeaderRow:hover .laneAdd {
+    opacity: 1;
+  }
+
+  .laneAdd:hover {
+    background: var(--color-surface-active);
+    color: var(--color-text);
+  }
 }
 
 @media (hover: none) {
+  .laneAdd:active {
+    background: var(--color-surface-active);
+    color: var(--color-text);
+  }
+
   .laneAdd {
     opacity: 1;
   }
@@ -172,9 +182,18 @@
   -webkit-touch-callout: none;
 }
 
-.card:hover {
-  border-color: var(--color-border-strong);
-  box-shadow: var(--shadow-md);
+@media (hover: hover) {
+  .card:hover {
+    border-color: var(--color-border-strong);
+    box-shadow: var(--shadow-md);
+  }
+}
+
+@media (hover: none) {
+  .card:active {
+    border-color: var(--color-border-strong);
+    box-shadow: var(--shadow-md);
+  }
 }
 
 .cardDragging {

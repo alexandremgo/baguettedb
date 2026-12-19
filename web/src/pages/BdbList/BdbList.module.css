@@ -50,9 +50,18 @@
   transition: border-color var(--duration-fast), box-shadow var(--duration-fast);
 }
 
-.recentCard:hover {
-  border-color: var(--color-border-strong);
-  box-shadow: var(--shadow-sm);
+@media (hover: hover) {
+  .recentCard:hover {
+    border-color: var(--color-border-strong);
+    box-shadow: var(--shadow-sm);
+  }
+}
+
+@media (hover: none) {
+  .recentCard:active {
+    border-color: var(--color-border-strong);
+    box-shadow: var(--shadow-sm);
+  }
 }
 
 .recentBand {
@@ -113,13 +122,23 @@
   cursor: pointer;
 }
 
-.showButton:hover {
-  background: var(--color-surface-hover);
-  color: var(--color-text);
+@media (hover: hover) {
+  .showButton:hover {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+}
+
+@media (hover: none) {
+  .showButton:active {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+  }
 }
 
 .showButtonOn,
-.showButtonOn:hover {
+.showButtonOn:hover,
+.showButtonOn:active {
   background: var(--color-surface-active);
   color: var(--color-text);
   font-weight: var(--weight-semibold);

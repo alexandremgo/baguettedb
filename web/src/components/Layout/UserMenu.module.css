@@ -23,8 +23,16 @@
   transition: background-color var(--duration-fast);
 }
 
-.trigger:hover {
-  background-color: var(--color-surface-hover);
+@media (hover: hover) {
+  .trigger:hover {
+    background-color: var(--color-surface-hover);
+  }
+}
+
+@media (hover: none) {
+  .trigger:active {
+    background-color: var(--color-surface-hover);
+  }
 }
 
 /* Keeps the mark at its size however long the name beside it is. */
@@ -91,8 +99,16 @@
   transition: background-color var(--duration-fast);
 }
 
-.item:hover {
-  background-color: var(--color-surface-hover);
+@media (hover: hover) {
+  .item:hover {
+    background-color: var(--color-surface-hover);
+  }
+}
+
+@media (hover: none) {
+  .item:active {
+    background-color: var(--color-surface-hover);
+  }
 }
 
 .itemIcon {
@@ -109,8 +125,16 @@
   color: var(--color-destructive);
 }
 
-.danger:hover {
-  background-color: var(--color-destructive-subtle);
+@media (hover: hover) {
+  .danger:hover {
+    background-color: var(--color-destructive-subtle);
+  }
+}
+
+@media (hover: none) {
+  .danger:active {
+    background-color: var(--color-destructive-subtle);
+  }
 }
 
 @media (max-width: 768px) {

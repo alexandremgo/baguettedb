@@ -53,9 +53,18 @@
   cursor: pointer;
 }
 
-.moreChip:hover {
-  background-color: var(--color-surface-active);
-  color: var(--color-text);
+@media (hover: hover) {
+  .moreChip:hover {
+    background-color: var(--color-surface-active);
+    color: var(--color-text);
+  }
+}
+
+@media (hover: none) {
+  .moreChip:active {
+    background-color: var(--color-surface-active);
+    color: var(--color-text);
+  }
 }
 
 /* Positioned at viewport coordinates by showAnchoredPopover; inset/margin reset the [popover] UA

@@ -100,8 +100,16 @@
   cursor: pointer;
 }
 
-.removeFormula:hover {
-  color: var(--color-destructive);
+@media (hover: hover) {
+  .removeFormula:hover {
+    color: var(--color-destructive);
+  }
+}
+
+@media (hover: none) {
+  .removeFormula:active {
+    color: var(--color-destructive);
+  }
 }
 
 .field {
