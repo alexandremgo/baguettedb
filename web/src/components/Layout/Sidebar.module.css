@@ -135,6 +135,13 @@
   color: var(--color-text-secondary);
 }
 
+/* A touch screen has no keys to press. */
+@media (hover: none) {
+  .shortcut {
+    display: none;
+  }
+}
+
 .navArea {
   flex: 1;
   min-height: 0;

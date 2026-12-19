@@ -26,13 +26,15 @@ const SHORT_LIST_LENGTH = 5;
 
 interface SidebarProps {
   open: boolean;
+  /** Out of the screen, as a drawer not open yet: nothing in it can be reached, by a screen reader either. */
+  outOfReach: boolean;
   collapsed: boolean;
   onNavigate: () => void;
   onCollapse: () => void;
   onSearch: () => void;
 }
 
-export function Sidebar({ open, collapsed, onNavigate, onCollapse, onSearch }: SidebarProps) {
+export function Sidebar({ open, outOfReach, collapsed, onNavigate, onCollapse, onSearch }: SidebarProps) {
   const { data: bdbs = [] } = useBdbs();
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -56,6 +58,7 @@ export function Sidebar({ open, collapsed, onNavigate, onCollapse, onSearch }: S
     <aside
       className={[styles.sidebar, open ? styles.sidebarOpen : "", collapsed ? styles.collapsed : ""].join(" ")}
       aria-label="Main"
+      inert={outOfReach}
     >
       <div className={styles.header}>
         <UserMenu />

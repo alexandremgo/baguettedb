@@ -28,7 +28,7 @@
   }
 }
 
-.display:focus-visible {
+:where(html:not([data-touch])) .display:focus-visible {
   outline: none;
   border-color: var(--color-primary);
   box-shadow: var(--ring);

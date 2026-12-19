@@ -18,7 +18,7 @@
 dialog.writingRoom {
   --md-editor-min-height: 8rem;
   /* The editor's toolbar sticks right under the panel's title, over the body's padding. */
-  --md-toolbar-top: calc(var(--panel-pad-top, 0px) * -1);
+  --md-toolbar-top: calc(var(--panel-pad-top, 0px) * -1 - 1px);
 }
 
 @media (max-width: 640px) {

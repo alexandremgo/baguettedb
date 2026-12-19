@@ -68,12 +68,16 @@
   cursor: pointer;
 }
 
-.clickable:focus-visible {
+:where(html:not([data-touch])) .clickable:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: -2px;
 }
 
+/* Under the header rather than in a row: centred in what shows of a table wider than the screen, and staying there as
+   the header scrolls sideways. */
 .empty {
+  position: sticky;
+  left: 0;
   padding: var(--space-8) var(--space-3);
   text-align: center;
   color: var(--color-text-tertiary);

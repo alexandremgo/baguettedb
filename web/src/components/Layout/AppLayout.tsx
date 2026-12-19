@@ -54,6 +54,7 @@ export function AppLayout() {
       {drawerOpen && <div className={styles.overlay} onClick={closeDrawer} />}
       <Sidebar
         open={drawerOpen}
+        outOfReach={phone && !drawerOpen}
         collapsed={collapsed}
         onNavigate={closeDrawer}
         onCollapse={toggleSidebar}

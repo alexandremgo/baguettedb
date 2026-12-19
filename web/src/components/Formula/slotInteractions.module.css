@@ -34,7 +34,8 @@
 .dialogFormFill .dialogActions {
   order: -1;
   position: sticky;
-  top: calc(var(--panel-pad-top, var(--space-6)) * -1);
+  /* 1px past the edge: the screen rounds the two apart otherwise, and a hairline of the text behind shows. */
+  top: calc(var(--panel-pad-top, var(--space-6)) * -1 - 1px);
   z-index: 1;
   margin: calc(var(--panel-pad-top, var(--space-6)) * -1) calc(var(--panel-pad-x, var(--space-6)) * -1) var(--space-4);
   padding: var(--space-3) var(--panel-pad-x, var(--space-6));
@@ -45,7 +46,7 @@
 /* A markdown editor's toolbar sticks under the buttons' bar: its padding, a small button and its border, counted from
    inside the panel's own padding. */
 .dialogFormFill {
-  --md-toolbar-top: calc(var(--space-3) * 2 + 32px + 1px - var(--panel-pad-top, 0px));
+  --md-toolbar-top: calc(var(--space-3) * 2 + 32px - var(--panel-pad-top, 0px));
 }
 
 .unsavedText {

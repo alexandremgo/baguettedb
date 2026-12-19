@@ -60,7 +60,7 @@
   transition: box-shadow var(--duration-fast), border-color var(--duration-fast);
 }
 
-.cardButton:focus-visible .card {
+:where(html:not([data-touch])) .cardButton:focus-visible .card {
   border-color: var(--color-border-strong);
   box-shadow: var(--shadow-md);
 }

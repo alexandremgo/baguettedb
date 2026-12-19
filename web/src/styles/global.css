@@ -24,6 +24,12 @@ html {
 
 :focus-visible {
   outline: none;
+}
+
+/* The ring around what has the focus, for a keyboard: data-touch is there while a finger drives the page. A field keeps
+   its ring either way, to say where the typing goes. */
+:where(html:not([data-touch])) :focus-visible,
+:where(input, textarea, select):focus-visible {
   box-shadow: var(--ring);
 }
 

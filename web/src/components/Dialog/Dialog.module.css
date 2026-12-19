@@ -1,6 +1,9 @@
 .dialog {
   max-width: 640px;
   width: 92vw;
+  /* Centred in the window, or in what a phone's keyboard leaves of it. */
+  inset-block: var(--visible-top, 0) var(--hidden-below, 0);
+  max-height: calc(var(--visible-height, 100dvh) - 2 * var(--space-4));
   margin: auto;
   /* The edge marks the dialog off from the dimmed page, which the shadow alone barely does in the dark theme. */
   border: 1px solid var(--color-border);
@@ -152,7 +155,7 @@
   max-width: none;
   height: 100dvh;
   max-height: none;
-  margin: var(--visible-top, 0) 0 0 auto;
+  margin: 0 0 0 auto;
   border-width: 0 0 0 1px;
   border-radius: 0;
 }
@@ -292,7 +295,8 @@
 .panelBar {
   order: -1;
   position: sticky;
-  top: calc(var(--panel-pad-top, var(--space-5)) * -1);
+  /* 1px past the edge: the screen rounds the two apart otherwise, and a hairline of the text behind shows. */
+  top: calc(var(--panel-pad-top, var(--space-5)) * -1 - 1px);
   z-index: 1;
   display: flex;
   flex-wrap: wrap;

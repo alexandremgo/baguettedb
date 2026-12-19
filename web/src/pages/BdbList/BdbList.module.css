@@ -290,7 +290,8 @@
 
 @media (max-width: 768px) {
   .page {
-    padding: var(--space-4) var(--space-4) var(--space-8);
+    /* The layout has its own margin at the sides. */
+    padding: var(--space-4) 0 var(--space-8);
     gap: var(--space-6);
   }
 

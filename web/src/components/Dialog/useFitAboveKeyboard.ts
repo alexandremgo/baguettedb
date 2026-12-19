@@ -4,10 +4,10 @@ import { type RefObject, useEffect } from "react";
 const KEYBOARD_MIN_HEIGHT = 120;
 
 /**
- * Keeps a full-height panel in the part of the screen a phone's keyboard leaves free. The browser draws its keyboard
- * over the page and slides the page up under it: a panel as tall as the screen then has its top out of sight and its
- * end behind the keyboard, where no scrolling reaches it. While the keyboard is up, this sets the panel's place in
- * --visible-top and --visible-height; once it is gone, the page behind is put back where it was.
+ * Keeps a dialog in the part of the screen a phone's keyboard leaves free. The browser draws its keyboard over the page
+ * and slides the page up under it: a panel as tall as the screen then has its top out of sight and its end behind the
+ * keyboard, where no scrolling reaches it. While the keyboard is up, this sets the free part on the dialog, in
+ * --visible-top, --visible-height and --hidden-below; once it is gone, the page behind is put back where it was.
  */
 export function useFitAboveKeyboard(panelRef: RefObject<HTMLElement | null>, active: boolean) {
   useEffect(() => {
@@ -16,6 +16,11 @@ export function useFitAboveKeyboard(panelRef: RefObject<HTMLElement | null>, act
     if (!active || !viewport || !panel) return;
     const pageTop = window.scrollY;
     let fitted = false;
+
+    /** Gives the dialog its usual place and size back. */
+    function clear() {
+      for (const name of ["--visible-top", "--visible-height", "--hidden-below"]) panel?.style.removeProperty(name);
+    }
 
     /** Sizes the panel to what is in sight while the keyboard is up, and gives it its full height back once it is
      *  gone. */
@@ -27,14 +32,14 @@ export function useFitAboveKeyboard(panelRef: RefObject<HTMLElement | null>, act
         fitted = true;
         panel.style.setProperty("--visible-top", `${viewport.offsetTop}px`);
         panel.style.setProperty("--visible-height", `${viewport.height}px`);
+        panel.style.setProperty("--hidden-below", `${hidden - viewport.offsetTop}px`);
         // What is in sight now fits: the slid page goes back, as the panel is not drawn past the slid page's end.
         if (viewport.offsetTop > 0 || window.scrollY !== pageTop) window.scrollTo(0, pageTop);
         return;
       }
       if (!fitted) return;
       fitted = false;
-      panel.style.removeProperty("--visible-top");
-      panel.style.removeProperty("--visible-height");
+      clear();
       window.scrollTo(0, pageTop);
     }
 
@@ -57,8 +62,7 @@ export function useFitAboveKeyboard(panelRef: RefObject<HTMLElement | null>, act
     return () => {
       viewport.removeEventListener("resize", handleResize);
       viewport.removeEventListener("scroll", fit);
-      panel.style.removeProperty("--visible-top");
-      panel.style.removeProperty("--visible-height");
+      clear();
       if (fitted) window.scrollTo(0, pageTop);
     };
   }, [panelRef, active]);

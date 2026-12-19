@@ -97,7 +97,7 @@ export function Dialog({
     if (open && dialogRef.current) return registerOpenDialog(dialogRef.current);
   }, [open]);
 
-  useFitAboveKeyboard(dialogRef, open && side === true);
+  useFitAboveKeyboard(dialogRef, open);
 
   return (
     <dialog
