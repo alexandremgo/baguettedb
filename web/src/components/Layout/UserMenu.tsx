@@ -10,9 +10,6 @@ import { BaguetteLogo } from "../BaguetteLogo";
 import { ChevronDown, LogOut, Moon, Settings, ShieldCheck, Sun, type LucideIcon } from "../icons";
 import styles from "./UserMenu.module.css";
 
-/** A menu entry: an extension's, or a built-in one, which also carries an icon. */
-type MenuEntry = ExtUserMenuItem & { icon?: LucideIcon };
-
 export function UserMenu() {
   const { user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
@@ -36,7 +33,7 @@ export function UserMenu() {
   const isAdmin = user.roles?.includes("admin") ?? false;
 
   // Built-in items live at the bottom; plugin items are prepended.
-  const builtInItems: MenuEntry[] = [
+  const builtInItems: ExtUserMenuItem[] = [
     ...(isAdmin ? [{ type: "link" as const, to: "/admin", label: "Admin", icon: ShieldCheck }] : []),
     { type: "link", to: "/settings", label: "Settings", icon: Settings },
     {
@@ -49,7 +46,7 @@ export function UserMenu() {
     { type: "action", label: "Sign out", onClick: logout, variant: "danger", icon: LogOut },
   ];
 
-  const items: MenuEntry[] = [...extPlugin.userMenuItems, ...builtInItems];
+  const items: ExtUserMenuItem[] = [...extPlugin.userMenuItems, ...builtInItems];
 
   const fullName =
     user.first_name || user.last_name
@@ -85,7 +82,7 @@ export function UserMenu() {
 }
 
 interface UserMenuEntryProps {
-  item: MenuEntry;
+  item: ExtUserMenuItem;
   onNavigate: () => void;
 }
 
@@ -127,7 +124,7 @@ function UserMenuEntry({ item, onNavigate }: UserMenuEntryProps) {
   }
 }
 
-/** Draws an entry's icon, or keeps its room empty for an extension's entry, so every label starts at the same place. */
+/** Draws an entry's icon, or keeps its room empty when it has none, so every label starts at the same place. */
 function EntryIcon({ icon: Icon }: { icon?: LucideIcon }) {
   return Icon ? <Icon size={16} aria-hidden="true" className={styles.itemIcon} /> : <span className={styles.itemIcon} />;
 }

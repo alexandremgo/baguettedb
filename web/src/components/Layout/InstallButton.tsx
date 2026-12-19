@@ -1,3 +1,4 @@
+import { Download } from "../icons";
 import { useToast } from "../Toast";
 import { triggerInstall, installInstructions } from "./installPrompt";
 
@@ -34,6 +35,7 @@ export function InstallButton({ className, onSelect }: InstallButtonProps) {
 
   return (
     <button type="button" className={className} onClick={() => void handleClick()}>
+      <Download size={16} aria-hidden="true" />
       Install app
     </button>
   );

@@ -7,6 +7,7 @@
 
 import type { ReactNode } from "react";
 import type { RouteObject } from "react-router-dom";
+import { BookOpen, type LucideIcon } from "./components/icons";
 import { SetupGuidePage } from "./pages/Setup/SetupGuidePage";
 
 export interface ExtNavItem {
@@ -14,6 +15,8 @@ export interface ExtNavItem {
   to: string;
   /** Display label. */
   label: string;
+  /** Icon before the label; without one, the label still lines up with the others. */
+  icon?: LucideIcon;
 }
 
 /** Describes one link rendered in the app footer (e.g. a legal page). */
@@ -24,12 +27,14 @@ export interface ExtFooterLink {
   label: string;
 }
 
-/** Describes one entry in the account menu at the top of the sidebar. */
+/** Describes one entry in the account menu at the top of the sidebar. A link or an action without an icon keeps the
+ *  icon's room empty, so its label lines up with the others. */
 export type ExtUserMenuItem =
-  | { type: "link"; to: string; label: string }
+  | { type: "link"; to: string; label: string; icon?: LucideIcon }
   | {
       type: "action";
       label: string;
+      icon?: LucideIcon;
       onClick: () => void;
       variant?: "default" | "danger";
     }
@@ -95,7 +100,7 @@ export const extPlugin: ExtPlugin = {
     { path: "/setup", element: <SetupGuidePage /> },
   ],
   navItems: [
-    { to: "/setup", label: "Setup Guide" },
+    { to: "/setup", label: "Setup Guide", icon: BookOpen },
   ],
   userMenuItems: [],
 };

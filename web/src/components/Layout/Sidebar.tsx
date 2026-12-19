@@ -154,19 +154,20 @@ export function Sidebar({ open, outOfReach, collapsed, onNavigate, onCollapse, o
           <Plus size={16} aria-hidden="true" />
           <span className={styles.navItemName}>New bdb</span>
         </button>
-        {extPlugin.navItems.map((item) => (
+        {extPlugin.navItems.map(({ to, label, icon: Icon }) => (
           <NavLink
-            key={item.to}
-            to={item.to}
+            key={to}
+            to={to}
             className={({ isActive }) =>
-              [styles.navItem, styles.navItemNoIcon, isActive ? styles.navItemActive : ""].join(" ")
+              [styles.navItem, Icon ? "" : styles.navItemNoIcon, isActive ? styles.navItemActive : ""].join(" ")
             }
             onClick={onNavigate}
           >
-            <span className={styles.navItemName}>{item.label}</span>
+            {Icon && <Icon size={16} aria-hidden="true" />}
+            <span className={styles.navItemName}>{label}</span>
           </NavLink>
         ))}
-        {extPlugin.navItems.length > 0 && <InstallButton className={`${styles.navItem} ${styles.navItemNoIcon}`} onSelect={onNavigate} />}
+        {extPlugin.navItems.length > 0 && <InstallButton className={styles.navItem} onSelect={onNavigate} />}
         <NavLink
           to="/settings"
           className={({ isActive }) => [styles.navItem, isActive ? styles.navItemActive : ""].join(" ")}
