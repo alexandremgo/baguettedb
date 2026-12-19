@@ -1,0 +1,289 @@
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.kind {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.heading {
+  display: flex;
+  min-width: 0;
+  margin: var(--space-1) 0;
+}
+
+/* The name starts where the lines above and below it start: the button's padding sits outside. */
+.picker {
+  min-width: 0;
+  margin-left: calc(var(--space-3) * -1);
+}
+
+.name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
+  color: var(--color-text);
+}
+
+.nameText {
+  max-width: min(32rem, calc(100vw - 7rem));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tableItem {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.tableItemOpen {
+  font-weight: var(--weight-semibold);
+}
+
+/* What an entry is when it is not a table, after its name. */
+.itemKind {
+  margin-left: var(--space-2);
+  color: var(--color-text-tertiary);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-normal);
+}
+
+.size {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.bar {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.tabs {
+  flex: 1;
+  display: flex;
+  gap: 2px;
+}
+
+.tab {
+  padding: var(--space-2);
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+@media (hover: hover) {
+  .tab:hover {
+    color: var(--color-text);
+  }
+}
+
+@media (hover: none) {
+  .tab:active {
+    color: var(--color-text);
+  }
+}
+
+.tabActive {
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+  border-bottom-color: var(--color-text);
+}
+
+/* The button and the field it unfolds into are as tall, so the bar keeps its height. */
+.searchButton,
+.search {
+  height: 32px;
+  margin-bottom: var(--space-1);
+}
+
+.searchButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  border-radius: var(--radius-md);
+  color: var(--color-text-secondary);
+}
+
+@media (hover: hover) {
+  .searchButton:hover,
+  .searchAction:hover {
+    background-color: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+}
+
+@media (hover: none) {
+  .searchButton:active,
+  .searchAction:active {
+    background-color: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  width: min(16rem, 55vw);
+  padding: 0 var(--space-1) 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+}
+
+.search:focus-within {
+  border-color: var(--color-primary);
+  box-shadow: var(--ring);
+}
+
+.searchIcon {
+  flex: none;
+  color: var(--color-text-tertiary);
+}
+
+.searchInput {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: none;
+  font-size: var(--text-sm);
+}
+
+.searchInput:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.searchInput::placeholder {
+  color: var(--color-text-tertiary);
+}
+
+/* The field has a button of its own to clear and close it. */
+.searchInput::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.searchAction {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-md);
+  color: var(--color-text-secondary);
+}
+
+/* A grid of cells with lines between them, scrolling under its own header rather than with the page. */
+.grid {
+  max-height: 65vh;
+  overflow: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+}
+
+.grid th,
+.grid td {
+  white-space: nowrap;
+}
+
+.grid th:not(:last-child),
+.grid td:not(:last-child) {
+  border-right: 1px solid var(--color-border);
+}
+
+.grid th {
+  background-color: var(--color-surface-secondary);
+}
+
+.columnName {
+  color: var(--color-text);
+  font-size: var(--text-xs);
+}
+
+.headerType {
+  color: var(--color-text-tertiary);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-normal);
+}
+
+.type {
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.number {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.null {
+  color: var(--color-text-tertiary);
+  font-style: italic;
+}
+
+.constraints {
+  display: inline-flex;
+  gap: var(--space-1);
+}
+
+.link {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-text);
+  text-decoration: underline;
+  text-decoration-color: var(--color-border-strong);
+  text-underline-offset: 3px;
+}
+
+@media (hover: hover) {
+  .link:hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+@media (hover: none) {
+  .link:active {
+    text-decoration-color: currentColor;
+  }
+}
+
+/* The rows of the search before, while those of the new one load. */
+.stale {
+  opacity: 0.6;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 32px;
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.error {
+  color: var(--color-destructive);
+  font-size: var(--text-sm);
+}

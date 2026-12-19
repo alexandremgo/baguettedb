@@ -18,6 +18,7 @@ export {
   CircleAlert,
   Columns3,
   Copy,
+  CornerDownLeft,
   Ellipsis,
   GripVertical,
   History,

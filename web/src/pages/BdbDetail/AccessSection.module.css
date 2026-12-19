@@ -1,0 +1,99 @@
+.sectionTitle {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  margin-bottom: var(--space-3);
+}
+
+/* Member column */
+
+.memberName {
+  display: block;
+  font-weight: var(--weight-medium);
+  font-size: var(--text-sm);
+}
+
+.memberEmail {
+  display: block;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.userId {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+/* Section header with action button */
+
+.sectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-3);
+}
+
+.sectionHeader .sectionTitle {
+  margin-bottom: 0;
+}
+
+/* Role select in members table */
+
+.roleSelect {
+  min-width: 100px;
+}
+
+/* Invite form dialog */
+
+.inviteForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.inviteResult {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.inviteResultLabel {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.inviteLinkRow {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.inviteLinkInput {
+  flex: 1;
+  padding: var(--space-2);
+  font-size: var(--text-sm);
+  font-family: var(--font-mono);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+/* Invites table — overflow visible so TruncatedCell popovers are not clipped */
+
+.invitesTable {
+  overflow: visible;
+}
+
+/* Invites table */
+
+.inviteLink {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.expiration {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
