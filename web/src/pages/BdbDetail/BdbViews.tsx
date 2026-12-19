@@ -236,35 +236,37 @@ export function BdbViews({
                 </button>
               );
             })}
-            {overflow.length > 0 && (
-              <span className={styles.moreWrap}>
-                <Menu
-                  aria-label="More views"
-                  label={
-                    <span className={styles.more}>
-                      More <ChevronDown size={14} aria-hidden="true" />
-                    </span>
-                  }
-                  items={overflow.map((view) => ({
-                    label: <ViewName view={view} />,
-                    onSelect: () => onSelectView(view.id),
-                  }))}
-                />
-              </span>
-            )}
           </div>
         )}
+        {!phone && overflow.length > 0 && (
+          <span className={styles.moreWrap}>
+            <Menu
+              aria-label="More views"
+              label={
+                <span className={styles.more}>
+                  More <ChevronDown size={14} aria-hidden="true" />
+                </span>
+              }
+              items={overflow.map((view) => ({
+                label: <ViewName view={view} />,
+                onSelect: () => onSelectView(view.id),
+              }))}
+            />
+          </span>
+        )}
         {actionItems.length > 0 && (
-          <Menu
-            aria-label="Actions"
-            label={
-              <span className={styles.actionsLabel}>
-                <Zap size={15} aria-hidden="true" />
-                <span className={styles.actionsText}>Actions</span>
-              </span>
-            }
-            items={actionItems}
-          />
+          <div className={styles.actions}>
+            <Menu
+              aria-label="Actions"
+              label={
+                <span className={styles.actionsLabel}>
+                  <Zap size={15} aria-hidden="true" />
+                  <span className={styles.actionsText}>Actions</span>
+                </span>
+              }
+              items={actionItems}
+            />
+          </div>
         )}
       </div>
 
