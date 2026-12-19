@@ -133,8 +133,13 @@
 }
 
 .blankLink {
+  padding: 0;
+  border: none;
+  background: none;
   color: var(--color-primary);
+  font: inherit;
   font-weight: var(--weight-medium);
+  cursor: pointer;
 }
 
 .dialogForm {

@@ -7,7 +7,6 @@ import { SignIn } from "./pages/SignIn/SignIn";
 import { InviteAccept } from "./pages/InviteAccept/InviteAccept";
 import { Admin } from "./pages/Admin/Admin";
 import { BdbList } from "./pages/BdbList/BdbList";
-import { BdbCreate } from "./pages/BdbCreate/BdbCreate";
 import { BdbNew } from "./pages/BdbNew/BdbNew";
 import { BdbDetail } from "./pages/BdbDetail/BdbDetail";
 import { Settings } from "./pages/Settings/Settings";
@@ -44,7 +43,6 @@ export function AppRoutes() {
         <Route element={<AppLayout />}>
           <Route path="/bdbs" element={<BdbList />} />
           <Route path="/bdbs/new" element={<BdbNew />} />
-          <Route path="/bdbs/new/blank" element={<BdbCreate />} />
           <Route path="/bdbs/:id" element={<BdbDetail />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/admin" element={<Admin />} />

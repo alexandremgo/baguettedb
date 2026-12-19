@@ -1,4 +1,4 @@
-/** The "+ new bdb" page: the starter gallery, with "start blank" as the secondary path. */
+/** The "New bdb" page: the starter gallery, which also starts a blank bdb. */
 
 import { StarterGallery } from "../../components/StarterGallery";
 

@@ -53,7 +53,7 @@ func get(h http.Handler, method, target string) *httptest.ResponseRecorder {
 func TestServeHTTP_AppShellForClientRoutes(t *testing.T) {
 	h := newTestHandler(t, bundle())
 
-	for _, target := range []string{"/", "/bdbs/123", "/bdbs/new/blank", "/settings"} {
+	for _, target := range []string{"/", "/bdbs/123", "/bdbs/new", "/settings"} {
 		rec := get(h, http.MethodGet, target)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("%s: status = %d, want 200", target, rec.Code)

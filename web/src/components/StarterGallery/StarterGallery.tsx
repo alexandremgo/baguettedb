@@ -1,7 +1,8 @@
-/** Starter gallery — pick a curated starter to create a ready-to-use bdb, or start blank. */
+/** Starter gallery: pick a curated starter to create a ready-to-use bdb, or start blank. Both open the same short form
+ *  in a side panel, over the gallery. */
 
-import { type SubmitEvent, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { type SubmitEvent, useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import type { Starter } from "../../api/starters";
 import { Button } from "../Button";
 import { Card } from "../Card";
@@ -9,7 +10,7 @@ import { Dialog, PanelBar } from "../Dialog";
 import { Input } from "../Input";
 import { Skeleton } from "../Skeleton";
 import { useToast } from "../Toast";
-import { useCreateBdbFromStarter } from "../../hooks/useBdbMutations";
+import { useCreateBdb, useCreateBdbFromStarter } from "../../hooks/useBdbMutations";
 import { useStarters } from "../../hooks/useStarters";
 import styles from "./StarterGallery.module.css";
 
@@ -27,27 +28,36 @@ export function StarterGallery({
   const navigate = useNavigate();
   const { toast } = useToast();
   const { data: starters = [], isLoading } = useStarters();
+  const createBlank = useCreateBdb();
   const createFromStarter = useCreateBdbFromStarter();
-  const [selected, setSelected] = useState<Starter | null>(null);
+  // What the open panel creates a bdb from: a starter, or "blank". Null when it is closed.
+  const [source, setSource] = useState<Starter | "blank" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
 
-  function openStarter(starter: Starter) {
+  const pickedStarter = source === "blank" ? null : source;
+
+  // A blank bdb starts with its name to type. An input's own autoFocus runs before the panel is open, too early.
+  useEffect(() => {
+    if (source === "blank") formRef.current?.querySelector("input")?.focus();
+  }, [source]);
+
+  function openPanel(from: Starter | "blank") {
     setError(null);
-    setSelected(starter);
+    setSource(from);
   }
 
   async function handleCreate(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!selected) return;
+    if (!source) return;
     setError(null);
 
     const form = new FormData(e.currentTarget);
+    const details = { name: form.get("name") as string, description: form.get("description") as string };
     try {
-      const bdb = await createFromStarter.mutateAsync({
-        starter_key: selected.key,
-        name: form.get("name") as string,
-        description: form.get("description") as string,
-      });
+      const bdb = pickedStarter
+        ? await createFromStarter.mutateAsync({ starter_key: pickedStarter.key, ...details })
+        : await createBlank.mutateAsync(details);
       toast("bdb created!", "success");
       navigate(`/bdbs/${bdb.id}`, { replace: true });
     } catch (err) {
@@ -76,9 +86,9 @@ export function StarterGallery({
     <div className={styles.container}>
       <h1 className={styles.title}>{title}</h1>
       <p className={styles.subtitle}>
-        <Link to="/bdbs/new/blank" className={styles.blankLink}>
+        <button type="button" className={styles.blankLink} onClick={() => openPanel("blank")}>
           Start blank
-        </Link>
+        </button>
         , or {subtitle}
       </p>
 
@@ -88,7 +98,7 @@ export function StarterGallery({
             key={starter.key}
             type="button"
             className={styles.cardButton}
-            onClick={() => openStarter(starter)}
+            onClick={() => openPanel(starter)}
           >
             <Card className={styles.card}>
               <div className={styles.cardBody}>
@@ -126,28 +136,40 @@ export function StarterGallery({
       </div>
 
       <Dialog
-        open={selected !== null}
-        onClose={() => setSelected(null)}
-        title={selected ? `Create from ${selected.name}` : undefined}
+        open={source !== null}
+        onClose={() => setSource(null)}
+        title={pickedStarter ? `Create from ${pickedStarter.name}` : source ? "Create a blank bdb" : undefined}
         side
       >
-        {selected && (
+        {source && (
           <PanelBar>
-            <Button size="sm" variant="secondary" type="button" onClick={() => setSelected(null)}>
+            <Button size="sm" variant="secondary" type="button" onClick={() => setSource(null)}>
               Cancel
             </Button>
-            <Button size="sm" type="submit" form="create-from-starter" loading={createFromStarter.isPending}>
+            <Button
+              size="sm"
+              type="submit"
+              form="create-bdb"
+              loading={createBlank.isPending || createFromStarter.isPending}
+            >
               Create
             </Button>
           </PanelBar>
         )}
-        {selected && (
-          <form id="create-from-starter" onSubmit={handleCreate} className={styles.dialogForm}>
-            <Input label="Name" name="name" required defaultValue={selected.name} />
+        {source && (
+          <form ref={formRef} id="create-bdb" onSubmit={handleCreate} className={styles.dialogForm}>
+            <Input
+              label="Name"
+              name="name"
+              required
+              defaultValue={pickedStarter?.name}
+              placeholder="My bdb"
+            />
             <Input
               label="Description"
               name="description"
-              placeholder={selected.description}
+              placeholder={pickedStarter?.description ?? "What is this bdb for?"}
+              hint="Helps you and your AI assistants pick the right bdb later."
             />
             {error && <p className={styles.error}>{error}</p>}
           </form>
