@@ -149,6 +149,7 @@ function TablePicker({
           <Menu
             align="left"
             aria-label={`${name}, pick another table`}
+            title="Pick a table"
             label={
               <span className={styles.name}>
                 <span className={styles.nameText}>{name}</span>

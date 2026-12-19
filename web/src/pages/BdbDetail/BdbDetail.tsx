@@ -162,6 +162,7 @@ export function BdbDetail() {
           </button>
           <Menu
             aria-label="bdb menu"
+            title={bdbTileText(bdb.name).label}
             items={[
               { label: "Tables", onSelect: () => openSection("tables") },
               { label: "Skills", onSelect: () => openSection("skills") },
