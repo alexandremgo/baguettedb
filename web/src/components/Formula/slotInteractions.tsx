@@ -428,7 +428,6 @@ export function useSlotInteractions({
       // A click beside the panel keeps a changed form open, and shakes it.
       holdOnOutsideClick={() => changed}
       title={dialog ? formulaTitle(dialog.action) : ""}
-      className={draft ? styles.longTextDialog : undefined}
       side
       headerStart={
         inPanel && (
@@ -446,7 +445,7 @@ export function useSlotInteractions({
     >
       {dialog && (
         <div
-          // The form fills the panel's height, on a phone too: its buttons sit in a bar at the bottom, and a long
+          // The form fills the panel's height, on a phone too: its buttons sit in a bar at the top, and a long
           // text's editor takes the room the other fields leave.
           className={`${styles.dialogForm} ${styles.dialogFormFill}`}
           onKeyDown={(e) => {

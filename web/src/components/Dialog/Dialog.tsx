@@ -3,6 +3,7 @@
 import { type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useRef } from "react";
 import { openDialogCount, registerOpenDialog } from "./openDialogs";
 import { setSidePanelWidth, toggleSidePanelWidth, useSidePanelWidth } from "./sidePanelWidth";
+import { useFitAboveKeyboard } from "./useFitAboveKeyboard";
 import styles from "./Dialog.module.css";
 
 interface DialogProps {
@@ -95,6 +96,8 @@ export function Dialog({
   useEffect(() => {
     if (open && dialogRef.current) return registerOpenDialog(dialogRef.current);
   }, [open]);
+
+  useFitAboveKeyboard(dialogRef, open && side === true);
 
   return (
     <dialog

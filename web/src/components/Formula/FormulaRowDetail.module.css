@@ -13,11 +13,12 @@
   font-size: var(--text-sm);
 }
 
-/* A record with a long text to edit in place: the editor grows with its text and the dialog scrolls; on a phone, the
-   whole screen. */
+/* A record with a long text to edit in place: a short one opens an editor a few lines tall; on a phone, the whole
+   screen. */
 dialog.writingRoom {
   --md-editor-min-height: 8rem;
-  --md-editor-max-height: none;
+  /* The editor's toolbar sticks right under the panel's title, over the body's padding. */
+  --md-toolbar-top: calc(var(--panel-pad-top, 0px) * -1);
 }
 
 @media (max-width: 640px) {

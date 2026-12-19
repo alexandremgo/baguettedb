@@ -99,6 +99,12 @@ export default function MarkdownEditorImpl({
             ...(initial.id ? { id: initial.id } : {}),
           }),
           openLinkOnModClick,
+          // The text scrolls under the stuck toolbar: the cursor is kept in view below it, not behind it.
+          EditorView.coveredMargins.of((view) => {
+            const toolbar = view.dom.parentElement?.previousElementSibling;
+            if (!toolbar || getComputedStyle(toolbar).position !== "sticky") return null;
+            return { top: toolbar.getBoundingClientRect().bottom, elt: toolbar };
+          }),
           ...(initial.placeholder ? [placeholderExtension(initial.placeholder)] : []),
           livePreview,
           tablePreview,
@@ -124,7 +130,18 @@ export default function MarkdownEditorImpl({
     });
     viewRef.current = view;
     if (initial.autoFocus) view.focus();
+
+    // A phone's keyboard coming up shortens what holds the editor: once it has, the cursor is brought back in view.
+    const viewport = window.visualViewport;
+    function keepCursorInView() {
+      requestAnimationFrame(() => {
+        if (viewRef.current !== view || !view.hasFocus) return;
+        view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main.head, { yMargin: 24 }) });
+      });
+    }
+    viewport?.addEventListener("resize", keepCursorInView);
     return () => {
+      viewport?.removeEventListener("resize", keepCursorInView);
       view.destroy();
       viewRef.current = null;
     };

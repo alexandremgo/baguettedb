@@ -1,5 +1,5 @@
-/* The Input look, grown into an editing surface. Hosts size it through --md-editor-min-height and
-   --md-editor-max-height; past the max the editor scrolls inside its frame. */
+/* The Input look, grown into an editing surface. It is at least --md-editor-min-height tall and grows with its text,
+   what holds it doing the scrolling. Given a --md-editor-max-height, it scrolls inside its frame past that. */
 .editor {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
@@ -21,7 +21,7 @@
 
 .editor :global(.cm-editor) {
   min-height: var(--md-editor-min-height, 12rem);
-  max-height: var(--md-editor-max-height, 60vh);
+  max-height: var(--md-editor-max-height, none);
   background-color: transparent;
   color: var(--color-text);
   font-size: var(--text-sm);
@@ -188,27 +188,23 @@
   }
 }
 
-/* An editor given its height by its container: the frame, the editor inside it and its text area each take the
-   room left to them, and the text scrolls inside. */
-.fill {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-
+/* An editor that takes the room its container has left: the frame, the editor inside it and its text each stretch to
+   it, so a click under a short text lands in it, and grow past it with a long one. */
+.fill,
 .fill .host,
 .fill .loading {
-  flex: 1;
-  min-height: 0;
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
 }
 
-.fill :global(.cm-editor) {
-  flex: 1;
-  min-height: 0;
-  max-height: none;
+.fill :global(.cm-editor),
+.fill :global(.cm-scroller) {
+  flex: 1 0 auto;
+}
+
+.fill :global(.cm-content) {
+  align-self: stretch;
 }
 
 /* A compact form shows its toolbar only while the editor has the focus, which a press on a toolbar button leaves in

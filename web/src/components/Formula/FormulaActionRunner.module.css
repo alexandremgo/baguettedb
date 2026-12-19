@@ -14,6 +14,9 @@
    scrolls. The bar reaches over the panel body's padding, so it runs the panel's width. */
 .runnerInPanel {
   flex: 1 0 auto;
+  /* A markdown editor's toolbar sticks under the bar: its padding, a small button and its border, counted from inside
+     the panel's own padding. */
+  --md-toolbar-top: calc(var(--space-3) * 2 + 32px + 1px - var(--panel-pad-top, 0px));
 }
 
 .runnerInPanel .runBar {

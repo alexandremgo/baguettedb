@@ -21,13 +21,6 @@
   margin-top: var(--space-4);
 }
 
-/* On a screen with room, a long text's editor takes all the height the other fields leave. */
-@media (min-width: 641px) {
-  dialog.longTextDialog {
-    --md-editor-min-height: 0px;
-  }
-}
-
 /* The form of a dialog whose body is a column to fill: it takes the room and hands it to its fields, and is never
    shorter than they need, so a form too tall for the dialog scrolls the body instead of spilling over its buttons. */
 .dialogFormFill {
@@ -49,9 +42,10 @@
   background-color: var(--color-surface);
 }
 
-/* A markdown editor's toolbar sticks under the buttons' bar: its padding, a small button and its border. */
+/* A markdown editor's toolbar sticks under the buttons' bar: its padding, a small button and its border, counted from
+   inside the panel's own padding. */
 .dialogFormFill {
-  --md-toolbar-top: calc(var(--space-3) * 2 + 32px + 1px);
+  --md-toolbar-top: calc(var(--space-3) * 2 + 32px + 1px - var(--panel-pad-top, 0px));
 }
 
 .unsavedText {

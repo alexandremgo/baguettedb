@@ -152,7 +152,7 @@
   max-width: none;
   height: 100dvh;
   max-height: none;
-  margin: 0 0 0 auto;
+  margin: var(--visible-top, 0) 0 0 auto;
   border-width: 0 0 0 1px;
   border-radius: 0;
 }
@@ -175,9 +175,12 @@
   animation: none;
 }
 
+/* With a phone's keyboard up, the content ends where the keyboard starts, the panel still covering the page down to
+   it. */
 .side .content {
   flex: 1;
   min-height: 0;
+  max-height: var(--visible-height, none);
 }
 
 .side .header {
