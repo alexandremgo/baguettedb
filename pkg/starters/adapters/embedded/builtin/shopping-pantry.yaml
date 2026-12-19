@@ -51,6 +51,7 @@ schema:
         quantity REAL,
         unit TEXT,                                        -- free-text, e.g. "g", "cup", "piece"
         store TEXT,                                       -- free-text, e.g. "Green Market"
+        note TEXT,                                        -- about this line only, e.g. "the small ones"
         added_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
         bought_at TEXT,
         -- The pantry batch the checkbox created, so un-checking removes that exact row. Deleting the
@@ -79,11 +80,20 @@ schema:
         quantity REAL,
         unit TEXT,
         expires_at TEXT,                                  -- nullable: most household items have none
+        location TEXT,                                    -- free-text, where it is kept, e.g. "freezer"
         acquired_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
         updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     )
   - CREATE INDEX idx_inventory_item_id ON inventory(item_id)
   - CREATE INDEX idx_inventory_expires_at ON inventory(expires_at) WHERE expires_at IS NOT NULL
+  - |-
+    -- The places to pick a location from: every place a batch is kept in, spelled the way it is written
+    -- most often. It works like store_options.
+    CREATE VIEW location_options AS
+        SELECT location, MAX(n) AS n
+        FROM (SELECT location, COUNT(*) AS n FROM inventory
+              WHERE TRIM(COALESCE(location, '')) <> '' GROUP BY location)
+        GROUP BY location COLLATE NOCASE
   - |-
     -- A whole list dropped as written (a note, a message, a recipe's ingredients), waiting for an
     -- assistant to sort its lines into the shopping list. sorted_at IS NULL until then; the text stays
@@ -113,7 +123,7 @@ formulas:
                                       || COALESCE(' ' || g.unit, ''), '')
                     || COALESCE(' @ ' || g.store, '') AS line,
              CASE WHEN g.bought_at IS NULL THEN 0 ELSE 1 END AS bought,
-             g.quantity, g.unit, g.store, i.name, c.name AS category, i.habit, i.notes
+             g.quantity, g.unit, g.store, g.note, i.name, c.name AS category, i.habit, i.notes
       FROM groceries g
       JOIN items i ON i.id = g.item_id
       LEFT JOIN categories c ON c.id = i.category_id
@@ -156,7 +166,9 @@ formulas:
       mode: checklist
       columns:
         - {column: line, role: title}
+        - {column: note, role: body, label: Line note}
         - {column: bought, role: check}
+        - {column: notes, label: Item notes}
       slots:
         add: add-grocery
         toggle: mark-bought
@@ -174,6 +186,11 @@ formulas:
     sql: |-
       SELECT i.id AS rowid, i.name, c.name AS category, i.habit,
              COALESCE(b.batches, 0) AS batches, b.in_stock, b.next_expiry,
+             (SELECT GROUP_CONCAT(k.location, ', ')
+              FROM (SELECT DISTINCT inv.location FROM inventory inv
+                    WHERE inv.item_id = i.id AND inv.location IS NOT NULL
+                      AND (:location IS NULL OR inv.location = :location COLLATE NOCASE)
+                    ORDER BY inv.location) k) AS locations,
              COALESCE(p.on_list, 0) AS on_list,
              COALESCE(h.times_bought, 0) AS times_bought, h.last_bought, i.notes
       FROM items i
@@ -182,7 +199,10 @@ formulas:
       -- still stock, and in_stock adds up mixed units, so it reads as a total only per unit.
       LEFT JOIN (SELECT item_id, COUNT(*) AS batches, SUM(quantity) AS in_stock,
                         MIN(expires_at) AS next_expiry
-                 FROM inventory GROUP BY item_id) b ON b.item_id = i.id
+                 FROM inventory
+                 -- With a location picked, only the stock kept there counts.
+                 WHERE :location IS NULL OR location = :location COLLATE NOCASE
+                 GROUP BY item_id) b ON b.item_id = i.id
       LEFT JOIN (SELECT item_id, COUNT(*) AS on_list FROM groceries
                  WHERE bought_at IS NULL GROUP BY item_id) p ON p.item_id = i.id
       LEFT JOIN (SELECT item_id, COUNT(*) AS times_bought, MAX(bought_at) AS last_bought
@@ -219,6 +239,14 @@ formulas:
           table: categories
           label_column: name
           value_column: id
+      - name: location
+        type: text
+        source: lookup
+        optional: true
+        lookup:
+          table: location_options
+          label_column: location
+          value_column: location
       - name: query
         type: text
         source: prompt
@@ -296,14 +324,16 @@ formulas:
       SET bought_at = CASE WHEN bought_at IS NULL THEN CURRENT_TIMESTAMP ELSE NULL END
       WHERE id = :rowid;
       -- Un-check: removes exactly the batch this checkbox created — the id recorded in stocked_batch_id,
-      -- not a lookalike match — but only while it still says what the check put there. Given an expiry, or
-      -- partly used, it stays: the un-tap gives the pending line back without discarding a correction.
+      -- not a lookalike match — but only while it still says what the check put there. Given an expiry or a
+      -- location, or partly used, it stays: the un-tap gives the pending line back without discarding a
+      -- correction.
       -- Compared by content rather than by updated_at, because CURRENT_TIMESTAMP counts whole seconds and
       -- an edit made in the same second as the check would be indistinguishable from no edit at all.
       -- IS, not =, so NULLs compare.
       DELETE FROM inventory
       WHERE id = (SELECT stocked_batch_id FROM groceries WHERE id = :rowid AND bought_at IS NULL)
         AND expires_at IS NULL
+        AND location IS NULL
         AND quantity IS (SELECT quantity FROM groceries WHERE id = :rowid)
         AND unit IS (SELECT unit FROM groceries WHERE id = :rowid);
       -- Check: stocks what the line says, with no expiry — set one from the item's batches in the
@@ -388,12 +418,13 @@ formulas:
               habit = COALESCE(:habit, items.habit)
           WHERE (excluded.category_id IS NOT NULL AND excluded.category_id IS NOT items.category_id)
              OR (:habit IS NOT NULL AND :habit IS NOT items.habit);
-      INSERT INTO groceries (item_id, quantity, unit, store)
+      INSERT INTO groceries (item_id, quantity, unit, store, note)
       SELECT i.id, :quantity, NULLIF(TRIM(:unit), ''),
              -- A shop already on file keeps the spelling the picker offers, so typing it in another
              -- case doesn't split the list in two; a genuinely new shop keeps what was typed.
              COALESCE((SELECT s.store FROM store_options s WHERE s.store = TRIM(:store) COLLATE NOCASE),
-                      NULLIF(TRIM(:store), ''))
+                      NULLIF(TRIM(:store), '')),
+             NULLIF(TRIM(:note), '')
       FROM items i WHERE i.name = TRIM(:item)
     params:
       # Inline params render in declaration order: "2 × milk @ Green Market" is the shopping-list
@@ -435,6 +466,12 @@ formulas:
         source: prompt
         optional: true
         hint: e.g. g, cup, piece
+      - name: note
+        type: text
+        source: prompt
+        optional: true
+        multiline: true
+        hint: about this line only, e.g. the small ones
       - name: category
         type: text
         source: lookup
@@ -455,7 +492,7 @@ formulas:
 
   - name: edit-grocery
     label: Edit line
-    description: Updates the selected grocery's quantity, unit, and store.
+    description: Updates the selected grocery's quantity, unit, store and note.
     sql: |-
       UPDATE groceries
       SET quantity = :quantity,
@@ -463,7 +500,8 @@ formulas:
           -- Same canonicalising rule as the quick add: a shop already on file keeps the spelling the
           -- picker offers, a cleared field stores NULL rather than '' so it drops out of the options.
           store = COALESCE((SELECT s.store FROM store_options s WHERE s.store = TRIM(:store) COLLATE NOCASE),
-                           NULLIF(TRIM(:store), ''))
+                           NULLIF(TRIM(:store), '')),
+          note = NULLIF(TRIM(:note), '')
       WHERE id = :rowid
     params:
       - name: rowid
@@ -489,6 +527,12 @@ formulas:
           label_column: store
           value_column: store
           allow_new: true
+      - name: note
+        type: text
+        source: prompt
+        optional: true
+        multiline: true
+        hint: about this line only, e.g. the small ones
     attached_to: pending-groceries
 
   - name: remove-grocery
@@ -516,6 +560,7 @@ formulas:
                                 THEN CAST(CAST(inv.quantity AS INTEGER) AS TEXT)
                                 ELSE CAST(inv.quantity AS TEXT) END)
                           || COALESCE(' ' || inv.unit, '') || ' — ', '')
+                 || COALESCE(inv.location || ' — ', '')
                  || COALESCE('expires ' || inv.expires_at || ' — ', '')
                  || 'added ' || date(inv.acquired_at) AS line
           FROM inventory inv
@@ -641,8 +686,11 @@ formulas:
       INSERT INTO items (name)
       SELECT TRIM(:item) WHERE NULLIF(TRIM(:item), '') IS NOT NULL
       ON CONFLICT(name) DO NOTHING;
-      INSERT INTO inventory (item_id, quantity, unit, expires_at)
-      SELECT i.id, :quantity, NULLIF(TRIM(:unit), ''), :expires_at
+      INSERT INTO inventory (item_id, quantity, unit, expires_at, location)
+      SELECT i.id, :quantity, NULLIF(TRIM(:unit), ''), :expires_at,
+             -- A place already used keeps its spelling: "Freezer" goes to "freezer".
+             COALESCE((SELECT o.location FROM location_options o WHERE o.location = TRIM(:location) COLLATE NOCASE),
+                      NULLIF(TRIM(:location), ''))
       FROM items i WHERE i.name = TRIM(:item)
     params:
       # Creatable picker over the catalog: value_column is the name itself, so picking and typing
@@ -670,12 +718,22 @@ formulas:
         source: prompt
         optional: true
         hint: empty for no expiry
+      - name: location
+        type: text
+        source: lookup
+        optional: true
+        hint: where it is kept, e.g. fridge, freezer, cellar
+        lookup:
+          table: location_options
+          label_column: location
+          value_column: location
+          allow_new: true
     attached_to: pantry
 
   # Row-detail: clicking a pantry row opens that item's batches, each with its own expiry.
   - name: item-batches
     label: Batches
-    description: The selected item's pantry batches, one line per batch with its quantity and expiry date.
+    description: The selected item's pantry batches, one line per batch with its quantity, location and expiry date.
     sql: |-
       -- Every segment of the title is optional except the acquisition date, so each optional piece
       -- carries its own trailing separator and the always-present "added" anchors the line: a batch
@@ -685,9 +743,10 @@ formulas:
                             THEN CAST(CAST(inv.quantity AS INTEGER) AS TEXT)
                             ELSE CAST(inv.quantity AS TEXT) END)
                       || COALESCE(' ' || inv.unit, '') || ' — ', '')
+             || COALESCE(inv.location || ' — ', '')
              || COALESCE('expires ' || inv.expires_at || ' — ', '')
              || 'added ' || date(inv.acquired_at) AS line,
-             inv.quantity, inv.unit, inv.expires_at
+             inv.quantity, inv.unit, inv.expires_at, inv.location
       FROM inventory inv
       WHERE inv.item_id = :rowid
       ORDER BY inv.expires_at IS NULL, inv.expires_at, inv.id
@@ -705,12 +764,15 @@ formulas:
         delete: delete-batch
         row_actions:
           - use-some
+          - move-some
 
   - name: edit-batch
     label: Edit batch
-    description: Corrects the selected batch's quantity, unit, and expiry date.
+    description: Corrects the selected batch's quantity, unit, expiry date and location.
     sql: |-
       UPDATE inventory SET quantity = :quantity, unit = :unit, expires_at = :expires_at,
+                           location = COALESCE((SELECT o.location FROM location_options o WHERE o.location = TRIM(:location) COLLATE NOCASE),
+                                               NULLIF(TRIM(:location), '')),
                            updated_at = CURRENT_TIMESTAMP
       WHERE id = :rowid
     params:
@@ -730,6 +792,16 @@ formulas:
         source: prompt
         optional: true
         hint: empty for no expiry
+      - name: location
+        type: text
+        source: lookup
+        optional: true
+        hint: where it is kept, e.g. fridge, freezer, cellar
+        lookup:
+          table: location_options
+          label_column: location
+          value_column: location
+          allow_new: true
     attached_to: item-batches
 
   - name: use-some
@@ -747,6 +819,45 @@ formulas:
         type: float
         source: prompt
         hint: how much was used, in the batch's unit
+    attached_to: item-batches
+
+  - name: move-some
+    label: Move some
+    description: Moves an amount of the selected batch to another place. The batch is split in two, with the same expiry date. With no amount, or with all of it, the whole batch moves. A batch with no recorded quantity can only move whole.
+    sql: |-
+      -- The whole batch moves. This comes first, since the split below changes the quantity it compares.
+      UPDATE inventory
+      SET location = COALESCE((SELECT o.location FROM location_options o WHERE o.location = TRIM(:new_location) COLLATE NOCASE),
+                              NULLIF(TRIM(:new_location), '')),
+          updated_at = CURRENT_TIMESTAMP
+      WHERE id = :rowid AND (:amount IS NULL OR :amount >= quantity);
+      -- The split: a new batch with the amount, and the rest stays where it is.
+      INSERT INTO inventory (item_id, quantity, unit, expires_at, acquired_at, location)
+      SELECT item_id, :amount, unit, expires_at, acquired_at,
+             COALESCE((SELECT o.location FROM location_options o WHERE o.location = TRIM(:new_location) COLLATE NOCASE),
+                      NULLIF(TRIM(:new_location), ''))
+      FROM inventory WHERE id = :rowid AND :amount > 0 AND :amount < quantity;
+      UPDATE inventory SET quantity = quantity - :amount, updated_at = CURRENT_TIMESTAMP
+      WHERE id = :rowid AND :amount > 0 AND :amount < quantity
+    params:
+      - name: rowid
+        type: integer
+        source: selection-single
+      - name: amount
+        type: float
+        source: prompt
+        optional: true
+        hint: how much to move, in the batch's unit; empty for all of it
+      # Not called location: a field named like a column starts with the row's value, here the place the batch leaves.
+      - name: new_location
+        type: text
+        source: lookup
+        hint: where it goes, e.g. fridge, freezer, cellar
+        lookup:
+          table: location_options
+          label_column: location
+          value_column: location
+          allow_new: true
     attached_to: item-batches
 
   - name: delete-batch
@@ -889,14 +1000,15 @@ skills:
       the item exists yet. Before you do, **look for an existing name**
       (`SELECT id, name FROM items WHERE name LIKE '%…%'`) and pass the spelling you find, preferring the
       singular lowercase form — `tomato`, not `Tomatoes` or `2 tomatoes`. `add-grocery` takes `quantity`,
-      `unit`, `store`, `category` and `habit` of its own, so none of them ever belong in the item name. Its
+      `unit`, `store`, `note`, `category` and `habit` of its own, so none of them ever belong in the item name. Its
       `category` and `habit` file a new item (habit falls back to `staple`), re-file an existing one when
       given, and leave an existing item alone when empty — so pass them only to set or change something.
       `items.name` is `COLLATE NOCASE`, so `Milk` and `milk` are already one item — that guard catches case
       alone, not `tomato` vs `tomatoes`, which is why the search comes first.
 
       To stock the pantry without going through the list — something bought on a whim — run `stock-item`:
-      it resolves or creates the item by name the same way and inserts a batch, with an optional expiry.
+      it resolves or creates the item by name the same way and inserts a batch, with an optional expiry and
+      location.
       The look-for-an-existing-name rule applies to its `item` param too. Raw inserts into `items` are
       rarely needed after those two. Deleting an item still referenced by a grocery or a batch is blocked;
       remove the referencing rows first.
@@ -918,10 +1030,15 @@ skills:
       to the spelling it is written with, so case alone never splits the list; reuse existing spellings for
       `unit` too.
 
+      **Two kinds of notes.** `groceries.note` is about one line of the list: "the small ones", "for the
+      tart". Set it with `add-grocery` or `edit-grocery`; the list shows it under the item. `items.notes` is
+      about the item itself, and shows on every line and batch that uses it: the brand, the reference. Set
+      it with `edit-item` or `edit-catalog-item`.
+
       **Inbox.** A member can drop a whole list as written — a note, a message, a recipe's ingredients —
       with `drop-list`; it lands in `inbox` with `sorted_at` NULL. **Sorting an entry is your job**: read
       its `text`, split it into lines, and for each line resolve the item against the catalog (the
-      look-for-an-existing-name rule), split out the quantity, unit and store, and run `add-grocery`. Skip
+      look-for-an-existing-name rule), split out the quantity, unit, store and note, and run `add-grocery`. Skip
       lines that are clearly not items (headings, blank lines). When a line is ambiguous — a quantity with
       no unit, a name that could be two catalog items — ask rather than guess. Once every line is on the
       list, run `mark-sorted` on the entry so it drops off the tab. Never parse an entry with SQL string
@@ -933,6 +1050,15 @@ skills:
       expiry dates. An item's total stock is `SUM(quantity)` across its batches, grouped by unit — the
       `pantry` view's `in_stock` sums them regardless of unit, so treat it as a rough total and read the
       batches for the real answer. Delete a batch when its quantity reaches 0 (`use-some` does that).
+
+      **Location.** `inventory.location` says where a batch is kept: fridge, freezer, cellar, any place the
+      user names. It belongs to the batch, so the same butter can be in the fridge and in the freezer. Set
+      it with `stock-item` or `edit-batch`, which keep the spelling of a place already used. To put a part
+      of a batch somewhere else (two of the three cans go to the cellar), run `move-some`: it splits the
+      batch in two, with the same expiry date, or moves it whole when no amount is given. Empty means
+      nobody said where, and a batch from `mark-bought` starts that way: ask rather than guess. The `pantry`
+      view takes a `location` filter, which counts only the stock kept there, and lists an item's places in
+      `locations`.
 
       **The pantry view** is one row per catalog item, showing stock, how many lines are on the list, and
       how often it has been bought; it hides items with nothing in stock until `show_all` is set, and its
@@ -950,7 +1076,7 @@ skills:
       `bought_at` (set ↔ NULL; pending = `bought_at IS NULL`) **and stocks the pantry** with a batch
       carrying the line's quantity and unit and no expiry. Just-bought rows linger checked in the list
       for 10 minutes, and tapping again both un-buys the line and removes the batch the check made —
-      but only if that batch is untouched. Set an expiry on it, or use some of it, and the un-tap
+      but only if that batch is untouched. Set an expiry or a location on it, or use some of it, and the un-tap
       leaves it alone rather than discarding the correction; the link is `groceries.stocked_batch_id`,
       so it is always that exact batch and never a lookalike. Expiry dates are set afterwards from the
       pantry's batch list, not at the till. `add-grocery` is the inline add. Bought rows stay as

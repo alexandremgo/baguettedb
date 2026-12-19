@@ -3,6 +3,7 @@
 package integrationtest
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 	"strconv"
@@ -311,6 +312,202 @@ func TestGroceriesUncheckingKeepsATouchedBatch(t *testing.T) {
 	}
 	if e := cell(t, kept, 0, "expires_at"); e != "2026-09-30" {
 		t.Errorf("expiry = %v, want the correction intact", e)
+	}
+}
+
+// TestGroceriesUncheckingKeepsABatchWithALocation checks that un-checking a line keeps its batch when the batch was
+// given a location since the check.
+func TestGroceriesUncheckingKeepsABatchWithALocation(t *testing.T) {
+	deps, userID, bdbID := applyShoppingPantry(t)
+
+	runFormula(t, deps, userID, bdbID, "add-grocery", map[string]any{"item": "butter", "quantity": 2.0})
+	added := execSQL(t, deps, userID, bdbID, "SELECT MAX(id) AS id FROM groceries", dbdomain.IntentQuery)
+	rowid := float64(cell(t, added, 0, "id").(int64))
+	runFormula(t, deps, userID, bdbID, "mark-bought", map[string]any{"rowid": rowid})
+
+	batch := execSQL(t, deps, userID, bdbID, "SELECT MAX(id) AS id FROM inventory", dbdomain.IntentQuery)
+	runFormula(t, deps, userID, bdbID, "edit-batch", map[string]any{
+		"rowid": float64(cell(t, batch, 0, "id").(int64)), "quantity": 2.0, "location": "freezer",
+	})
+
+	runFormula(t, deps, userID, bdbID, "mark-bought", map[string]any{"rowid": rowid})
+	kept := execSQL(t, deps, userID, bdbID, "SELECT location FROM inventory", dbdomain.IntentQuery)
+	if len(kept.Rows) != 1 {
+		t.Fatalf("batches = %v, want the one in the freezer kept", kept.Rows)
+	}
+	if l := cell(t, kept, 0, "location"); l != "freezer" {
+		t.Errorf("location = %v, want freezer", l)
+	}
+}
+
+// TestGroceriesLineNote checks the note of a shopping list line: add-grocery sets it, edit-grocery changes it, and an
+// empty one is stored as NULL. The notes of the catalog item stay as they are.
+func TestGroceriesLineNote(t *testing.T) {
+	deps, userID, bdbID := applyShoppingPantry(t)
+
+	runFormula(t, deps, userID, bdbID, "add-grocery",
+		map[string]any{"item": "cherry tomatoes", "quantity": 2.0, "note": " the small ones "})
+	list := runFormula(t, deps, userID, bdbID, "pending-groceries", nil)
+	if line := cell(t, list.Result, 0, "line"); line != "cherry tomatoes — 2" {
+		t.Errorf("line = %q, want it without the note", line)
+	}
+	if note := cell(t, list.Result, 0, "note"); note != "the small ones" {
+		t.Errorf("note = %v, want it trimmed", note)
+	}
+	if notes := cell(t, list.Result, 0, "notes"); notes != nil {
+		t.Errorf("catalog notes = %v, want them untouched", notes)
+	}
+
+	rowid := float64(cell(t, list.Result, 0, "rowid").(int64))
+	for _, tc := range []struct {
+		typed string
+		want  any
+	}{
+		{"for the salad", "for the salad"},
+		{"for the salad\nand the sandwiches", "for the salad\nand the sandwiches"},
+		{"  ", nil},
+	} {
+		runFormula(t, deps, userID, bdbID, "edit-grocery",
+			map[string]any{"rowid": rowid, "quantity": 2.0, "note": tc.typed})
+		list = runFormula(t, deps, userID, bdbID, "pending-groceries", nil)
+		if note := cell(t, list.Result, 0, "note"); note != tc.want {
+			t.Errorf("note after typing %q = %v, want %v", tc.typed, note, tc.want)
+		}
+	}
+}
+
+// TestPantryLocations checks where batches are kept: the same butter in the fridge and in the freezer, and bread with
+// no location.
+//
+//   - A place already used keeps its spelling, whatever case is typed.
+//   - The pantry lists the places of an item.
+//   - With a location picked, only the stock kept there counts.
+//   - A batch's line shows its location, in the pantry and in the details of a shopping list line.
+func TestPantryLocations(t *testing.T) {
+	deps, userID, bdbID := applyShoppingPantry(t)
+
+	for _, batch := range []map[string]any{
+		{"item": "butter", "quantity": 1.0, "unit": "kg", "location": "Freezer"},
+		{"item": "butter", "quantity": 250.0, "unit": "g", "location": " fridge "},
+		{"item": "butter", "quantity": 3.0, "unit": "kg", "location": "FREEZER"},
+		{"item": "bread"},
+	} {
+		runFormula(t, deps, userID, bdbID, "stock-item", batch)
+	}
+
+	options := execSQL(t, deps, userID, bdbID,
+		"SELECT location FROM location_options ORDER BY location", dbdomain.IntentQuery)
+	if len(options.Rows) != 2 || cell(t, options, 0, "location") != "Freezer" ||
+		cell(t, options, 1, "location") != "fridge" {
+		t.Errorf("location options = %v, want Freezer and fridge", options.Rows)
+	}
+
+	for _, tc := range []struct {
+		location string
+		want     map[string][2]any // the batches and the places of each item
+	}{
+		{"", map[string][2]any{"bread": {int64(1), nil}, "butter": {int64(3), "Freezer, fridge"}}},
+		{"freezer", map[string][2]any{"butter": {int64(2), "Freezer"}}},
+		{"cellar", map[string][2]any{}},
+	} {
+		params := map[string]any{}
+		if tc.location != "" {
+			params["location"] = tc.location
+		}
+		res := runFormula(t, deps, userID, bdbID, "pantry", params).Result
+		got := make(map[string][2]any, len(res.Rows))
+		for row := range res.Rows {
+			name := cell(t, res, row, "name").(string)
+			got[name] = [2]any{cell(t, res, row, "batches"), cell(t, res, row, "locations")}
+		}
+		if !maps.Equal(got, tc.want) {
+			t.Errorf("pantry with location %q = %v, want %v", tc.location, got, tc.want)
+		}
+	}
+
+	ids := execSQL(t, deps, userID, bdbID, "SELECT id FROM items WHERE name = 'butter'", dbdomain.IntentQuery)
+	butter := float64(cell(t, ids, 0, "id").(int64))
+	batches := runFormula(t, deps, userID, bdbID, "item-batches", map[string]any{"rowid": butter}).Result
+	if line := cell(t, batches, 1, "line").(string); !strings.HasPrefix(line, "250 g — fridge — added ") {
+		t.Errorf("batch line = %q, want the quantity, the location, then the date", line)
+	}
+
+	runFormula(t, deps, userID, bdbID, "add-grocery", map[string]any{"item": "butter"})
+	list := runFormula(t, deps, userID, bdbID, "pending-groceries", nil).Result
+	home := runFormula(t, deps, userID, bdbID, "grocery-at-home",
+		map[string]any{"rowid": float64(cell(t, list, 0, "rowid").(int64))}).Result
+	if line := cell(t, home, 0, "line").(string); !strings.HasPrefix(line, "1 kg — Freezer — added ") {
+		t.Errorf("at-home line = %q, want the quantity, the location, then the date", line)
+	}
+
+	// Clearing the field takes the location away.
+	runFormula(t, deps, userID, bdbID, "edit-batch", map[string]any{
+		"rowid": float64(cell(t, batches, 1, "rowid").(int64)), "quantity": 250.0, "unit": "g", "location": " ",
+	})
+	cleared := execSQL(t, deps, userID, bdbID,
+		"SELECT COUNT(*) AS n FROM inventory WHERE location IS NULL", dbdomain.IntentQuery)
+	if n := cell(t, cleared, 0, "n"); n != int64(2) {
+		t.Errorf("batches with no location = %v, want the bread and the edited butter", n)
+	}
+}
+
+// TestPantryMoveSome moves cans of tomatoes to the cellar, from a batch of 3 in the kitchen.
+//
+//   - A part of the batch: the batch is split in two, with the same unit, expiry date and purchase date.
+//   - All of it, or no amount: the batch moves whole.
+//   - Zero, or a part of a batch with no recorded quantity: nothing changes.
+func TestPantryMoveSome(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		quantity any
+		amount   any
+		want     []string // "quantity location" of each batch, the first one first
+	}{
+		{"a part", 3.0, 2.0, []string{"1 kitchen", "2 cellar"}},
+		{"all of it", 3.0, 3.0, []string{"3 cellar"}},
+		{"more than there is", 3.0, 5.0, []string{"3 cellar"}},
+		{"no amount", 3.0, nil, []string{"3 cellar"}},
+		{"zero", 3.0, 0.0, []string{"3 kitchen"}},
+		{"no amount, quantity not recorded", nil, nil, []string{"<nil> cellar"}},
+		{"a part, quantity not recorded", nil, 2.0, []string{"<nil> kitchen"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			deps, userID, bdbID := applyShoppingPantry(t)
+			stocked := map[string]any{
+				"item": "crushed tomatoes", "unit": "can", "expires_at": "2028-01-31", "location": "kitchen",
+			}
+			if tc.quantity != nil {
+				stocked["quantity"] = tc.quantity
+			}
+			runFormula(t, deps, userID, bdbID, "stock-item", stocked)
+			execSQL(t, deps, userID, bdbID,
+				"UPDATE inventory SET acquired_at = '2026-12-01 09:00:00'", dbdomain.IntentExecute)
+
+			move := map[string]any{"rowid": 1.0, "new_location": " cellar "}
+			if tc.amount != nil {
+				move["amount"] = tc.amount
+			}
+			runFormula(t, deps, userID, bdbID, "move-some", move)
+
+			batches := execSQL(t, deps, userID, bdbID,
+				"SELECT quantity, location, unit, expires_at, acquired_at FROM inventory ORDER BY id",
+				dbdomain.IntentQuery)
+			var got []string
+			for row := range batches.Rows {
+				quantity, location := cell(t, batches, row, "quantity"), cell(t, batches, row, "location")
+				got = append(got, fmt.Sprintf("%v %v", quantity, location))
+				for column, want := range map[string]string{
+					"unit": "can", "expires_at": "2028-01-31", "acquired_at": "2026-12-01 09:00:00",
+				} {
+					if v := cell(t, batches, row, column); v != want {
+						t.Errorf("batch %d %s = %v, want %v", row, column, v, want)
+					}
+				}
+			}
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("batches = %v, want %v", got, tc.want)
+			}
+		})
 	}
 }
 
@@ -676,6 +873,21 @@ func TestGroceriesDisplayWiring(t *testing.T) {
 		t.Errorf("pending-groceries row actions = %v, want edit-grocery placed ahead of edit-item",
 			list.Display.Slots.RowActions)
 	}
+	// The line's own note is the small second line, not the notes of the catalog item.
+	for _, want := range []dbdomain.FormulaDisplayColumn{
+		{Column: "note", Role: dbdomain.DisplayRoleBody, Label: "Line note"},
+		{Column: "notes", Label: "Item notes"},
+	} {
+		if !slices.Contains(list.Display.Columns, want) {
+			t.Errorf("pending-groceries columns = %+v, want %+v among them", list.Display.Columns, want)
+		}
+	}
+	for _, name := range []string{"add-grocery", "edit-grocery"} {
+		isNote := func(p dbdomain.FormulaParam) bool { return p.Name == "note" }
+		if i := slices.IndexFunc(byName[name].Params, isNote); i < 0 || !byName[name].Params[i].Multiline {
+			t.Errorf("%s: the note is not a text area", name)
+		}
+	}
 	pantry := byName["pantry"]
 	if pantry.Display == nil || pantry.Display.Slots.Add != byName["stock-item"].ID.String() {
 		t.Fatalf("pantry add slot = %+v, want stock-item", pantry.Display)
@@ -699,6 +911,9 @@ func TestGroceriesDisplayWiring(t *testing.T) {
 		{"add-grocery", "category", "categories"},
 		{"add-grocery", "store", "store_options"},
 		{"edit-grocery", "store", "store_options"},
+		{"stock-item", "location", "location_options"},
+		{"edit-batch", "location", "location_options"},
+		{"move-some", "new_location", "location_options"},
 		{"edit-item", "category", "categories"},
 		{"edit-catalog-item", "category", "categories"},
 	}

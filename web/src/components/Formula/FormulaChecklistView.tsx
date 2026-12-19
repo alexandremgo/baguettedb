@@ -1,13 +1,14 @@
 /**
  * Renders a view's rows as a Keep-style checklist, driven by the view's display config: each row
- * shows the title column, a one-tap checkbox when a check column + toggle slot are set, and a `⋯`
- * menu (details, seeded edit, delete-with-undo, plus any attached single-row actions not claimed
- * by a slot). A tap flips the checkbox at once and holds it inert until its run settles, so a slow
- * connection shows the check immediately and a second tap cannot flip it back mid-flight. An add
- * slot renders as a quick-add form above the rows when its action marks params inline, else as a
- * + Add button in the top bar opening the param form. A reorder slot adds a toggle beside it that
- * swaps the rows for drag handles; a drop runs the slot's action once with every rowid in its new
- * order. Viewers get a read-only list; a row tap opens the detail when no toggle claims it.
+ * shows the title column, the body column in small under it, a one-tap checkbox when a check
+ * column + toggle slot are set, and a `⋯` menu (details, seeded edit, delete-with-undo, plus any
+ * attached single-row actions not claimed by a slot). A tap flips the checkbox at once and holds it
+ * inert until its run settles, so a slow connection shows the check immediately and a second tap
+ * cannot flip it back mid-flight. An add slot renders as a quick-add form above the rows when its
+ * action marks params inline, else as a + Add button in the top bar opening the param form. A
+ * reorder slot adds a toggle beside it that swaps the rows for drag handles; a drop runs the slot's
+ * action once with every rowid in its new order. Viewers get a read-only list; a row tap opens the
+ * detail when no toggle claims it.
  */
 
 import { useMemo, useState } from "react";
@@ -97,8 +98,18 @@ function patchCheckCell(
   );
 }
 
-/** A checklist row in reorder mode: inert title plus the drag handle that moves it. */
-function SortableChecklistRow({ id, title }: { id: number; title: string }) {
+/** The text of a row: its title, and its body in small under it. A row with an empty body shows only its title. */
+function RowText({ title, body, checked = false }: { title: string; body: string; checked?: boolean }) {
+  return (
+    <span className={styles.text}>
+      <span className={[styles.title, checked ? styles.titleChecked : ""].join(" ")}>{title}</span>
+      {body && <span className={styles.body}>{body}</span>}
+    </span>
+  );
+}
+
+/** A checklist row in reorder mode: inert text plus the drag handle that moves it. */
+function SortableChecklistRow({ id, title, body }: { id: number; title: string; body: string }) {
   const {
     attributes,
     listeners,
@@ -122,7 +133,7 @@ function SortableChecklistRow({ id, title }: { id: number; title: string }) {
       style={style}
     >
       <div className={styles.rowMain}>
-        <span className={styles.title}>{title}</span>
+        <RowText title={title} body={body} />
       </div>
       {/* The handle is the activator, so keyboard sorting and the aria attributes belong on it
           rather than on the row. */}
@@ -166,8 +177,10 @@ export function FormulaChecklistView({
 
   const display = formula.display;
   const titleColumn = roleColumn(display, "title");
+  const bodyColumn = roleColumn(display, "body");
   const checkColumn = roleColumn(display, "check");
   const titleIdx = columns.findIndex((c) => c.name === titleColumn);
+  const bodyIdx = bodyColumn ? columns.findIndex((c) => c.name === bodyColumn) : -1;
   const checkIdx = checkColumn
     ? columns.findIndex((c) => c.name === checkColumn)
     : -1;
@@ -338,16 +351,17 @@ export function FormulaChecklistView({
                 const rowIdValue = row[rowIdColumn]?.value;
                 const rowId = typeof rowIdValue === "number" ? rowIdValue : null;
                 const title = String(row[titleIdx]?.value ?? "");
+                const body = String(row[bodyIdx]?.value ?? "");
                 if (rowId == null) {
                   return (
                     <li key={`row-${i}`} className={styles.row}>
                       <div className={styles.rowMain}>
-                        <span className={styles.title}>{title}</span>
+                        <RowText title={title} body={body} />
                       </div>
                     </li>
                   );
                 }
-                return <SortableChecklistRow key={rowId} id={rowId} title={title} />;
+                return <SortableChecklistRow key={rowId} id={rowId} title={title} body={body} />;
               })}
             </ul>
           </SortableContext>
@@ -358,6 +372,7 @@ export function FormulaChecklistView({
             const rowIdValue = rowIdColumn >= 0 ? row[rowIdColumn]?.value : undefined;
             const rowId = typeof rowIdValue === "number" ? rowIdValue : null;
             const title = String(row[titleIdx]?.value ?? "");
+            const body = String(row[bodyIdx]?.value ?? "");
             const pendingCheck = rowId != null ? pendingToggles.get(rowId) : undefined;
             const checked = pendingCheck ?? (checkIdx >= 0 && isChecked(row[checkIdx]?.value));
             const menuItems = rowId != null ? slot.menuItemsFor(rowId, row) : [];
@@ -376,21 +391,15 @@ export function FormulaChecklistView({
                       disabled={pendingCheck !== undefined}
                       onChange={() => runToggle(rowId, checked)}
                     />
-                    <span className={[styles.title, checked ? styles.titleChecked : ""].join(" ")}>
-                      {title}
-                    </span>
+                    <RowText title={title} body={body} checked={checked} />
                   </label>
                 ) : tapOpensDetail ? (
                   <button className={styles.rowMain} onClick={() => onOpenDetail(rowId)}>
-                    <span className={[styles.title, checked ? styles.titleChecked : ""].join(" ")}>
-                      {title}
-                    </span>
+                    <RowText title={title} body={body} checked={checked} />
                   </button>
                 ) : (
                   <div className={styles.rowMain}>
-                    <span className={[styles.title, checked ? styles.titleChecked : ""].join(" ")}>
-                      {title}
-                    </span>
+                    <RowText title={title} body={body} checked={checked} />
                   </div>
                 )}
                 {menuItems.length > 0 && (

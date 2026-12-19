@@ -9,6 +9,7 @@ import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Column, Value } from "../../api/databases";
 import type { Formula } from "../../api/formulas";
+import { roleColumn } from "../../api/formulas";
 import { Button } from "../Button";
 import { Dialog } from "../Dialog";
 import { ChevronLeft } from "../icons";
@@ -96,6 +97,8 @@ export function useSlotInteractions({
   const [dialog, setDialog] = useState<{
     action: Formula;
     rowId: number | null;
+    /** The text of the row the dialog acts on, as its view shows it; null for an add. */
+    rowText: string | null;
     destructive: boolean;
     seededSelects: Set<string>;
     /** Set for a dialog with a long-text param: its input is drafted locally and guarded on close. */
@@ -223,7 +226,11 @@ export function useSlotInteractions({
     // places the action, not on its SQL: an edit could be written to really delete. The delete slot and the other
     // delete-verb row actions are where that belongs, and they keep the warning.
     const destructive = warnsAsDelete(action);
-    setDialog({ action, rowId, destructive, seededSelects, draft: dialogDraft });
+    // A row reads as its title column, or else as its first column.
+    const textColumn = roleColumn(formula.display, "title") ?? columns.find((c) => c.name !== "rowid")?.name;
+    const text = rowId !== null && textColumn ? seed?.[textColumn] : null;
+    const rowText = text == null || text === "" ? null : String(text);
+    setDialog({ action, rowId, rowText, destructive, seededSelects, draft: dialogDraft });
   }
 
   function resetDialogPrompts() {
@@ -502,6 +509,12 @@ export function useSlotInteractions({
             >
               Your text was set aside.
             </DraftNotice>
+          )}
+          {dialog.rowText && (
+            <div className={styles.row}>
+              <p className={styles.rowView}>{formulaTitle(formula)}</p>
+              <p className={styles.rowText}>{dialog.rowText}</p>
+            </div>
           )}
           {dialogParams.length > 0 && (
             <FormulaParamForm

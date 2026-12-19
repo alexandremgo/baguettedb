@@ -111,10 +111,27 @@ div.rowMain {
   transform: rotate(45deg);
 }
 
-.title {
+.text {
   flex: 1;
-  font-size: var(--text-sm);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
   overflow-wrap: anywhere;
+}
+
+.title {
+  font-size: var(--text-sm);
+}
+
+/* Keeps the line returns of the text, and cuts it after three lines: the row's details show the whole text. */
+.body {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  white-space: pre-line;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
 }
 
 .titleChecked {

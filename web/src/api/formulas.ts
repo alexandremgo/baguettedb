@@ -131,8 +131,8 @@ export interface FormulaDisplaySlots {
  *  hidden to drop it from the table grid while keeping it in the row data. */
 export interface DisplayColumn {
   column: string;
-  /** title = row's primary text; body = card preview; check = checklist checkbox; group = the
-   *  value placing each row in a board column; day = the day placing each row on a calendar. */
+  /** title = row's primary text; body = card preview, or a checklist row's small second line; check = checklist
+   *  checkbox; group = the value placing each row in a board column; day = the day placing each row on a calendar. */
   role?: "title" | "body" | "check" | "group" | "day";
   /** How the value is shown; absent = plain text. markdown renders simple markdown; date shows a
    *  "YYYY-MM-DD" text (or one with a time) in the reader's locale; number uses the locale's

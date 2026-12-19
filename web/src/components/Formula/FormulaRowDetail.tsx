@@ -169,9 +169,11 @@ export function FormulaRowDetail({
   // The row's own fields head a detail that lists other rows; a detail that is a record already is the row's fields.
   const showsRowFields = row != null && rowId !== null && result != null && !isRecord;
   // The row's own fields leave out what the view writes only to draw it: the title the panel is headed with, a card's
-  // body, and the display_ columns a view composes that text in.
+  // body, and the display_ columns a view composes that text in. A checklist's body stays: the list cuts it after three
+  // lines, so the whole text is read and edited here.
+  const drawnBody = row && row.view.display?.mode !== "checklist" ? roleColumn(row.view.display, "body") : undefined;
   const drawnOnly = row
-    ? new Set([roleColumn(row.view.display, "title"), roleColumn(row.view.display, "body")].filter(Boolean))
+    ? new Set([roleColumn(row.view.display, "title"), drawnBody].filter(Boolean))
     : new Set();
   const fieldIndexes = row
     ? row.columns.flatMap((c, i) =>

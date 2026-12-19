@@ -15,8 +15,8 @@ const (
 	// declare slots on it (currently only detail).
 	DisplayModeTable DisplayMode = "table"
 
-	// DisplayModeChecklist renders rows as a dense single-line checklist: a title per row, an
-	// optional checkbox, and an inline add input when the add slot is filled.
+	// DisplayModeChecklist renders rows as a dense checklist: a title per row, an optional small body line
+	// under it, an optional checkbox, and an inline add input when the add slot is filled.
 	DisplayModeChecklist DisplayMode = "checklist"
 
 	// DisplayModeCards renders rows as a grid of note cards: a title and an optional body preview
@@ -263,7 +263,8 @@ const (
 	// DisplayRoleTitle is each row's primary text. Required for checklist and cards.
 	DisplayRoleTitle DisplayColumnRole = "title"
 
-	// DisplayRoleBody is the preview under a card's title. Cards and board modes only.
+	// DisplayRoleBody is the text under a row's title: the preview on a card, a small second line on a
+	// checklist. A table has no roles.
 	DisplayRoleBody DisplayColumnRole = "body"
 
 	// DisplayRoleCheck is the 0/1 column rendered as each row's checkbox. Checklist mode only.
@@ -352,9 +353,9 @@ func (d *FormulaDisplay) RoleColumn(role DisplayColumnRole) string {
 // ValidateFormulaDisplay checks a display config against the view's result columns and parameter schema:
 //
 //   - mode: one of table / checklist / cards / board / calendar.
-//   - column roles, mode-gated: title for checklist/cards/board/calendar; body for cards/board/calendar;
-//     check for checklist; group for board and day for calendar — each required in its mode. A table renders
-//     all columns and assigns no roles.
+//   - column roles, mode-gated: title and body for checklist/cards/board/calendar; check for checklist;
+//     group for board and day for calendar — each required in its mode. A table renders all columns and
+//     assigns no roles.
 //   - named columns: every column entry must name a column the view's result actually returns.
 //   - slots, mode-gated: the bulk list is table-only — the grid is the sole multi-selection surface;
 //     reorder is checklist, cards, board, or calendar — a row list, a grid, a column, or a day is the drag
@@ -529,9 +530,9 @@ func validateFixedWindow(w FormulaDisplayWindow) error {
 //
 //   - naming: each entry names a distinct column the view's result actually returns.
 //   - content: each entry carries a known role, a known format and/or a label, or is hidden.
-//   - roles, singular and mode-gated: title for checklist/cards/board/calendar; body for
-//     cards/board/calendar; check checklist-only; group board-only; day calendar-only. A table
-//     renders all non-hidden columns and assigns no roles.
+//   - roles, singular and mode-gated: title and body for checklist/cards/board/calendar; check
+//     checklist-only; group board-only; day calendar-only. A table renders all non-hidden columns and
+//     assigns no roles.
 //   - format and label: valid in any mode. A label follows the rule of a formula's label.
 //   - edit: only in table mode, and only on a top-level view. A column can declare edit and nothing else.
 //   - hidden: exclusive with role, format, label and edit — the column is dropped from the grid but kept in the
@@ -590,11 +591,6 @@ func validateDisplayColumns(d FormulaDisplay, resultColumns []string, attached b
 				return fmt.Errorf("%w: role %q is assigned twice", ErrFormulaDisplayInvalid, c.Role)
 			}
 			seenRoles[c.Role] = struct{}{}
-			if c.Role == DisplayRoleBody && d.Mode != DisplayModeCards && d.Mode != DisplayModeBoard &&
-				d.Mode != DisplayModeCalendar {
-				return fmt.Errorf("%w: the body role is only valid in %s, %s, or %s mode",
-					ErrFormulaDisplayInvalid, DisplayModeCards, DisplayModeBoard, DisplayModeCalendar)
-			}
 			if c.Role == DisplayRoleCheck && d.Mode != DisplayModeChecklist {
 				return fmt.Errorf("%w: the check role is only valid in %s mode",
 					ErrFormulaDisplayInvalid, DisplayModeChecklist)

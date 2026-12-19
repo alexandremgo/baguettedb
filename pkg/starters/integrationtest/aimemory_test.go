@@ -68,6 +68,70 @@ func TestAIMemoryRememberUpsertKeepsOmittedFields(t *testing.T) {
 	}
 }
 
+// memoriesPage returns the slugs of one page of memories-list, and the cursor of the next page: 0 after the last one.
+func memoriesPage(
+	t *testing.T, deps engineDeps, userID, bdbID uuid.UUID, cursor int64, limit int,
+) (slugs []string, next int64) {
+	t.Helper()
+	res := runFormula(t, deps, userID, bdbID, "memories-list", map[string]any{
+		"cursor": float64(cursor), "limit": float64(limit),
+	})
+	for row := range res.Result.Rows {
+		slugs = append(slugs, cell(t, res.Result, row, "slug").(string))
+	}
+	if res.Pagination.HasMore {
+		next = *res.Pagination.NextCursor
+	}
+	return slugs, next
+}
+
+// TestAIMemoryListShowsLastUpdatedFirst checks that memories-list starts with the memory updated last.
+//
+// It reads the list two memories at a time. Two of the memories have the same update time and fall on different pages:
+// no memory may be missing or come back twice. Then it edits the oldest memory, which must move to the top.
+func TestAIMemoryListShowsLastUpdatedFirst(t *testing.T) {
+	deps, userID, bdbID := applyAIMemory(t)
+
+	for slug, updatedAt := range map[string]string{
+		"rye-supplier":   "2026-12-01 08:00:00",
+		"oven-two":       "2026-12-05 08:00:00",
+		"saturday-stall": "2026-12-05 08:00:00",
+		"butter-brand":   "2026-12-09 08:00:00",
+		"shop-hours":     "2026-12-03 08:00:00",
+	} {
+		runFormula(t, deps, userID, bdbID, "remember", map[string]any{
+			"slug": slug, "summary": "about " + slug, "content": "What to know about " + slug + ".",
+		})
+		execSQL(t, deps, userID, bdbID,
+			"UPDATE memories SET updated_at = '"+updatedAt+"' WHERE slug = '"+slug+"'", dbdomain.IntentExecute)
+	}
+
+	var pages [][]string
+	var all []string
+	for cursor := int64(0); len(pages) == 0 || cursor != 0; {
+		var page []string
+		page, cursor = memoriesPage(t, deps, userID, bdbID, cursor, 2)
+		pages = append(pages, page)
+		all = append(all, page...)
+		if len(pages) > 3 {
+			t.Fatalf("memories-list never ends: %v", pages)
+		}
+	}
+	// The two memories with the same update time come in either order.
+	slices.Sort(all[1:3])
+	want := []string{"butter-brand", "oven-two", "saturday-stall", "shop-hours", "rye-supplier"}
+	if !slices.Equal(all, want) {
+		t.Errorf("memories-list = %v, want %v", pages, want)
+	}
+
+	runFormula(t, deps, userID, bdbID, "remember", map[string]any{
+		"slug": "rye-supplier", "summary": "the rye comes on Tuesdays", "content": "The rye flour comes on Tuesdays.",
+	})
+	if first, _ := memoriesPage(t, deps, userID, bdbID, 0, 1); !slices.Equal(first, []string{"rye-supplier"}) {
+		t.Errorf("first memory after the edit = %v, want rye-supplier", first)
+	}
+}
+
 // TestAIMemoryTypeVocabularyEnforced pins the enforced type enum: a remember run with a type outside
 // the vocabulary is rejected naming the param, nothing is written, and the same guard holds on
 // edit-memory and by-type.

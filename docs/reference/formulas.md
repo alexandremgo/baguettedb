@@ -233,8 +233,8 @@ Deleting a view removes the formulas attached to it (its row/bulk actions and ro
 ### Modes
 
 - `table`: the plain grid (also the default when display is omitted).
-- `checklist`: dense one-line rows: a title-role column's text, an optional 0/1 check-role column
-  rendered as a checkbox.
+- `checklist`: dense rows: a title-role column's text, an optional body-role column as a small grey
+  line under it (no line when it is empty), an optional 0/1 check-role column rendered as a checkbox.
 - `cards`: a grid of title-role + optional body-role previews.
 - `board`: cards in side-by-side columns, one column per value of a group-role column, kanban-style.
 - `calendar`: cards placed on the day a day-role column names, shown a week (or a configured span of
@@ -251,8 +251,8 @@ column: `{column, role: 'title'|'body'|'check'|'group'|'day', format: 'markdown'
 'number'|'boolean', label: 'Paid by', edit: 'edit-split', hidden: true}`; each entry needs a role, a format, a
 label and/or an edit action, and `column` must be a result column of the view's SELECT.
 
-- Roles are checklist/cards/board/calendar-only (a table renders all columns): title everywhere, body
-  on cards/board/calendar, check on a checklist, group on a board, day on a calendar.
+- Roles are checklist/cards/board/calendar-only (a table renders all columns): title and body in all
+  four, check on a checklist, group on a board, day on a calendar.
 - `format` changes how a value is shown, in any mode, including a detail view's record card; what a run
   returns stays as stored. `'markdown'` renders the text as simple markdown. `'date'` shows a
   `YYYY-MM-DD` text (or `YYYY-MM-DD HH:MM:SS`, with its time) the way the reader's locale writes a date,
