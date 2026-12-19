@@ -32,6 +32,14 @@
   cursor: pointer;
 }
 
+/* As tall as the row on a phone, for a finger. */
+@media (max-width: 768px) {
+  .selectCell {
+    padding: 13px;
+    margin: -13px;
+  }
+}
+
 .menuCell {
   display: inline-flex;
   align-items: center;

@@ -9,7 +9,6 @@ import { Button } from "../../components/Button";
 import { Input } from "../../components/Input";
 import { Skeleton } from "../../components/Skeleton";
 import { isTokenMode } from "../../config";
-import { isStandalone } from "../../standalone/isStandalone";
 import styles from "./SignIn.module.css";
 
 /**
@@ -19,7 +18,7 @@ import styles from "./SignIn.module.css";
 function afterSignIn(): string {
   const inviteToken = sessionStorage.getItem("invite_token");
   if (inviteToken) return `/invite/${inviteToken}`;
-  return isStandalone() ? "/app/bdbs" : "/bdbs";
+  return "/bdbs";
 }
 
 /** Returns the message shown for a failed sign-in, in plain words when the server refused the email and password. */

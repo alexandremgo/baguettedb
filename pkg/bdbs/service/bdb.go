@@ -76,6 +76,16 @@ type bdbRepository interface {
 
 	// CountActive returns the number of bdbs that are not soft-deleted.
 	CountActive(ctx context.Context) (int64, error)
+
+	// Favorite stars the bdb bdbID for its member userID at at and moves it to the top of their own order, keeping
+	// the time of an earlier star.
+	Favorite(ctx context.Context, bdbID, userID uuid.UUID, at time.Time) error
+
+	// Unfavorite removes the star the member userID put on the bdb bdbID, if any.
+	Unfavorite(ctx context.Context, bdbID, userID uuid.UUID) error
+
+	// RecordVisit stores at as the last time the member userID opened the bdb bdbID.
+	RecordVisit(ctx context.Context, bdbID, userID uuid.UUID, at time.Time) error
 }
 
 // MembershipTx holds what a member change reads and writes through within one transaction.
@@ -496,6 +506,72 @@ func (s *BdbService) ReorderBdbs(ctx context.Context, userID uuid.UUID, orderedB
 
 	if err := s.repo.ReorderForUser(ctx, userID, orderedBdbIDs); err != nil {
 		return fmt.Errorf("reordering bdbs: %w", err)
+	}
+	return nil
+}
+
+// SetFavorite stars the bdb in the caller's own list when favorite is true, and removes the star otherwise. Like
+// ReorderBdbs it is a personal mark, not a change to the bdb: any member may set it, viewers included, and no other
+// member sees it. A newly starred bdb moves to the top of the caller's order, so it leads their favourites; starring
+// a bdb already starred changes nothing.
+//
+// The caller must be able to read the bdb, as GetBdb decides: a non-member, or a member other than the owner once the
+// bdb is soft-deleted, gets domain.ErrNotBdbMember.
+func (s *BdbService) SetFavorite(ctx context.Context, userID, bdbID uuid.UUID, favorite bool) error {
+	ctx, span := tracer.Start(ctx, "BdbService.SetFavorite",
+		trace.WithAttributes(
+			attribute.String("user.id", userID.String()),
+			attribute.String("bdb.id", bdbID.String()),
+			attribute.Bool("favorite", favorite),
+		),
+	)
+	defer span.End()
+
+	bdb, err := s.GetBdb(ctx, userID, bdbID)
+	if err != nil {
+		return err
+	}
+
+	if !favorite {
+		if err := s.repo.Unfavorite(ctx, bdbID, userID); err != nil {
+			return fmt.Errorf("unstarring bdb: %w", err)
+		}
+		return nil
+	}
+	if bdb.FindMember(userID).FavoritedAt != nil {
+		return nil
+	}
+	if err := s.repo.Favorite(ctx, bdbID, userID, time.Now().UTC()); err != nil {
+		return fmt.Errorf("starring bdb: %w", err)
+	}
+	return nil
+}
+
+// RecordVisit stores now as the last time the caller opened the bdb, a personal mark no other member sees. A visit
+// sooner than domain.VisitInterval after the last recorded one is skipped and returns nil.
+//
+// The caller must be able to read the bdb, as GetBdb decides: a non-member, or a member other than the owner once the
+// bdb is soft-deleted, gets domain.ErrNotBdbMember.
+func (s *BdbService) RecordVisit(ctx context.Context, userID, bdbID uuid.UUID) error {
+	ctx, span := tracer.Start(ctx, "BdbService.RecordVisit",
+		trace.WithAttributes(
+			attribute.String("user.id", userID.String()),
+			attribute.String("bdb.id", bdbID.String()),
+		),
+	)
+	defer span.End()
+
+	bdb, err := s.GetBdb(ctx, userID, bdbID)
+	if err != nil {
+		return err
+	}
+
+	now := time.Now().UTC()
+	if !bdb.FindMember(userID).VisitDue(now) {
+		return nil
+	}
+	if err := s.repo.RecordVisit(ctx, bdbID, userID, now); err != nil {
+		return fmt.Errorf("recording bdb visit: %w", err)
 	}
 	return nil
 }

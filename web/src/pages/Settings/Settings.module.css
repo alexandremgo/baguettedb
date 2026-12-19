@@ -59,8 +59,16 @@
   color: var(--color-primary);
 }
 
-.setupLink:hover {
-  color: var(--color-primary-hover);
+@media (hover: hover) {
+  .setupLink:hover {
+    color: var(--color-primary-hover);
+  }
+}
+
+@media (hover: none) {
+  .setupLink:active {
+    color: var(--color-primary-hover);
+  }
 }
 
 .actions {

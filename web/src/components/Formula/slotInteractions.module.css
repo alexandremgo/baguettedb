@@ -21,13 +21,6 @@
   margin-top: var(--space-4);
 }
 
-/* On a screen with room, a long text's editor takes all the height the other fields leave. */
-@media (min-width: 641px) {
-  dialog.longTextDialog {
-    --md-editor-min-height: 0px;
-  }
-}
-
 /* The form of a dialog whose body is a column to fill: it takes the room and hands it to its fields, and is never
    shorter than they need, so a form too tall for the dialog scrolls the body instead of spilling over its buttons. */
 .dialogFormFill {
@@ -36,15 +29,24 @@
   flex-direction: column;
 }
 
-/* Its buttons sit at the bottom of the dialog, below a short form too, and stay there when the body scrolls. They
-   reach down over the body's own padding, so they sit the same whether stuck or not. */
+/* Its buttons sit in a bar at the top of the panel, and stay there when the body scrolls. The bar reaches over the
+   body's own padding, so it runs the panel's width and sits the same whether stuck or not. */
 .dialogFormFill .dialogActions {
-  margin-top: auto;
+  order: -1;
   position: sticky;
-  bottom: calc(var(--space-6) * -1);
-  margin-bottom: calc(var(--space-6) * -1);
-  padding: var(--space-3) 0 var(--space-6);
+  /* 1px past the edge: the screen rounds the two apart otherwise, and a hairline of the text behind shows. */
+  top: calc(var(--panel-pad-top, var(--space-6)) * -1 - 1px);
+  z-index: 1;
+  margin: calc(var(--panel-pad-top, var(--space-6)) * -1) calc(var(--panel-pad-x, var(--space-6)) * -1) var(--space-4);
+  padding: var(--space-3) var(--panel-pad-x, var(--space-6));
+  border-bottom: 1px solid var(--color-border);
   background-color: var(--color-surface);
+}
+
+/* A markdown editor's toolbar sticks under the buttons' bar: its padding, a small button and its border, counted from
+   inside the panel's own padding. */
+.dialogFormFill {
+  --md-toolbar-top: calc(var(--space-3) * 2 + 32px - var(--panel-pad-top, 0px));
 }
 
 .unsavedText {
@@ -55,32 +57,49 @@
   font-size: var(--text-sm);
 }
 
-/* On a phone a long-text dialog is a full-screen sheet with one scroll area: the editor grows to its text and the
-   dialog scrolls. The buttons, and a prompt's text with them, come first and stay at the top of the sheet, away
-   from where a keyboard opens. A browser that slides the whole screen up for its keyboard (iOS Safari) takes
-   them out of view until the keyboard is put away. */
-@media (max-width: 640px) {
-  dialog.longTextDialog {
-    --dialog-margin: 0;
-    border-radius: 0;
-    --md-editor-max-height: none;
-    /* The editor's toolbar sticks under the buttons' bar: its padding, a small button and its border. */
-    --md-toolbar-top: calc(var(--space-3) * 2 + 32px + 1px);
-  }
+/* Says the form holds changes not saved yet, on the left of its buttons. */
+.unsavedMark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  margin-right: auto;
+  align-self: center;
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+}
 
-  dialog.longTextDialog .dialogForm {
-    display: flex;
-    flex-direction: column;
-  }
+.unsavedMark::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-full);
+  background: var(--color-primary);
+}
 
-  dialog.longTextDialog .dialogActions {
-    order: -1;
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    margin: calc(var(--space-6) * -1) calc(var(--space-6) * -1) var(--space-4);
-    padding: var(--space-3) var(--space-6);
-    border-bottom: 1px solid var(--color-border);
-    background-color: var(--color-surface);
+.backButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .backButton:hover {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+}
+
+@media (hover: none) {
+  .backButton:active {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
   }
 }

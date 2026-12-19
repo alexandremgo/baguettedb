@@ -5,19 +5,20 @@
  * single-row actions, delete), and owns the param/confirm dialog those paths open.
  */
 
-import { useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Column, Value } from "../../api/databases";
 import type { Formula } from "../../api/formulas";
 import { Button } from "../Button";
 import { Dialog } from "../Dialog";
+import { ChevronLeft } from "../icons";
 import type { MenuItem } from "../Menu";
 import { useToast } from "../Toast";
 import { useRevertChangeBatch, useRunFormula } from "../../hooks/useFormulas";
-import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { columnPresentation } from "../../utils/columnDisplay";
 import { clearDraft } from "../../utils/drafts";
 import { isDestructive, promptParamsOf, selectionParams } from "./actions";
+import { AddOpenerContext } from "./addOpener";
 import { DraftNotice } from "./DraftNotice";
 import {
   longTextOf,
@@ -47,6 +48,11 @@ interface SlotInteractionsArgs {
    *  to. Slotted actions declaring :parent_rowid receive it — the add slot must, so inserts land
    *  in that row's children; the row-bound slots may. */
   parentRowId?: number | null;
+  /** Whether the view's add dialog is handed to the page for its Actions menu: false for a second rendering of a
+   *  view, such as the row actions of its row details. */
+  offersAdd?: boolean;
+  /** Set for a rendering inside a row's details panel: a form it opens takes the panel's place with a back button. */
+  inPanel?: boolean;
 }
 
 export function useSlotInteractions({
@@ -58,6 +64,8 @@ export function useSlotInteractions({
   onOpenDetail,
   columns,
   parentRowId,
+  offersAdd = true,
+  inPanel = false,
 }: SlotInteractionsArgs) {
   const run = useRunFormula(bdbId);
   const revert = useRevertChangeBatch(bdbId);
@@ -94,6 +102,8 @@ export function useSlotInteractions({
     draft: FormDraft | null;
   } | null>(null);
   const [fields, setFields] = useState<FormFields>({});
+  // The fields as the dialog opened, to tell whether the person has changed anything since.
+  const [openedFields, setOpenedFields] = useState<FormFields>({});
   const [confirmingClose, setConfirmingClose] = useState(false);
   // What the dialog would be seeded with now, set when a save finds the row changed since the dialog opened: the
   // save then waits for a choice between the two versions.
@@ -193,6 +203,7 @@ export function useSlotInteractions({
       ({ draft: dialogDraft, initial } = openFormDraft(key, seeded));
     }
     setFields(initial);
+    setOpenedFields(initial);
     resetDialogPrompts();
     // A select pre-filled with a valid option drops its blank entry: the blank could only mean
     // "unchanged" (seeded) or "the default" (defaulted) — both already expressed by the selected
@@ -276,6 +287,23 @@ export function useSlotInteractions({
     ? selectionFor(addAction, null)
     : {};
 
+  // A top-level view whose page offers its add elsewhere hands the page its add dialog, and drops its own Add button.
+  const registerAddOpener = useContext(AddOpenerContext);
+  const addInHeader = registerAddOpener !== null && parentRowId == null && offersAdd;
+  // The page keeps one opener for as long as the view has an add; it calls the latest openDialog through a ref.
+  const openAddRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    openAddRef.current = () => {
+      if (addAction) openDialog(addAction, null);
+    };
+  });
+  const hasAdd = addAction !== undefined;
+  useEffect(() => {
+    if (!addInHeader || !hasAdd) return;
+    registerAddOpener(() => openAddRef.current());
+    return () => registerAddOpener(null);
+  }, [addInHeader, hasAdd, registerAddOpener]);
+
   /** Runs the dialog's action. A long-text edit of a row first checks the row is still as the dialog found it,
    *  and holds the save for a choice when it is not; overwrite skips that check, the choice being made. */
   async function runDialog(overwrite = false) {
@@ -301,16 +329,18 @@ export function useSlotInteractions({
         onSuccess: (res) => {
           if (dialog.draft) clearDraft(dialog.draft.key);
           closeDialog();
-          // A saved change to a row can be undone from the toast. Two dialogs show none:
-          // - an add, which has no row yet;
-          // - a delete-verb action, whose dialog says it can't be undone from here.
-          if (dialog.rowId != null && !dialog.destructive && res.batch_id) toastWithUndo("Saved", res.batch_id);
+          // A change to a row can be undone from the toast; an add, which has no row yet, shows none.
+          if (dialog.rowId != null && res.batch_id) {
+            toastWithUndo(dialog.destructive ? "Deleted" : "Saved", res.batch_id);
+          }
         },
       },
     );
   }
 
-  function menuItemsFor(rowId: number, row: Value[]): MenuItem[] {
+  /** Builds a row's menu; omitEdit leaves out the edit slot's entry, for a place that offers the edit on its own, and
+   *  openDetail, when given, is what Details does in place of opening the row's details plainly. */
+  function menuItemsFor(rowId: number, row: Value[], omitEdit = false, openDetail?: () => void): MenuItem[] {
     // The built-in chrome every row carries, keyed by the slot ref a row_actions entry may repeat
     // to position it. A missing entry (no detail, or a viewer without the write slots) stays out
     // wherever it would have gone.
@@ -318,12 +348,12 @@ export function useSlotInteractions({
       [
         slots.detail,
         hasDetail
-          ? { label: "Details", onSelect: () => onOpenDetail(rowId) }
+          ? { label: "Details", onSelect: openDetail ?? (() => onOpenDetail(rowId)) }
           : null,
       ],
       [
         slots.edit,
-        editAction
+        editAction && !omitEdit
           ? {
               // The slot's authored label names what the edit touches ("Edit line…"), which matters
               // when the menu also carries edit-ish row actions; a label-less slot keeps the generic
@@ -382,9 +412,9 @@ export function useSlotInteractions({
   // hidden one doesn't count, since the run doesn't require it while its condition is off.
   const missingDialogRequired = missingVisibleRequired(dialogParams, fields);
 
-  // On a screen with room, the form fills the dialog's height, its buttons at the bottom and a long text's editor
-  // taking the room the other fields leave; on a phone a long-text form is a full-screen sheet, which scrolls as one.
-  const fillsHeight = useMediaQuery("(min-width: 641px)");
+
+  // Whether the form holds anything the person typed or picked since it opened.
+  const changed = dialog !== null && JSON.stringify(fields) !== JSON.stringify(openedFields);
 
   const dialogNode: ReactNode = (
     <Dialog
@@ -395,14 +425,29 @@ export function useSlotInteractions({
         setConfirmingClose(true);
         return false;
       }}
+      // A click beside the panel keeps a changed form open, and shakes it.
+      holdOnOutsideClick={() => changed}
       title={dialog ? formulaTitle(dialog.action) : ""}
-      className={draft ? styles.longTextDialog : undefined}
-      fillWindow
-      fillHeight={fillsHeight}
+      side
+      headerStart={
+        inPanel && (
+          <button
+            type="button"
+            className={styles.backButton}
+            aria-label="Back"
+            title="Back"
+            onClick={requestClose}
+          >
+            <ChevronLeft size={18} aria-hidden="true" />
+          </button>
+        )
+      }
     >
       {dialog && (
         <div
-          className={[styles.dialogForm, fillsHeight ? styles.dialogFormFill : ""].filter(Boolean).join(" ")}
+          // The form fills the panel's height, on a phone too: its buttons sit in a bar at the top, and a long
+          // text's editor takes the room the other fields leave.
+          className={`${styles.dialogForm} ${styles.dialogFormFill}`}
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
               e.preventDefault();
@@ -465,7 +510,7 @@ export function useSlotInteractions({
               values={fields}
               seededSelects={dialog.seededSelects}
               selectionRowId={dialog.rowId}
-              fillLongText={fillsHeight}
+              fillLongText
               labelFor={labelFor}
               onChange={(name, value) =>
                 setFields((prev) => ({ ...prev, [name]: value }))
@@ -474,7 +519,7 @@ export function useSlotInteractions({
           )}
           {dialog.destructive && (
             <p className={styles.confirmText}>
-              This can’t be undone from here once confirmed.
+              You can undo it right after, from the message that follows.
             </p>
           )}
           {errorMessage && <div className={styles.error}>{errorMessage}</div>}
@@ -500,9 +545,12 @@ export function useSlotInteractions({
                 </Button>
               </>
             ) : (
-              <Button size="sm" variant="secondary" onClick={requestClose}>
-                Cancel
-              </Button>
+              <>
+                {changed && <span className={styles.unsavedMark}>Unsaved changes</span>}
+                <Button size="sm" variant="secondary" onClick={requestClose}>
+                  Cancel
+                </Button>
+              </>
             )}
             <Button
               size="sm"
@@ -528,6 +576,7 @@ export function useSlotInteractions({
     reorderAction,
     moveAction,
     addSelection,
+    addInHeader,
     selectionFor,
     menuItemsFor,
     openDialog,

@@ -19,6 +19,9 @@ tmp/
 .env
 .mcp.json
 
+# Swap files an editor keeps beside an open file, with its content: .env.swp holds what .env does.
+*.swp
+
 # Local dev data dir: per-bdb SQLCipher files and the KEK generated on the first start.
 /local-data/
 

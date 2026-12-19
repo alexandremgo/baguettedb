@@ -4,6 +4,11 @@
   gap: var(--space-3);
 }
 
+/* In a side panel the formula takes the panel's height, so an action's button can sit at its bottom. */
+.viewInPanel {
+  flex: 1 0 auto;
+}
+
 .header {
   display: flex;
   align-items: center;
@@ -62,9 +67,10 @@
 
 /* Slim control row for compact chrome — the filters toggle at the left, info/actions at the right,
    so every screen-level control shares one line. The shell's own header carries the name. */
+/* The buttons stay on the first line of chips when the chips wrap onto more lines, as on a phone. */
 .compactToolbar {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-1);
   margin-bottom: var(--space-2);
   min-height: 32px;
@@ -72,6 +78,27 @@
 
 .compactSpacer {
   flex: 1;
+}
+
+.toolbarEnd {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* Next to filter chips, the buttons take the height of a chip's line and center on it: a chip is 28px tall on a
+   wide screen and 38px on a phone, the buttons 32px. */
+.chipLineEnd {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 28px;
+}
+
+@media (max-width: 768px) {
+  .chipLineEnd {
+    height: 38px;
+  }
 }
 
 .filtersRow {
@@ -91,8 +118,7 @@
   border-radius: var(--radius-lg);
 }
 
-/* Below the mobile breakpoint the kind badge drops — the narrow browser shell borrows the
-   standalone chrome's restraint. */
+/* Below the mobile breakpoint the kind badge drops, to keep a phone's header quiet. */
 @media (max-width: 768px) {
   .kindBadge {
     display: none;
@@ -113,10 +139,23 @@
   cursor: pointer;
 }
 
-.infoToggle:hover,
 .infoToggleActive {
   background: var(--color-surface-hover);
   color: var(--color-text);
+}
+
+@media (hover: hover) {
+  .infoToggle:hover {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+}
+
+@media (hover: none) {
+  .infoToggle:active {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+  }
 }
 
 /* How many filters hold a value — visible while collapsed, so a hidden filter never silently narrows. */
@@ -178,6 +217,16 @@
 .rowCount {
   color: var(--color-text-tertiary);
   font-size: var(--text-xs);
+}
+
+.noticeLink {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--color-text);
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .notice {

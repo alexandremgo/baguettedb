@@ -13,7 +13,7 @@ const MarkdownEditorImpl = lazy(() => import("./MarkdownEditorImpl"));
 interface MarkdownEditorProps extends MarkdownEditorImplProps {
   /** A few lines tall rather than a writing surface, for a form that is always on the page. */
   compact?: boolean;
-  /** Takes the height its container gives it, scrolling its text inside, where it otherwise sizes to its text. */
+  /** Takes the room its container has left when its text is shorter, where it otherwise sizes to its text. */
   fill?: boolean;
 }
 

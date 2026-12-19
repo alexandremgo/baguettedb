@@ -7,7 +7,7 @@
 import { useState } from "react";
 import type { Formula } from "../../api/formulas";
 import { Button } from "../Button";
-import { Dialog } from "../Dialog";
+import { Dialog, PanelBar } from "../Dialog";
 import { useRunFormula } from "../../hooks/useFormulas";
 import { actionVerb, isDestructive, promptParamsOf, runSuccessMessage } from "./actions";
 import { formulaTitle } from "./selectors";
@@ -102,9 +102,23 @@ export function FormulaSelectionActions({
         open={active !== null}
         onClose={() => setActive(null)}
         title={active ? active.name : ""}
+        side
       >
         {active && (
           <>
+            <PanelBar>
+              <Button size="sm" variant="secondary" onClick={() => setActive(null)}>
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                variant={isDestructive(active) ? "destructive" : "primary"}
+                loading={run.isPending}
+                onClick={() => runAction(active)}
+              >
+                {actionVerb(active)}
+              </Button>
+            </PanelBar>
             <p className={styles.confirmText}>
               Runs “{active.name}” on {rowCount} selected row{rowCount === 1 ? "" : "s"}
               {isDestructive(active) ? " and can’t be undone." : "."}
@@ -123,20 +137,6 @@ export function FormulaSelectionActions({
             )}
 
             {errorMessage && <div className={styles.error}>{errorMessage}</div>}
-
-            <div className={styles.confirmActions}>
-              <Button size="sm" variant="secondary" onClick={() => setActive(null)}>
-                Cancel
-              </Button>
-              <Button
-                size="sm"
-                variant={isDestructive(active) ? "destructive" : "primary"}
-                loading={run.isPending}
-                onClick={() => runAction(active)}
-              >
-                {actionVerb(active)}
-              </Button>
-            </div>
           </>
         )}
       </Dialog>

@@ -9,7 +9,7 @@ import type { Formula } from "../../api/formulas";
 import { formulaTitle } from "../Formula/selectors";
 import { useExportStatus } from "../../hooks/useExportStatus";
 import { Button } from "../Button";
-import { Dialog } from "../Dialog";
+import { Dialog, PanelBar } from "../Dialog";
 import styles from "./ExportDialog.module.css";
 
 interface ExportFormulaDialogProps {
@@ -46,7 +46,17 @@ export function ExportFormulaDialog({ bdbId, formula, params, open, onClose }: E
   }
 
   return (
-    <Dialog open={open} onClose={handleClose} title={`Export ${formulaTitle(formula)} as CSV`}>
+    <Dialog open={open} onClose={handleClose} title={`Export ${formulaTitle(formula)} as CSV`} side>
+      <PanelBar>
+        {downloadedFilename && (
+          <Button size="sm" variant="secondary" onClick={handleClose}>
+            Done
+          </Button>
+        )}
+        <Button size="sm" onClick={handleStart} loading={exporting}>
+          {downloadedFilename ? "Export again" : "Start export"}
+        </Button>
+      </PanelBar>
       <div className={styles.body}>
         <p className={styles.explain}>
           Downloads the full result of this view with the parameter values currently entered,
@@ -54,16 +64,6 @@ export function ExportFormulaDialog({ bdbId, formula, params, open, onClose }: E
         </p>
         {errorMessage && <div className={styles.error}>{errorMessage}</div>}
         {downloadedFilename && <p className={styles.success}>Downloaded {downloadedFilename}.</p>}
-        <div className={styles.actions}>
-          <Button onClick={handleStart} loading={exporting}>
-            {downloadedFilename ? "Export again" : "Start export"}
-          </Button>
-          {downloadedFilename && (
-            <Button variant="secondary" onClick={handleClose}>
-              Done
-            </Button>
-          )}
-        </div>
       </div>
     </Dialog>
   );

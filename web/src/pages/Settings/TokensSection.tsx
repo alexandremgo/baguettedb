@@ -128,7 +128,13 @@ export function TokensSection() {
         </div>
       </form>
 
-      <Dialog open={created !== null} onClose={() => setCreated(null)} title={`Token ${created?.name ?? ""} created`}>
+      <Dialog
+        open={created !== null}
+        onClose={() => setCreated(null)}
+        title={`Token ${created?.name ?? ""} created`}
+        // The token shows only once: a click beside the dialog shakes it instead of closing it.
+        holdOnOutsideClick={() => true}
+      >
         {created && (
           <div className={styles.dialogBody}>
             <p className={styles.hint}>Copy it now: it won&apos;t be shown again.</p>

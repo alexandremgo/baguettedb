@@ -180,10 +180,11 @@ func findBdb(ctx context.Context, q database.SQLiteDBTX, id uuid.UUID) (*domain.
 func (r *BdbRepo) FindMember(ctx context.Context, bdbID, userID uuid.UUID) (*domain.Member, error) {
 	var m domain.Member
 	err := r.db.QueryRowContext(ctx,
-		`SELECT bdb_id, user_id, role, created_at, updated_at
-		 FROM bdb_members WHERE bdb_id = $1 AND user_id = $2`,
+		`SELECT m.bdb_id, m.user_id, m.role, m.created_at, m.updated_at, s.favorited_at, s.last_visited_at
+		 FROM bdb_members m `+joinMemberState+`
+		 WHERE m.bdb_id = $1 AND m.user_id = $2`,
 		bdbID, userID,
-	).Scan(&m.BdbID, &m.UserID, &m.Role, &m.CreatedAt, &m.UpdatedAt)
+	).Scan(&m.BdbID, &m.UserID, &m.Role, &m.CreatedAt, &m.UpdatedAt, &m.FavoritedAt, &m.LastVisitedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, domain.ErrMemberNotFound
 	}
@@ -333,12 +334,62 @@ func (r *BdbRepo) ReorderForUser(ctx context.Context, userID uuid.UUID, orderedB
 	})
 }
 
+// joinMemberState joins each member row, aliased m, to its row of bdb_member_state, aliased s, whose columns are NULL
+// for a member who has none yet.
+const joinMemberState = `LEFT JOIN bdb_member_state s ON s.bdb_id = m.bdb_id AND s.user_id = m.user_id`
+
+// Favorite stars the bdb bdbID for its member userID at at, and moves it to the top of that member's own order, as a
+// new membership is placed. A bdb already starred keeps the time of its first star.
+func (r *BdbRepo) Favorite(ctx context.Context, bdbID, userID uuid.UUID, at time.Time) error {
+	return database.InTx(ctx, r.db, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE bdb_members SET display_order = `+topOfListDisplayOrder+` WHERE bdb_id = $1 AND user_id = $2`,
+			bdbID, userID,
+		); err != nil {
+			return fmt.Errorf("moving starred bdb to the top: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO bdb_member_state (bdb_id, user_id, favorited_at) VALUES ($1, $2, $3)
+			 ON CONFLICT (bdb_id, user_id)
+			 DO UPDATE SET favorited_at = COALESCE(bdb_member_state.favorited_at, excluded.favorited_at)`,
+			bdbID, userID, at,
+		); err != nil {
+			return fmt.Errorf("starring bdb: %w", err)
+		}
+		return nil
+	})
+}
+
+// Unfavorite removes the star the member userID put on the bdb bdbID; a bdb without one is left as it is.
+func (r *BdbRepo) Unfavorite(ctx context.Context, bdbID, userID uuid.UUID) error {
+	if _, err := r.db.ExecContext(ctx,
+		`UPDATE bdb_member_state SET favorited_at = NULL WHERE bdb_id = $1 AND user_id = $2`,
+		bdbID, userID,
+	); err != nil {
+		return fmt.Errorf("unstarring bdb: %w", err)
+	}
+	return nil
+}
+
+// RecordVisit stores at as the last time the member userID opened the bdb bdbID.
+func (r *BdbRepo) RecordVisit(ctx context.Context, bdbID, userID uuid.UUID, at time.Time) error {
+	if _, err := r.db.ExecContext(ctx,
+		`INSERT INTO bdb_member_state (bdb_id, user_id, last_visited_at) VALUES ($1, $2, $3)
+		 ON CONFLICT (bdb_id, user_id) DO UPDATE SET last_visited_at = excluded.last_visited_at`,
+		bdbID, userID, at,
+	); err != nil {
+		return fmt.Errorf("recording bdb visit: %w", err)
+	}
+	return nil
+}
+
 // loadMembers loads all members for the given bdb through q, which is either the handle or an open transaction.
 func loadMembers(ctx context.Context, q database.SQLiteDBTX, bdbID uuid.UUID) (_ []domain.Member, err error) {
 	rows, err := q.QueryContext(ctx,
-		`SELECT bdb_id, user_id, role, created_at, updated_at
-		 FROM bdb_members WHERE bdb_id = $1
-		 ORDER BY created_at ASC`, bdbID,
+		`SELECT m.bdb_id, m.user_id, m.role, m.created_at, m.updated_at, s.favorited_at, s.last_visited_at
+		 FROM bdb_members m `+joinMemberState+`
+		 WHERE m.bdb_id = $1
+		 ORDER BY m.created_at ASC`, bdbID,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("loading members: %w", err)
@@ -348,7 +399,9 @@ func loadMembers(ctx context.Context, q database.SQLiteDBTX, bdbID uuid.UUID) (_
 	var members []domain.Member
 	for rows.Next() {
 		var m domain.Member
-		if err := rows.Scan(&m.BdbID, &m.UserID, &m.Role, &m.CreatedAt, &m.UpdatedAt); err != nil {
+		if err := rows.Scan(
+			&m.BdbID, &m.UserID, &m.Role, &m.CreatedAt, &m.UpdatedAt, &m.FavoritedAt, &m.LastVisitedAt,
+		); err != nil {
 			return nil, fmt.Errorf("scanning member: %w", err)
 		}
 		members = append(members, m)

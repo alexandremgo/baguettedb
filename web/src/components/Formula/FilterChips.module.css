@@ -1,0 +1,127 @@
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-full);
+  color: var(--color-text-secondary);
+}
+
+.chipSet {
+  border-style: solid;
+  border-color: var(--color-border);
+  background: var(--color-surface-secondary);
+  color: var(--color-text);
+}
+
+/* The name gives way before the value: a long name is cut, the value stays whole up to its own limit. The whole text
+   shows on hover. Name and value share a size, so centering them keeps them on one baseline, and in the middle of a
+   chip made taller on a phone. */
+.chipButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  min-width: 0;
+  padding: var(--space-1) var(--space-3);
+  border: none;
+  background: transparent;
+  border-radius: var(--radius-full);
+  font: inherit;
+  font-size: var(--text-xs);
+  color: inherit;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+/* A chip with a × keeps less padding on its right, where the × sits. */
+.chipClearable .chipButton {
+  padding-right: var(--space-1);
+}
+
+@media (hover: hover) {
+  .chipButton:hover {
+    color: var(--color-text);
+  }
+}
+
+@media (hover: none) {
+  .chipButton:active {
+    color: var(--color-text);
+  }
+}
+
+.chipLabel {
+  min-width: 0;
+  max-width: 16em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chipSet .chipLabel {
+  flex-shrink: 1;
+  color: var(--color-text-secondary);
+}
+
+.chipValue {
+  flex: none;
+  max-width: 14em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: var(--weight-medium);
+}
+
+.clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-right: var(--space-1);
+  border: none;
+  background: transparent;
+  border-radius: var(--radius-full);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .clear:hover {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+}
+
+@media (hover: none) {
+  .clear:active {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+}
+
+@media (max-width: 768px) {
+  /* The label and the value cut themselves: cut here too, the button would lose the taps that land just beside it. */
+  .chipButton {
+    min-height: 36px;
+    overflow: visible;
+    font-size: var(--text-sm);
+  }
+
+  .clear {
+    width: 32px;
+    height: 32px;
+  }
+
+  /* Takes no tap meant for the chip's text, right before it. */
+  .clear::before {
+    left: 0;
+  }
+}

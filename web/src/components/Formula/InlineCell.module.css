@@ -21,7 +21,14 @@
   }
 }
 
-.display:focus-visible {
+@media (hover: none) {
+  .display:active {
+    border-color: var(--color-border-strong);
+    background-color: var(--color-surface);
+  }
+}
+
+:where(html:not([data-touch])) .display:focus-visible {
   outline: none;
   border-color: var(--color-primary);
   box-shadow: var(--ring);

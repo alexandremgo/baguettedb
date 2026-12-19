@@ -5,7 +5,7 @@ import { Button } from "../../components/Button";
 import { EmptyState } from "../../components/EmptyState";
 import { BookOpen } from "../../components/icons";
 import { Card } from "../../components/Card";
-import { Dialog } from "../../components/Dialog";
+import { Dialog, PanelBar } from "../../components/Dialog";
 import { Input } from "../../components/Input";
 import { SkeletonRows } from "../../components/Skeleton";
 import { Table } from "../../components/Table";
@@ -152,9 +152,32 @@ export function SkillsTab({ bdbId, canEdit }: SkillsTabProps) {
         open={!!openSkill}
         onClose={closeModal}
         title={openSkill?.name}
-        className={styles.dialog}
+        side
       >
-        {openSkill && !confirmingDelete && (
+        {openSkill && canEdit && (
+          <PanelBar start={confirmingDelete ? "Delete this skill? This cannot be undone." : undefined}>
+            {confirmingDelete ? (
+              <>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setConfirmingDelete(false)}
+                  disabled={deleteSkillMutation.isPending}
+                >
+                  Cancel
+                </Button>
+                <Button variant="destructive" size="sm" onClick={handleDelete} loading={deleteSkillMutation.isPending}>
+                  Delete
+                </Button>
+              </>
+            ) : (
+              <Button variant="secondary" size="sm" onClick={() => setConfirmingDelete(true)}>
+                Delete
+              </Button>
+            )}
+          </PanelBar>
+        )}
+        {openSkill && (
           <div className={styles.modalContent}>
             <p className={styles.modalDescription}>{openSkill.description}</p>
 
@@ -183,46 +206,9 @@ export function SkillsTab({ bdbId, canEdit }: SkillsTabProps) {
 
             <div className={styles.bodyLabel}>Body</div>
             <pre className={styles.body}>{openSkill.body}</pre>
-
-            {canEdit && (
-              <div className={styles.modalActions}>
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  onClick={() => setConfirmingDelete(true)}
-                >
-                  Delete
-                </Button>
-              </div>
-            )}
           </div>
         )}
 
-        {openSkill && confirmingDelete && (
-          <div className={styles.modalContent}>
-            <p className={styles.confirmText}>
-              Delete skill <strong>{openSkill.name}</strong>? This cannot be undone.
-            </p>
-            <div className={styles.modalActions}>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setConfirmingDelete(false)}
-                disabled={deleteSkillMutation.isPending}
-              >
-                Cancel
-              </Button>
-              <Button
-                variant="destructive"
-                size="sm"
-                onClick={handleDelete}
-                loading={deleteSkillMutation.isPending}
-              >
-                Delete
-              </Button>
-            </div>
-          </div>
-        )}
       </Dialog>
     </div>
   );

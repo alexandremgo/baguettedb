@@ -3,9 +3,10 @@
   /* =============================
      Primary — caramel
      ============================= */
-  --color-primary: hsl(var(--color-caramel-500));
-  --color-primary-hover: hsl(var(--color-caramel-600));
-  --color-primary-active: hsl(var(--color-caramel-700));
+  /* caramel-600: white text on it reaches 4.5:1, which caramel-500 doesn't. */
+  --color-primary: hsl(var(--color-caramel-600));
+  --color-primary-hover: hsl(var(--color-caramel-700));
+  --color-primary-active: hsl(var(--color-caramel-800));
   --color-primary-subtle: hsl(var(--color-caramel-50));
   --color-primary-subtle-hover: hsl(var(--color-caramel-100));
   /* Text and icons on a *-subtle background (active items, badges); one per functional color below too. */
@@ -70,6 +71,22 @@
 
   /* Soft caramel halo behind the sign-in surfaces. */
   --color-entrance-glow: hsl(var(--color-caramel-100) / 0.55);
+
+  /* =============================
+     bdb tiles: six background and text pairs, one picked from the bdb's id
+     ============================= */
+  --color-tile-1-bg: hsl(33 62% 90%);
+  --color-tile-1-text: hsl(31 77% 24%);
+  --color-tile-2-bg: hsl(210 47% 92%);
+  --color-tile-2-text: hsl(209 46% 29%);
+  --color-tile-3-bg: hsl(110 32% 92%);
+  --color-tile-3-text: hsl(122 29% 26%);
+  --color-tile-4-bg: hsl(0 55% 93%);
+  --color-tile-4-text: hsl(0 45% 30%);
+  --color-tile-5-bg: hsl(266 39% 93%);
+  --color-tile-5-text: hsl(262 37% 32%);
+  --color-tile-6-bg: hsl(40 15% 93%);
+  --color-tile-6-text: hsl(30 7% 27%);
 }
 
 /* =============================
@@ -120,6 +137,19 @@
   --ring-destructive-color: hsl(0 72% 60% / 0.3);
 
   --color-entrance-glow: hsl(var(--color-caramel-700) / 0.16);
+
+  --color-tile-1-bg: hsl(31 48% 30%);
+  --color-tile-1-text: hsl(33 80% 88%);
+  --color-tile-2-bg: hsl(212 45% 32%);
+  --color-tile-2-text: hsl(210 80% 90%);
+  --color-tile-3-bg: hsl(130 32% 27%);
+  --color-tile-3-text: hsl(115 55% 86%);
+  --color-tile-4-bg: hsl(0 42% 32%);
+  --color-tile-4-text: hsl(0 80% 90%);
+  --color-tile-5-bg: hsl(264 35% 34%);
+  --color-tile-5-text: hsl(266 75% 91%);
+  --color-tile-6-bg: hsl(var(--color-gray-600));
+  --color-tile-6-text: hsl(var(--color-gray-100));
 
   --shadow-sm: 0 1px 2px hsl(0 0% 0% / 0.3);
   --shadow-md: 0 2px 8px hsl(0 0% 0% / 0.4);

@@ -35,6 +35,9 @@ func NewRouter(
 		r.Patch("/api/bdbs/v1/bdbs/{bdbID}", handler.UpdateBdb)
 		r.Delete("/api/bdbs/v1/bdbs/{bdbID}", handler.DeleteBdb)
 		r.Post("/api/bdbs/v1/bdbs/{bdbID}/restore", handler.RestoreBdb)
+		r.Put("/api/bdbs/v1/bdbs/{bdbID}/favorite", handler.FavoriteBdb)
+		r.Delete("/api/bdbs/v1/bdbs/{bdbID}/favorite", handler.UnfavoriteBdb)
+		r.Post("/api/bdbs/v1/bdbs/{bdbID}/visit", handler.RecordBdbVisit)
 
 		r.Get("/api/bdbs/v1/bdbs/{bdbID}/members", handler.ListMembers)
 		r.Patch("/api/bdbs/v1/bdbs/{bdbID}/members/{userID}", handler.UpdateMemberRole)

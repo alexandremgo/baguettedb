@@ -37,7 +37,8 @@ interface InlineCellProps {
   /** The value an edit starts from, where it is not the one shown (a column showing a name for a stored id);
    *  absent, `value`. */
   editValue?: unknown;
-  /** Puts the control in the flow, in place of the value, where there is no column for it to keep the width of. */
+  /** Puts the control in the flow, in place of the value, where there is no column for it to keep the width of; a
+   *  blank value then reads "Empty", as in a list of fields. */
   inFlow?: boolean;
   rowId: number;
   /** The raw value of a write still in flight, shown in place of the stored one. */
@@ -149,7 +150,7 @@ export function InlineCell({
   const restingText = shown?.kind === "text" ? shown.text : "";
   const restingContent: ReactNode =
     shown === null ? (
-      <span className={styles.blank}>—</span>
+      <span className={styles.blank}>{inFlow ? "Empty" : "—"}</span>
     ) : shown.kind === "mark" ? (
       <YesNoMark yes={shown.yes} />
     ) : (

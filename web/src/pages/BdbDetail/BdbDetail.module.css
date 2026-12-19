@@ -19,19 +19,106 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  margin-bottom: var(--space-2);
+  margin-bottom: var(--space-1);
 }
 
 /* Pushes the Delete button to the right edge while keeping title + badge naturally left-aligned. */
 .headerActions {
   margin-left: auto;
   display: flex;
+  align-items: center;
   gap: var(--space-2);
 }
 
 .title {
-  font-size: var(--text-2xl);
+  min-width: 0;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-3xl);
   font-weight: var(--weight-bold);
+  letter-spacing: -0.01em;
+  overflow-wrap: break-word;
+}
+
+.headerButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1-5);
+  min-width: 32px;
+  height: 32px;
+  padding: 0 var(--space-2);
+  border: none;
+  background: transparent;
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.headerButtonOn {
+  background: var(--color-surface-hover);
+  color: var(--color-text);
+}
+
+@media (hover: hover) {
+  .headerButton:hover {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+}
+
+@media (hover: none) {
+  .headerButton:active {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+}
+
+.shareButton {
+  color: var(--color-text);
+}
+
+.sectionBar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.backToViews {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-1);
+  border: none;
+  background: transparent;
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .backToViews:hover {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+}
+
+@media (hover: none) {
+  .backToViews:active {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+}
+
+.phoneBack {
+  display: none;
 }
 
 .ownerAttribution {
@@ -40,10 +127,15 @@
   white-space: nowrap;
 }
 
+/* One line, cut with an ellipsis: the whole text shows on hover. */
 .description {
+  max-width: 72ch;
   color: var(--color-text-secondary);
   font-size: var(--text-sm);
-  margin-bottom: var(--space-6);
+  margin: 0 0 var(--space-6);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .addDescription {
@@ -58,335 +150,24 @@
   margin-bottom: var(--space-6);
 }
 
-.addDescription:hover {
-  color: var(--color-text-secondary);
-  text-decoration: underline;
-}
-
-/* When the tabs do not fit, they scroll sideways inside the bar, so the page keeps its width.
-
-   The line under the bar is an inset shadow and not a border. The bottom border of the selected tab is drawn over
-   it, and it stays inside the area that the bar clips. */
-.tabBar {
-  display: flex;
-  gap: var(--space-1);
-  box-shadow: inset 0 -2px 0 var(--color-border);
-  margin-bottom: var(--space-6);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.tabBar::-webkit-scrollbar {
-  display: none;
-}
-
-.tab {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  padding: var(--space-2) var(--space-4);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-semibold);
-  white-space: nowrap;
-  color: var(--color-text-secondary);
-  background: none;
-  border: none;
-  border-bottom: 2px solid transparent;
-  cursor: pointer;
-}
-
-.tab svg {
-  flex-shrink: 0;
-}
-
-/* On a phone, a tab only shows its label, without its icon. */
-@media (max-width: 640px) {
-  .tab svg {
-    display: none;
+@media (hover: hover) {
+  .addDescription:hover {
+    color: var(--color-text-secondary);
+    text-decoration: underline;
   }
 }
 
-.tab:hover {
-  color: var(--color-text);
-}
-
-.tabActive {
-  color: var(--color-primary);
-  border-bottom-color: var(--color-primary);
+@media (hover: none) {
+  .addDescription:active {
+    color: var(--color-text-secondary);
+    text-decoration: underline;
+  }
 }
 
 .sections {
   display: flex;
   flex-direction: column;
   gap: var(--space-8);
-}
-
-.sectionTitle {
-  font-size: var(--text-lg);
-  font-weight: var(--weight-semibold);
-  margin-bottom: var(--space-3);
-}
-
-/* Database layout */
-
-.dbLayout {
-  display: flex;
-  gap: var(--space-4);
-  min-height: 300px;
-}
-
-.tableList {
-  width: 180px;
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-0-5);
-}
-
-.tableItem {
-  padding: var(--space-1-5) var(--space-2);
-  border-radius: var(--radius-md);
-  font-size: var(--text-sm);
-  color: var(--color-text-secondary);
-  text-align: left;
-  transition: background-color var(--duration-fast),
-    color var(--duration-fast);
-}
-
-.tableItem:hover {
-  background-color: var(--color-surface-hover);
-  color: var(--color-text);
-}
-
-.tableItemActive {
-  background-color: var(--color-primary-subtle);
-  color: var(--color-primary-text);
-}
-
-.tableContent {
-  flex: 1;
-  min-width: 0;
-}
-
-.selectHint {
-  color: var(--color-text-tertiary);
-  font-size: var(--text-sm);
-  padding: var(--space-8) 0;
-  text-align: center;
-}
-
-/* Schema */
-
-.tableTitle {
-  font-size: var(--text-base);
-  font-weight: var(--weight-semibold);
-  margin-bottom: var(--space-3);
-}
-
-.schemaSection {
-  margin-bottom: var(--space-6);
-}
-
-/* Data */
-
-.dataSection {
-  margin-top: var(--space-2);
-}
-
-.dataHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  margin-bottom: var(--space-2);
-}
-
-.rowFilterWrap {
-  position: relative;
-  flex: 1;
-}
-
-.rowFilter {
-  width: 100%;
-  height: 30px;
-  padding: 0 var(--space-8) 0 var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background-color: var(--color-surface);
-  color: var(--color-text);
-  font-size: var(--text-sm);
-}
-
-/* The native search-clear button clashes with the theme; the drawn clear button stands in for it. */
-.rowFilter::-webkit-search-cancel-button {
-  -webkit-appearance: none;
-  appearance: none;
-}
-
-.rowFilterClear {
-  position: absolute;
-  right: var(--space-1);
-  top: 50%;
-  transform: translateY(-50%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border: none;
-  border-radius: var(--radius-full);
-  background: transparent;
-  color: var(--color-text-tertiary);
-  cursor: pointer;
-}
-
-.rowFilterClear:hover {
-  background: var(--color-surface-hover);
-  color: var(--color-text);
-}
-
-.rowFilter::placeholder {
-  color: var(--color-text-tertiary);
-}
-
-.rowFilter:focus {
-  outline: none;
-  border-color: var(--color-primary);
-  box-shadow: var(--ring);
-}
-
-.loadMoreBar {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  margin-top: var(--space-2);
-}
-
-.loadMoreHint {
-  font-size: var(--text-xs);
-  color: var(--color-text-tertiary);
-}
-
-.dataLabel {
-  /* Reserved width: the count text changes as the filter narrows, and a flexing label would make
-     the input beside it jump. */
-  flex: 0 0 11rem;
-  text-align: right;
-  white-space: nowrap;
-  font-size: var(--text-sm);
-  color: var(--color-text-secondary);
-}
-
-.nullValue {
-  color: var(--color-text-tertiary);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-}
-
-/* Caps the data grid so long tables scroll under their own sticky header instead of the page. */
-.dataTable {
-  max-height: 65vh;
-  overflow: auto;
-}
-
-/* Member column */
-
-.memberName {
-  display: block;
-  font-weight: var(--weight-medium);
-  font-size: var(--text-sm);
-}
-
-.memberEmail {
-  display: block;
-  font-size: var(--text-xs);
-  color: var(--color-text-secondary);
-}
-
-.userId {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--color-text-secondary);
-}
-
-/* Section header with action button */
-
-.sectionHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: var(--space-3);
-}
-
-.sectionHeader .sectionTitle {
-  margin-bottom: 0;
-}
-
-/* Role select in members table */
-
-.roleSelect {
-  min-width: 100px;
-}
-
-/* Invite form dialog */
-
-.inviteForm {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-.inviteResult {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.inviteResultLabel {
-  font-size: var(--text-sm);
-  color: var(--color-text-secondary);
-}
-
-.inviteLinkRow {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-}
-
-.inviteLinkInput {
-  flex: 1;
-  padding: var(--space-2);
-  font-size: var(--text-sm);
-  font-family: var(--font-mono);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  color: var(--color-text);
-}
-
-/* Invites table — overflow visible so TruncatedCell popovers are not clipped */
-
-.invitesTable {
-  overflow: visible;
-}
-
-/* Invites table */
-
-.inviteLink {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--color-text-secondary);
-}
-
-.expiration {
-  font-size: var(--text-sm);
-  color: var(--color-text-secondary);
-}
-
-.emptyTables {
-  color: var(--color-text-tertiary);
-  font-size: var(--text-sm);
 }
 
 /* Placeholder mirroring the page title while the bdb loads. */
@@ -400,15 +181,51 @@
   color: var(--color-destructive);
 }
 
+/* On a phone the buttons take a row of their own above the name, so a long name gets the full width. It is the top row
+   of the page, with the way back at its start. */
 @media (max-width: 768px) {
-  .dbLayout {
-    flex-direction: column;
+  .header {
+    flex-wrap: wrap;
   }
 
-  .tableList {
+  .headerActions {
+    order: -1;
     width: 100%;
-    flex-direction: row;
-    flex-wrap: wrap;
+    justify-content: flex-end;
     gap: var(--space-1);
+    margin-top: calc(var(--space-2) * -1);
+  }
+
+  /* Its arrow starts where the text below starts: the padding sits outside. */
+  .phoneBack {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-height: 44px;
+    margin: 0 auto 0 calc(var(--space-2) * -1);
+    padding: 0 var(--space-3) 0 var(--space-1);
+    border-radius: var(--radius-md);
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+    text-decoration: none;
+  }
+
+  .phoneBack:active {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+
+  .sectionBar {
+    display: none;
+  }
+
+  .headerButton {
+    min-width: 44px;
+    height: 44px;
+  }
+
+  .title {
+    flex: 1;
+    font-size: var(--text-2xl);
   }
 }

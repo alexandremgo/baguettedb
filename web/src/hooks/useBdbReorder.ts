@@ -11,9 +11,8 @@ import type { Bdb } from "../api/bdbs";
 import { useReorderBdbs } from "./useBdbMutations";
 
 /**
- * Drives the reorder mode shared by the shells that list bdbs: the toggle state, the dnd sensors,
- * and turning a drop into a persisted arrangement. Each shell supplies its own row rendering, since
- * a sidebar entry and a standalone list item look nothing alike.
+ * Drives the reorder mode of a list of bdbs: the toggle state, the dnd sensors, and turning a drop into a persisted
+ * arrangement. The list draws its own rows.
  */
 export function useBdbReorder(bdbs: Bdb[]) {
   const [reordering, setReordering] = useState(false);

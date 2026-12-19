@@ -44,11 +44,6 @@
 
 /* Skill detail modal */
 
-.dialog {
-  max-width: 720px;
-  width: 90vw;
-}
-
 .modalContent {
   display: flex;
   flex-direction: column;
@@ -95,16 +90,4 @@
   word-break: break-word;
   max-height: 480px;
   overflow-y: auto;
-}
-
-.modalActions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-}
-
-.confirmText {
-  font-size: var(--text-sm);
-  color: var(--color-text);
 }

@@ -28,6 +28,12 @@
   margin: var(--space-1) 0;
 }
 
+/* Blank lines as they were typed, each as tall as a line of text. The margin takes back the one of the paragraph
+   around them, so a blank line adds just its own height. */
+.markdown .blankLines {
+  margin: calc(var(--space-1) * -1) 0;
+}
+
 .markdown ul,
 .markdown ol {
   padding-left: var(--space-5);

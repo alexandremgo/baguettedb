@@ -1,0 +1,18 @@
+.tile {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 22%;
+  font-weight: var(--weight-bold);
+  letter-spacing: -0.02em;
+  line-height: 1;
+  user-select: none;
+}
+
+.color1 { background: var(--color-tile-1-bg); color: var(--color-tile-1-text); }
+.color2 { background: var(--color-tile-2-bg); color: var(--color-tile-2-text); }
+.color3 { background: var(--color-tile-3-bg); color: var(--color-tile-3-text); }
+.color4 { background: var(--color-tile-4-bg); color: var(--color-tile-4-text); }
+.color5 { background: var(--color-tile-5-bg); color: var(--color-tile-5-text); }
+.color6 { background: var(--color-tile-6-bg); color: var(--color-tile-6-text); }

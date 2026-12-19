@@ -128,6 +128,46 @@ func (h *Handler) ReorderBdbs(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// FavoriteBdb handles PUT /api/bdbs/v1/bdbs/{bdbID}/favorite.
+func (h *Handler) FavoriteBdb(w http.ResponseWriter, r *http.Request) {
+	h.setFavorite(w, r, true)
+}
+
+// UnfavoriteBdb handles DELETE /api/bdbs/v1/bdbs/{bdbID}/favorite.
+func (h *Handler) UnfavoriteBdb(w http.ResponseWriter, r *http.Request) {
+	h.setFavorite(w, r, false)
+}
+
+// setFavorite stars the bdb in the caller's list, or removes the star, and answers 204.
+func (h *Handler) setFavorite(w http.ResponseWriter, r *http.Request, favorite bool) {
+	userID, bdbID, ok := h.parseIDs(w, r)
+	if !ok {
+		return
+	}
+
+	if err := h.bdbSvc.SetFavorite(r.Context(), userID, bdbID, favorite); err != nil {
+		h.respondError(w, userID, err)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// RecordBdbVisit handles POST /api/bdbs/v1/bdbs/{bdbID}/visit.
+func (h *Handler) RecordBdbVisit(w http.ResponseWriter, r *http.Request) {
+	userID, bdbID, ok := h.parseIDs(w, r)
+	if !ok {
+		return
+	}
+
+	if err := h.bdbSvc.RecordVisit(r.Context(), userID, bdbID); err != nil {
+		h.respondError(w, userID, err)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
 // GetBdb handles GET /api/bdbs/v1/bdbs/{bdbID}.
 func (h *Handler) GetBdb(w http.ResponseWriter, r *http.Request) {
 	userID, bdbID, ok := h.parseIDs(w, r)

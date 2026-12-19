@@ -284,9 +284,18 @@
   cursor: pointer;
 }
 
-.fold:hover {
-  background-color: var(--color-surface-hover);
-  color: var(--color-text);
+@media (hover: hover) {
+  .fold:hover {
+    background-color: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+}
+
+@media (hover: none) {
+  .fold:active {
+    background-color: var(--color-surface-hover);
+    color: var(--color-text);
+  }
 }
 
 /* The line that says the whole text could not be loaded. */

@@ -50,7 +50,8 @@ interface FormulaCalendarViewProps {
   attached: Formula[];
   canWrite: boolean;
   hasDetail: boolean;
-  onOpenDetail: (rowId: number) => void;
+  /** Opens a row's details; order lists the rows as the board reads, column by column, for stepping through them. */
+  onOpenDetail: (rowId: number, order?: number[]) => void;
   /** The parent row when this calendar renders inside a row-detail modal. */
   parentRowId?: number | null;
   /** Blocks order persistence while the caller knows the rows are a subset (a filter) — renumbering

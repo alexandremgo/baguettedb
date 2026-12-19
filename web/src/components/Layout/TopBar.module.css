@@ -1,70 +1,53 @@
+/* Clear of a phone's notch when held sideways. The status bar needs nothing: an installed app's page starts below it. */
 .topBar {
   display: flex;
   align-items: center;
-  height: 52px;
-  padding: 0 var(--space-6);
-  border-bottom: 1px solid var(--color-border);
-  background-color: var(--color-surface);
+  height: 48px;
+  padding: 0 max(var(--space-2), env(safe-area-inset-right)) 0 max(var(--space-2), env(safe-area-inset-left));
 }
 
 .menuButton {
-  display: none;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
+  border: none;
+  background: transparent;
   border-radius: var(--radius-md);
-  font-size: var(--text-xl);
-  cursor: pointer;
-  color: var(--color-text);
-  margin-right: var(--space-2);
-}
-
-.menuButton:hover {
-  background-color: var(--color-surface-hover);
-}
-
-.spacer {
-  flex: 1;
-}
-
-.user {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.name {
-  font-size: var(--text-sm);
   color: var(--color-text-secondary);
-}
-
-.themeToggle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-md);
-  font-size: var(--text-base);
   cursor: pointer;
-  transition: background-color var(--duration-fast);
 }
 
-.themeToggle:hover {
-  background-color: var(--color-surface-hover);
+.logo {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  text-decoration: none;
 }
 
-@media (max-width: 768px) {
-  .topBar {
-    padding: 0 var(--space-4);
+/* A touch screen keeps :hover on what was last tapped, so there the look follows the finger with :active. */
+@media (hover: hover) {
+  .menuButton:hover {
+    background-color: var(--color-surface-hover);
+    color: var(--color-text);
   }
 
-  .menuButton {
-    display: flex;
+  .logo:hover {
+    background-color: var(--color-surface-hover);
+  }
+}
+
+@media (hover: none) {
+  .menuButton:active {
+    background-color: var(--color-surface-hover);
+    color: var(--color-text);
   }
 
-  .name {
-    display: none;
+  .logo:active {
+    background-color: var(--color-surface-hover);
   }
 }

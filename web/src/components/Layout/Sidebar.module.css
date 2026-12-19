@@ -1,104 +1,238 @@
 .sidebar {
-  width: 240px;
+  width: 248px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
+  gap: var(--space-1);
+  /* The visible height: 100vh is taller than what an installed app on a phone shows, and cut the bottom off. */
+  height: 100dvh;
+  position: sticky;
+  top: 0;
   background-color: var(--color-surface-secondary);
   border-right: 1px solid var(--color-border);
-  padding: var(--space-4);
+  /* Clear of a phone's home bar, and of its notch when held sideways. */
+  padding: var(--space-2) var(--space-2) max(var(--space-2), env(safe-area-inset-bottom))
+    max(var(--space-2), env(safe-area-inset-left));
+  font-size: var(--text-sm);
 }
 
-.logo {
-  margin-bottom: var(--space-6);
+.collapsed {
+  display: none;
 }
 
-.logoLink {
+.header {
   display: flex;
   align-items: center;
-  font-size: var(--text-base);
+  gap: var(--space-0-5);
+}
+
+.collapseButton,
+.rowButton {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: var(--color-text-secondary);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.collapseButton {
+  width: 28px;
+  height: 28px;
+  opacity: 0;
+  transition: opacity var(--duration-fast);
+}
+
+.collapseButton:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .sidebar:hover .collapseButton {
+    opacity: 1;
+  }
+
+  .collapseButton:hover,
+  .rowButton:hover {
+    background-color: var(--color-surface-active);
+    color: var(--color-text);
+  }
+}
+
+@media (hover: none) {
+  .collapseButton:active,
+  .rowButton:active {
+    background-color: var(--color-surface-active);
+    color: var(--color-text);
+  }
+}
+
+.primaryNav {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-bottom: var(--space-2);
+}
+
+.navItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 30px;
+  padding: 0 var(--space-2);
+  border: none;
+  background: transparent;
+  border-radius: var(--radius-md);
+  font: inherit;
+  color: var(--color-text-secondary);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .navItem:hover {
+    background-color: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+}
+
+@media (hover: none) {
+  .navItem:active {
+    background-color: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+}
+
+.navItemActive,
+.navItemActive:hover,
+.navItemActive:active {
+  background-color: var(--color-surface-active);
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+/* A link without an icon of its own starts its text where the others' text starts. */
+.navItemNoIcon {
+  padding-left: calc(var(--space-2) * 2 + 16px);
+}
+
+.navItemName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shortcut {
+  font: inherit;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+/* A touch screen has no keys to press. */
+@media (hover: none) {
+  .shortcut {
+    display: none;
+  }
 }
 
 .navArea {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.sectionLabel {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text-secondary);
 }
 
 .sectionHeader {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: var(--space-2);
-  padding: 0 var(--space-2);
 }
 
-.sectionLabel {
-  font-size: var(--text-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--color-text-tertiary);
+.sectionHeader .sectionLabel {
+  flex: 1;
 }
 
 .reorderToggle {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
+  width: 24px;
+  height: 24px;
   border: none;
   background: transparent;
-  /* Padding widens the tap target without adding height to the label row; negative margin keeps the
-     button from pushing the header taller than the label it sits beside. */
-  padding: var(--space-2);
-  margin: calc(-1 * var(--space-2));
-  color: var(--color-text-tertiary);
+  border-radius: var(--radius-md);
+  color: var(--color-text-secondary);
   cursor: pointer;
 }
 
-.reorderToggle:hover,
 .reorderToggle[aria-pressed="true"] {
+  background-color: var(--color-surface-active);
   color: var(--color-text);
+}
+
+@media (hover: hover) {
+  .reorderToggle:hover {
+    background-color: var(--color-surface-active);
+    color: var(--color-text);
+  }
+}
+
+@media (hover: none) {
+  .reorderToggle:active {
+    background-color: var(--color-surface-active);
+    color: var(--color-text);
+  }
 }
 
 .sortableRow {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
-  padding: var(--space-1-5) var(--space-2);
+  gap: var(--space-2);
+  min-height: 30px;
+  padding: 0 0 0 var(--space-2);
   border-radius: var(--radius-md);
-  background-color: var(--color-surface-secondary);
+  color: var(--color-text);
 }
 
 .sortableRowDragging {
-  background-color: var(--color-surface-hover);
-  box-shadow: var(--shadow-md);
-  /* Lifts the row above its siblings while it travels. */
   position: relative;
   z-index: 1;
-}
-
-.sortableName {
-  flex: 1;
-  font-size: var(--text-sm);
-  color: var(--color-text-secondary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  background-color: var(--color-surface-hover);
+  box-shadow: var(--shadow-md);
 }
 
 .dragHandle {
-  display: flex;
+  flex: none;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
-  /* 44px keeps the touch target at the platform minimum while the grip glyph stays 16px. Negative
-     margin absorbs the extra height so reorder rows line up with the nav links they replace. */
-  width: 44px;
-  height: 44px;
-  margin: -13px calc(-1 * var(--space-1)) -13px 0;
+  width: 30px;
+  height: 30px;
   border: none;
   background: transparent;
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
   cursor: grab;
-  /* Required, and scoped to the handle only: it tells the browser to hand this element's touch
-     gestures to the drag instead of scrolling. On the row it would stop the sidebar scrolling. */
+  /* Hands this element's touch gestures to the drag instead of scrolling; on the row it would stop the sidebar
+     scrolling. */
   touch-action: none;
 }
 
@@ -106,84 +240,118 @@
   cursor: grabbing;
 }
 
-.dragHandle:hover {
-  color: var(--color-text);
+@media (hover: hover) {
+  .dragHandle:hover {
+    color: var(--color-text);
+  }
 }
 
-.nav {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-0-5);
+@media (hover: none) {
+  .dragHandle:active {
+    color: var(--color-text);
+  }
 }
 
-.navItem {
+.bdbRow {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1-5) var(--space-2);
   border-radius: var(--radius-md);
-  font-size: var(--text-sm);
-  color: var(--color-text-secondary);
-  transition: background-color var(--duration-fast),
-    color var(--duration-fast);
-  overflow: hidden;
-  white-space: nowrap;
 }
 
-.navItemName {
+@media (hover: hover) {
+  .bdbRow:hover {
+    background-color: var(--color-surface-hover);
+  }
+}
+
+@media (hover: none) {
+  .bdbRow:active {
+    background-color: var(--color-surface-hover);
+  }
+}
+
+.bdbLink {
   flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.navItemBadge {
-  flex-shrink: 0;
-}
-
-.navItem:hover {
-  background-color: var(--color-surface-hover);
+  min-width: 0;
   color: var(--color-text);
 }
 
-.navItemActive {
-  background-color: var(--color-primary-subtle);
-  color: var(--color-primary-text);
+@media (hover: hover) {
+  .bdbLink:hover {
+    background: transparent;
+  }
 }
 
-/* Mirrors .navItem so an action button sits flush with the nav links. */
-.navButton {
-  display: block;
-  width: 100%;
-  padding: var(--space-1-5) var(--space-2);
-  border-radius: var(--radius-md);
-  font-size: var(--text-sm);
+@media (hover: none) {
+  .bdbLink:active {
+    background: transparent;
+  }
+}
+
+.sharedMark {
+  flex: none;
+  display: inline-flex;
   color: var(--color-text-secondary);
-  transition: background-color var(--duration-fast),
-    color var(--duration-fast);
+}
+
+.rowButton {
+  width: 24px;
+  height: 24px;
+  opacity: 0;
+}
+
+.rowButton:focus-visible,
+.rowButtonOn {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .bdbRow:hover .rowButton {
+    opacity: 1;
+  }
+}
+
+.showAll {
+  width: 100%;
+  padding: var(--space-1) var(--space-2) var(--space-1) calc(var(--space-2) + 28px);
   border: none;
   background: transparent;
-  font-family: inherit;
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
   text-align: left;
   cursor: pointer;
 }
 
-.navButton:hover {
-  background-color: var(--color-surface-hover);
-  color: var(--color-text);
+@media (hover: hover) {
+  .showAll:hover {
+    background-color: var(--color-surface-hover);
+    color: var(--color-text);
+  }
 }
 
-.extSection {
-  margin-top: var(--space-4);
-  padding-top: var(--space-4);
+@media (hover: none) {
+  .showAll:active {
+    background-color: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+}
+
+.footer {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding-top: var(--space-2);
   border-top: 1px solid var(--color-border);
 }
 
-.actions {
-  margin-top: var(--space-4);
-}
-
-.createButton {
-  width: 100%;
+/* With no pointer to hover with, as on a tablet, the buttons that show on hover always show. */
+@media (hover: none) {
+  .collapseButton,
+  .rowButton {
+    opacity: 1;
+  }
 }
 
 @media (max-width: 768px) {
@@ -193,13 +361,40 @@
     left: 0;
     bottom: 0;
     z-index: 20;
+    width: min(304px, 85vw);
     transform: translateX(-100%);
     transition: transform var(--duration-normal) ease;
-    box-shadow: none;
+  }
+
+  .collapsed {
+    display: flex;
   }
 
   .sidebarOpen {
     transform: translateX(0);
     box-shadow: var(--shadow-lg);
+  }
+
+  .navItem,
+  .showAll {
+    min-height: 44px;
+  }
+
+  .rowButton {
+    width: 44px;
+    height: 44px;
+    opacity: 1;
+  }
+
+  .collapseButton,
+  .reorderToggle,
+  .dragHandle {
+    width: 44px;
+    height: 44px;
+    opacity: 1;
+  }
+
+  .sortableRow {
+    min-height: 44px;
   }
 }

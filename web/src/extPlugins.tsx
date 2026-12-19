@@ -24,7 +24,7 @@ export interface ExtFooterLink {
   label: string;
 }
 
-/** Describes one entry in the TopBar user dropdown menu. */
+/** Describes one entry in the account menu at the top of the sidebar. */
 export type ExtUserMenuItem =
   | { type: "link"; to: string; label: string }
   | {
@@ -72,7 +72,7 @@ export interface ExtPlugin {
   /** Additional sidebar nav items rendered below the bdbs list. */
   navItems: ExtNavItem[];
 
-  /** Additional items injected into the TopBar user menu. */
+  /** Additional items injected into the account menu at the top of the sidebar. */
   userMenuItems: ExtUserMenuItem[];
 
   /**

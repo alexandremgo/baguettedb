@@ -71,7 +71,8 @@ export interface LaneBoardProps {
   attached: Formula[];
   canWrite: boolean;
   hasDetail: boolean;
-  onOpenDetail: (rowId: number) => void;
+  /** Opens a row's details; order lists the rows as the board reads, column by column, for stepping through them. */
+  onOpenDetail: (rowId: number, order?: number[]) => void;
   /** The parent row when this board renders inside a row-detail modal. */
   parentRowId?: number | null;
   /** Blocks order persistence while the caller knows the rows are a subset (a filter, an unloaded
@@ -252,6 +253,7 @@ export function LaneBoard({
     parentRowId,
   });
 
+
   const display = formula.display;
   const titleColumn = roleColumn(display, "title");
   const bodyColumn = roleColumn(display, "body");
@@ -331,6 +333,8 @@ export function LaneBoard({
     }
     return layout;
   }, [dragLayout, localLayout, baseLayout, rowById]);
+  // The cards as the board reads them, column by column, handed to a card's details for stepping through them.
+  const readingOrder = [...effectiveLayout.values()].flat();
 
   // A mouse drags after a small distance (a click stays a click); a finger lifts a card by
   // pressing and holding — a short swipe within the delay stays a scroll, which whole-card
@@ -497,11 +501,11 @@ export function LaneBoard({
     if (!row) return null;
     const title = String(row[titleIdx]?.value ?? "");
     const body = bodyIdx >= 0 ? String(row[bodyIdx]?.value ?? "") : "";
-    const menuItems = slot.menuItemsFor(rowId, row);
+    const menuItems = slot.menuItemsFor(rowId, row, false, () => onOpenDetail(rowId, readingOrder));
     // The card tap opens the detail when one is slotted (a read, so viewers get it too), else the
     // seeded edit dialog, else the card is inert.
     const onTap = hasDetail
-      ? () => onOpenDetail(rowId)
+      ? () => onOpenDetail(rowId, readingOrder)
       : slot.editAction
         ? () => slot.openDialog(slot.editAction!, rowId, rowValues(row))
         : undefined;
@@ -557,7 +561,7 @@ export function LaneBoard({
           }
         />
       )}
-      {slot.addAction && !quickAdd && (
+      {slot.addAction && !quickAdd && !slot.addInHeader && (
         <div className={styles.addBar}>
           <Button
             size="sm"

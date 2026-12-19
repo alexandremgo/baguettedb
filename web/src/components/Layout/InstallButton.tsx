@@ -7,9 +7,17 @@ interface InstallButtonProps {
   onSelect?: () => void;
 }
 
-/** An always-visible "Install app" action. Where the browser captured an install prompt (Chromium)
- *  the click fires the native dialog; otherwise it shows how to install manually. We don't try to
- *  detect whether the app is already installed — that isn't reliable from a browser tab. */
+/** Whether the page runs as the installed app, in its own window: iOS says so through navigator.standalone. */
+function runsInstalled(): boolean {
+  return (
+    window.matchMedia("(display-mode: standalone)").matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true
+  );
+}
+
+/** An "Install app" action, left out inside the installed app itself. Where the browser captured an install prompt
+ *  (Chromium) the click fires the native dialog; otherwise it shows how to install manually. From a browser tab
+ *  there is no reliable way to tell whether the app is installed already, so a tab always shows it. */
 export function InstallButton({ className, onSelect }: InstallButtonProps) {
   const { toast } = useToast();
 
@@ -21,6 +29,8 @@ export function InstallButton({ className, onSelect }: InstallButtonProps) {
     }
     onSelect?.();
   }
+
+  if (runsInstalled()) return null;
 
   return (
     <button type="button" className={className} onClick={() => void handleClick()}>

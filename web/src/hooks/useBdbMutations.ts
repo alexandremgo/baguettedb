@@ -1,5 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
+  favoriteBdb,
+  recordBdbVisit,
+  unfavoriteBdb,
   createBdb,
   updateBdb,
   deleteBdb,
@@ -123,6 +126,60 @@ export function useRemoveMember() {
       removeMember(bdbId, userId),
     onSuccess: (_, { bdbId }) => {
       queryClient.invalidateQueries({ queryKey: ["bdbs", bdbId] });
+    },
+  });
+}
+
+/** Sets a field of one bdb in the cached list and in its own cache entry, so the sidebar and its page agree at once. */
+function patchCachedBdb(queryClient: ReturnType<typeof useQueryClient>, id: string, change: Partial<Bdb>) {
+  queryClient.setQueryData<Bdb[]>(["bdbs"], (list) => list?.map((bdb) => (bdb.id === id ? { ...bdb, ...change } : bdb)));
+  queryClient.setQueryData<Bdb>(["bdbs", id], (bdb) => (bdb ? { ...bdb, ...change } : bdb));
+}
+
+/** Stars or unstars a bdb in the caller's list, showing the change before the server answers: a newly starred bdb
+ *  moves to the top of the list, as the server places it. */
+export function useSetFavorite() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, favorite }: { id: string; favorite: boolean }) =>
+      favorite ? favoriteBdb(id) : unfavoriteBdb(id),
+    onMutate: async ({ id, favorite }) => {
+      await queryClient.cancelQueries({ queryKey: ["bdbs"] });
+      const previous = queryClient.getQueryData<Bdb[]>(["bdbs"]);
+      const current = previous?.find((bdb) => bdb.id === id)?.my_favorited_at;
+      patchCachedBdb(queryClient, id, {
+        my_favorited_at: favorite ? (current ?? new Date().toISOString()) : undefined,
+      });
+      if (favorite && !current) {
+        queryClient.setQueryData<Bdb[]>(["bdbs"], (list) =>
+          list ? [...list.filter((bdb) => bdb.id === id), ...list.filter((bdb) => bdb.id !== id)] : list,
+        );
+      }
+      return { previous };
+    },
+    onError: (_err, _vars, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData<Bdb[]>(["bdbs"], context.previous);
+      }
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ["bdbs"] });
+    },
+  });
+}
+
+/** Records that the caller opened a bdb and moves it up their recently visited bdbs right away. Once the server has
+ *  it, the list is fetched again, for a list that loaded before the visit was saved. A failed record is only a missed
+ *  visit, so it is not reported. */
+export function useRecordBdbVisit() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => recordBdbVisit(id),
+    onMutate: (id: string) => {
+      patchCachedBdb(queryClient, id, { my_last_visited_at: new Date().toISOString() });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["bdbs"], exact: true });
     },
   });
 }

@@ -17,19 +17,17 @@
 }
 
 /* A form given a height: it takes the room there is and never less than its fields need, and its long-text fields
-   share what the others leave, never squeezed under a few lines. */
+   share what the others leave, each growing past its share with its text. */
 .formFill {
   flex: 1 0 auto;
 }
 
 .fieldFill {
-  flex: 1 0 12rem;
-  min-height: 0;
+  flex: 1 0 auto;
 }
 
 .textareaFill {
-  flex: 1;
-  min-height: 0;
+  flex: 1 0 auto;
   resize: none;
 }
 
@@ -78,6 +76,8 @@
   display: flex;
   align-items: baseline;
   gap: var(--space-2);
+  max-width: 100%;
+  overflow-wrap: anywhere;
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
   color: var(--color-text);
@@ -89,6 +89,7 @@
 }
 
 .optional {
+  flex: none;
   font-size: var(--text-xs);
   font-style: italic;
   color: var(--color-text-tertiary);
@@ -156,9 +157,18 @@
   cursor: pointer;
 }
 
-.groupRemove:hover {
-  color: var(--color-destructive);
-  border-color: var(--color-destructive);
+@media (hover: hover) {
+  .groupRemove:hover {
+    color: var(--color-destructive);
+    border-color: var(--color-destructive);
+  }
+}
+
+@media (hover: none) {
+  .groupRemove:active {
+    color: var(--color-destructive);
+    border-color: var(--color-destructive);
+  }
 }
 
 .groupAdd {
@@ -172,8 +182,16 @@
   cursor: pointer;
 }
 
-.groupAdd:hover {
-  background-color: var(--color-surface-hover);
+@media (hover: hover) {
+  .groupAdd:hover {
+    background-color: var(--color-surface-hover);
+  }
+}
+
+@media (hover: none) {
+  .groupAdd:active {
+    background-color: var(--color-surface-hover);
+  }
 }
 
 /* Multiline text param: the Input look, grown into a resizable textarea. */

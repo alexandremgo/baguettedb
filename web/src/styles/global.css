@@ -17,9 +17,29 @@ body {
   scrollbar-color: var(--color-border) transparent;
 }
 
+/* Browsers flash a colour of their own over what is tapped, blue on Android. */
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
 :focus-visible {
   outline: none;
+}
+
+/* The ring around what has the focus, for a keyboard: data-touch is there while a finger drives the page. A field keeps
+   its ring either way, to say where the typing goes. */
+:where(html:not([data-touch])) :focus-visible,
+:where(input, textarea, select):focus-visible {
   box-shadow: var(--ring);
+}
+
+/* On a phone the page holds still while a dialog is open over it. Scrolled from under the dialog, it makes the
+   browser's address bar move, and the page shows below a full-screen panel until the panel has caught up with the new
+   height. */
+@media (max-width: 768px) {
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
 }
 
 /* On a touch screen every field's text is at least 16px. iOS Safari zooms the page when a field under that size
@@ -31,6 +51,20 @@ body {
   select,
   [contenteditable="true"] {
     font-size: max(16px, 1em) !important;
+  }
+}
+
+/* Under a finger, a button reacts to a tap on at least 44px by 44px, whatever its size on screen: an invisible box
+   around a smaller one takes the taps that land just beside it. :where keeps a component's own position. */
+@media (pointer: coarse) {
+  :where(button) {
+    position: relative;
+  }
+
+  :where(button)::before {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - 44px) / 2));
   }
 }
 

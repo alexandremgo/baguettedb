@@ -1,1 +1,0 @@
-export { SchemaList } from "./SchemaList";

@@ -71,59 +71,56 @@ export function Table<T>({
           </tr>
         </thead>
         <tbody>
-          {data.length === 0 ? (
-            <tr>
-              <td colSpan={columns.length} className={styles.empty}>
-                <EmptyState compact icon={Inbox} title={emptyMessage} />
-              </td>
-            </tr>
-          ) : (
-            data.map((row, index) => (
-              <tr
-                key={rowKey(row, index)}
-                data-row-key={rowKey(row, index)}
-                className={[
-                  styles.tr,
-                  onRowClick ? styles.clickable : "",
-                  rowKey(row, index) === highlightedKey ? styles.highlighted : "",
-                ]
-                  .filter(Boolean)
-                  .join(" ")}
-                onClick={onRowClick ? () => onRowClick(row) : undefined}
-                onKeyDown={
-                  onRowClick
-                    ? (e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          onRowClick(row);
-                        }
+          {data.map((row, index) => (
+            <tr
+              key={rowKey(row, index)}
+              data-row-key={rowKey(row, index)}
+              className={[
+                styles.tr,
+                onRowClick ? styles.clickable : "",
+                rowKey(row, index) === highlightedKey ? styles.highlighted : "",
+              ]
+                .filter(Boolean)
+                .join(" ")}
+              onClick={onRowClick ? () => onRowClick(row) : undefined}
+              onKeyDown={
+                onRowClick
+                  ? (e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        onRowClick(row);
                       }
-                    : undefined
-                }
-                tabIndex={onRowClick ? 0 : undefined}
-                role={onRowClick ? "button" : undefined}
-              >
-                {columns.map((col) => (
-                  <td
-                    key={col.key}
-                    className={[
-                      styles.td,
-                      col.align === "right" ? styles.right : "",
-                      col.fit ? styles.fit : "",
-                    ]
-                      .filter(Boolean)
-                      .join(" ")}
-                  >
-                    {col.render
-                      ? col.render(row)
-                      : formatCellValue((row as Record<string, unknown>)[col.key], "")}
-                  </td>
-                ))}
-              </tr>
-            ))
-          )}
+                    }
+                  : undefined
+              }
+              tabIndex={onRowClick ? 0 : undefined}
+              role={onRowClick ? "button" : undefined}
+            >
+              {columns.map((col) => (
+                <td
+                  key={col.key}
+                  className={[
+                    styles.td,
+                    col.align === "right" ? styles.right : "",
+                    col.fit ? styles.fit : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                >
+                  {col.render
+                    ? col.render(row)
+                    : formatCellValue((row as Record<string, unknown>)[col.key], "")}
+                </td>
+              ))}
+            </tr>
+          ))}
         </tbody>
       </table>
+      {data.length === 0 && (
+        <div className={styles.empty}>
+          <EmptyState compact icon={Inbox} title={emptyMessage} />
+        </div>
+      )}
     </div>
   );
 }

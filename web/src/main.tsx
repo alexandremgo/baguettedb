@@ -4,6 +4,9 @@ import "@fontsource-variable/schibsted-grotesk";
 import "./styles/global.css";
 import { loadConfig } from "./config";
 import { App } from "./App";
+import { trackTouchInput } from "./utils/touchInput";
+
+trackTouchInput();
 
 const root = createRoot(document.getElementById("root")!);
 

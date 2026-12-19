@@ -27,6 +27,7 @@ import { FormulaCalendarView } from "./FormulaCalendarView";
 import { FormulaCardsView } from "./FormulaCardsView";
 import { FormulaChecklistView } from "./FormulaChecklistView";
 import { FormulaTableView } from "./FormulaTableView";
+import { FilterChips } from "./FilterChips";
 import { FormulaParamForm } from "./FormulaParamForm";
 import type { RecordEdit } from "./cells";
 import { FormulaRowDetail } from "./FormulaRowDetail";
@@ -41,6 +42,8 @@ import {
   buildRunParams,
   defaultFields,
   defaultedSelects,
+  emptyParamField,
+  filterIsSet,
   visibleParams,
   windowRunParams,
   type ParamFieldValue,
@@ -60,6 +63,10 @@ interface FormulaViewProps {
   menuItems?: MenuItem[];
   /** A line the full layout shows under the header, such as what the formula is shared with. */
   annotation?: ReactNode;
+  /** Set when the formula shows in a side panel: an action's form fills it, its button at the bottom. */
+  inPanel?: boolean;
+  /** Closes the panel the formula shows in: an action's bar then offers Cancel, or Close once it has run. */
+  onClose?: () => void;
 }
 
 export function FormulaView({
@@ -68,6 +75,8 @@ export function FormulaView({
   chrome = "full",
   menuItems = [],
   annotation,
+  inPanel = false,
+  onClose,
 }: FormulaViewProps) {
   const compact = chrome === "compact";
   const promptParams = formula.params.filter(
@@ -116,6 +125,12 @@ export function FormulaView({
   const [selected, setSelected] = useState<Set<number>>(new Set());
   // The clicked row's rowid while its detail modal is open; null when closed.
   const [detailRowId, setDetailRowId] = useState<number | null>(null);
+  // The order a board or calendar reads its rows in, given as a row opens; the load order serves otherwise.
+  const [detailOrder, setDetailOrder] = useState<number[] | null>(null);
+  const openDetail = (rowId: number, order?: number[]) => {
+    setDetailRowId(rowId);
+    setDetailOrder(order ?? null);
+  };
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
   // The filter panel starts collapsed so the data leads; collapsing hides the controls, never
   // clears them — typed values and the applied filtering persist until a reload resets the page.
@@ -125,15 +140,7 @@ export function FormulaView({
 
   // Fields holding a value, counted so the collapsed header says a hidden filter is narrowing the
   // data; conditionally hidden params don't count — their values never reach the run.
-  const activeFilterCount = visibleParams(promptParams, fields).filter((p) => {
-    const field = fields[p.name];
-    if (!field) return false;
-    if (p.type === "boolean") return field.raw === "true";
-    if (p.type === "group") return (field.rows?.length ?? 0) > 0;
-    // A touched multi-select counts even at zero checked — an empty selection narrows to nothing.
-    if (p.multiple) return field.values !== undefined;
-    return field.raw.trim() !== "";
-  }).length;
+  const activeFilterCount = visibleParams(promptParams, fields).filter((p) => filterIsSet(p, fields[p.name])).length;
 
   const query = useInfiniteQuery({
     queryKey: [
@@ -167,10 +174,23 @@ export function FormulaView({
       !(error instanceof ApiError && (error.status === 504 || error.status === 413)),
   });
 
-  function handleRun() {
-    setCommittedParams(buildRunParams(promptParams, fields));
+  function runWith(values: Record<string, ParamFieldValue>) {
+    setCommittedParams(buildRunParams(promptParams, values));
     setRunNonce((nonce) => nonce + 1);
     setSelected(new Set());
+  }
+
+  function handleRun() {
+    runWith(fields);
+    // In the compact layout the chips summarise the filters, so the form folds away once they apply.
+    if (compact) setFiltersOpen(false);
+  }
+
+  // Clears one filter from its chip and runs at once, without opening the form.
+  function clearFilter(name: string) {
+    const next = { ...fields, [name]: emptyParamField };
+    setFields(next);
+    runWith(next);
   }
 
   const pages = query.data?.pages ?? [];
@@ -183,7 +203,18 @@ export function FormulaView({
 
   // The opened row's record is edited through this view's edit action, from the row as loaded here.
   const editAction = canWrite === true ? attached.find((f) => f.id === formula.display?.slots?.edit) : undefined;
-  const detailRow = rows.find((row) => row[rowIdColumn]?.value === detailRowId);
+  const detailIndex = rows.findIndex((row) => row[rowIdColumn]?.value === detailRowId);
+  const detailRow = detailIndex === -1 ? undefined : rows[detailIndex];
+  // A row gone from a fresh load (deleted from its details, say) takes its details with it.
+  if (detailRowId !== null && !detailRow && query.isSuccess && !query.isFetching) setDetailRowId(null);
+  const detailStep = (by: number) => {
+    if (detailOrder && detailRowId !== null && detailOrder.includes(detailRowId)) {
+      const next = detailOrder[detailOrder.indexOf(detailRowId) + by];
+      return next === undefined ? null : () => setDetailRowId(next);
+    }
+    const next = rows[detailIndex + by];
+    return detailIndex === -1 || !next ? null : () => setDetailRowId(Number(next[rowIdColumn]?.value));
+  };
   const detailEdit: RecordEdit | undefined =
     editAction && detailRowId !== null
       ? {
@@ -335,17 +366,29 @@ export function FormulaView({
     ) : null;
 
   return (
-    <div className={styles.view}>
+    <div className={[styles.view, inPanel ? styles.viewInPanel : ""].join(" ").trim()}>
       {compact ? (
         // The toolbar row is a view concern (filters, export, dense results); an action screen is a
         // sparse form whose description is its main context, so it renders no toolbar at all.
         isView && (
           <div className={styles.compactToolbar}>
-            {filtersToggle}
+            {promptParams.length > 0 && (
+              <FilterChips
+                bdbId={bdbId}
+                params={visibleParams(promptParams, fields)}
+                fields={fields}
+                labelFor={columnPresentation(display).label}
+                open={filtersOpen}
+                onOpen={() => setFiltersOpen((open) => !open)}
+                onClear={clearFilter}
+              />
+            )}
             <span className={styles.compactSpacer} />
-            {layoutToggle}
-            {infoToggle}
-            {actionsMenu}
+            <div className={promptParams.length > 0 ? styles.chipLineEnd : styles.toolbarEnd}>
+              {layoutToggle}
+              {infoToggle}
+              {actionsMenu}
+            </div>
           </div>
         )
       ) : (
@@ -363,7 +406,8 @@ export function FormulaView({
         </div>
       )}
       {!compact && annotation}
-      {formula.description && (!isView || infoOpen) && (
+      {/* In a panel an action's description goes inside its form, under the run button's bar. */}
+      {formula.description && (isView ? infoOpen : !inPanel) && (
         <p className={styles.description}>{formula.description}</p>
       )}
 
@@ -372,6 +416,9 @@ export function FormulaView({
           bdbId={bdbId}
           formula={formula}
           canWrite={canWrite}
+          inPanel={inPanel}
+          description={inPanel ? formula.description : undefined}
+          onClose={onClose}
         />
       ) : (
         <>
@@ -401,6 +448,22 @@ export function FormulaView({
               >
                 Run
               </Button>
+            </div>
+          )}
+
+          {/* A view with a required filter runs only once it is filled, so say what it waits for. */}
+          {committedParams === null && !filtersOpen && (
+            <div className={styles.notice}>
+              This view needs{" "}
+              {listNames(
+                visibleParams(promptParams, fields)
+                  .filter((p) => !p.optional && p.type !== "boolean")
+                  .map((p) => columnPresentation(display).label(p.name)),
+              )}{" "}
+              before it can show anything.{" "}
+              <button type="button" className={styles.noticeLink} onClick={() => setFiltersOpen(true)}>
+                Fill in the filters
+              </button>
             </div>
           )}
 
@@ -456,7 +519,7 @@ export function FormulaView({
                   attached={attached}
                   canWrite={canWrite === true}
                   hasDetail={detailView != null}
-                  onOpenDetail={setDetailRowId}
+                  onOpenDetail={openDetail}
                   reorderDisabled={activeFilterCount > 0}
                 />
               ) : activeMode === "cards" ? (
@@ -469,7 +532,7 @@ export function FormulaView({
                   attached={attached}
                   canWrite={canWrite === true}
                   hasDetail={detailView != null}
-                  onOpenDetail={setDetailRowId}
+                  onOpenDetail={openDetail}
                   reorderDisabled={activeFilterCount > 0}
                 />
               ) : activeMode === "board" ? (
@@ -482,7 +545,7 @@ export function FormulaView({
                   attached={attached}
                   canWrite={canWrite === true}
                   hasDetail={detailView != null}
-                  onOpenDetail={setDetailRowId}
+                  onOpenDetail={openDetail}
                   reorderDisabled={
                     activeFilterCount > 0 || query.hasNextPage === true
                   }
@@ -498,7 +561,7 @@ export function FormulaView({
                   attached={attached}
                   canWrite={canWrite === true}
                   hasDetail={detailView != null}
-                  onOpenDetail={setDetailRowId}
+                  onOpenDetail={openDetail}
                   reorderDisabled={activeFilterCount > 0}
                   window={calendarWindow}
                   onWindowChange={setCalendarWindow}
@@ -515,7 +578,7 @@ export function FormulaView({
                   attached={attached}
                   canWrite={canWrite === true}
                   hasDetail={detailView != null}
-                  onOpenDetail={setDetailRowId}
+                  onOpenDetail={openDetail}
                   selection={
                     selectable
                       ? {
@@ -536,7 +599,7 @@ export function FormulaView({
                   presentation={columnPresentation(display)}
                   rowClick={
                     clickable
-                      ? { rowIdColumn, onOpen: setDetailRowId }
+                      ? { rowIdColumn, onOpen: openDetail }
                       : undefined
                   }
                 />
@@ -550,6 +613,13 @@ export function FormulaView({
                   onClose={() => setDetailRowId(null)}
                   canWrite={canWrite}
                   edit={detailEdit}
+                  row={
+                    detailRow
+                      ? { view: formula, attached, columns, values: detailRow, loadedAt: query.dataUpdatedAt }
+                      : undefined
+                  }
+                  onPrev={detailStep(-1)}
+                  onNext={detailStep(1)}
                 />
               )}
 
@@ -589,4 +659,10 @@ export function FormulaView({
       )}
     </div>
   );
+}
+
+/** Joins names into an English list: "A", "A and B", "A, B and C". */
+function listNames(names: string[]): string {
+  if (names.length <= 1) return names[0] ?? "a filter";
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }

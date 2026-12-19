@@ -12,9 +12,9 @@ etc.) */}} {{define "auth-style"}}
         src: url("/static/fonts/schibsted-grotesk.woff2") format("woff2");
     }
     :root {
-        --color-primary: hsl(30 75% 45%);
-        --color-primary-hover: hsl(30 75% 36%);
-        --color-primary-active: hsl(30 75% 28%);
+        --color-primary: hsl(30 75% 36%);
+        --color-primary-hover: hsl(30 75% 28%);
+        --color-primary-active: hsl(30 75% 20%);
         --color-surface: hsl(0 0% 100%);
         --color-surface-secondary: hsl(30 8% 96%);
         --color-surface-hover: hsl(30 8% 96%);
@@ -66,6 +66,10 @@ etc.) */}} {{define "auth-style"}}
         box-sizing: border-box;
         margin: 0;
         padding: 0;
+    }
+    /* Browsers flash a colour of their own over what is tapped, blue on Android. */
+    html {
+        -webkit-tap-highlight-color: transparent;
     }
     body {
         font-family: var(--font-sans);
@@ -177,8 +181,11 @@ etc.) */}} {{define "auth-style"}}
         background: var(--color-primary);
         color: var(--color-text-on-primary);
     }
-    .btn-primary:hover {
-        background: var(--color-primary-hover);
+    /* A touch screen keeps :hover on what was last tapped, so there the same looks follow the finger with :active. */
+    @media (hover: hover) {
+        .btn-primary:hover {
+            background: var(--color-primary-hover);
+        }
     }
     .btn-primary:active {
         background: var(--color-primary-active);
@@ -188,8 +195,16 @@ etc.) */}} {{define "auth-style"}}
         color: var(--color-text);
         border: 1px solid var(--color-border-strong);
     }
-    .btn-secondary:hover {
-        background: var(--color-surface-hover);
+    @media (hover: hover) {
+        .btn-secondary:hover {
+            background: var(--color-surface-hover);
+        }
+    }
+
+    @media (hover: none) {
+        .btn-secondary:active {
+            background: var(--color-surface-hover);
+        }
     }
     .btn-block {
         width: 100%;
@@ -296,8 +311,16 @@ etc.) */}} {{define "auth-style"}}
         color: inherit;
         text-decoration: none;
     }
-    .page-footer-link:hover {
-        text-decoration: underline;
+    @media (hover: hover) {
+        .page-footer-link:hover {
+            text-decoration: underline;
+        }
+    }
+
+    @media (hover: none) {
+        .page-footer-link:active {
+            text-decoration: underline;
+        }
     }
 </style>
 {{end}} {{define "auth-favicon"}}

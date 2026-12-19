@@ -3,7 +3,7 @@ import styles from "./CopyableCode.module.css";
 
 /**
  * Code snippet that copies its text to the clipboard on click: inline, or with `block` a preformatted block for
- * several lines, such as a configuration file's content, which keeps its text shown while it says so.
+ * several lines, such as a configuration file's content, with a Copy button in its corner that says when it has.
  */
 export function CopyableCode({ text, block = false }: { text: string; block?: boolean }) {
   const [copied, setCopied] = useState(false);
@@ -18,9 +18,14 @@ export function CopyableCode({ text, block = false }: { text: string; block?: bo
   const className = `${styles.code} ${block ? styles.block : ""} ${copied ? styles.copied : ""}`;
   if (block) {
     return (
-      <pre className={className} onClick={handleClick} role="button" tabIndex={0}>
-        {text}
-      </pre>
+      <div className={styles.blockWrap}>
+        <pre className={`${styles.code} ${styles.block}`} onClick={handleClick}>
+          {text}
+        </pre>
+        <button type="button" className={styles.copyButton} onClick={handleClick}>
+          {copied ? "Copied" : "Copy"}
+        </button>
+      </div>
     );
   }
   return (

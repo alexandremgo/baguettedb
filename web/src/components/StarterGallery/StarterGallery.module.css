@@ -60,10 +60,23 @@
   transition: box-shadow var(--duration-fast), border-color var(--duration-fast);
 }
 
-.cardButton:hover .card,
-.cardButton:focus-visible .card {
+:where(html:not([data-touch])) .cardButton:focus-visible .card {
   border-color: var(--color-border-strong);
   box-shadow: var(--shadow-md);
+}
+
+@media (hover: hover) {
+  .cardButton:hover .card {
+    border-color: var(--color-border-strong);
+    box-shadow: var(--shadow-md);
+  }
+}
+
+@media (hover: none) {
+  .cardButton:active .card {
+    border-color: var(--color-border-strong);
+    box-shadow: var(--shadow-md);
+  }
 }
 
 .cardBody {
@@ -134,10 +147,4 @@
 .error {
   color: var(--color-destructive);
   font-size: var(--text-sm);
-}
-
-.dialogActions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
 }

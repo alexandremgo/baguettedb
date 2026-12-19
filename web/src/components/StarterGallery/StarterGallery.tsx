@@ -2,11 +2,10 @@
 
 import { type SubmitEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import type { Bdb } from "../../api/bdbs";
 import type { Starter } from "../../api/starters";
 import { Button } from "../Button";
 import { Card } from "../Card";
-import { Dialog } from "../Dialog";
+import { Dialog, PanelBar } from "../Dialog";
 import { Input } from "../Input";
 import { Skeleton } from "../Skeleton";
 import { useToast } from "../Toast";
@@ -19,17 +18,11 @@ interface StarterGalleryProps {
   title?: string;
   /** Continuation of the intro line after the leading "Start blank, or " link. */
   subtitle?: string;
-  /** Route of the blank-creation form; the standalone shell points it inside /app. */
-  blankTo?: string;
-  /** Builds the post-create destination; the standalone shell keeps it inside /app. */
-  createdTo?: (bdb: Bdb) => string;
 }
 
 export function StarterGallery({
   title = "Create a bdb",
   subtitle = "pick a starter, which comes with its tables, formulas and a skill.",
-  blankTo = "/bdbs/new/blank",
-  createdTo = (bdb) => `/bdbs/${bdb.id}`,
 }: StarterGalleryProps) {
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -56,7 +49,7 @@ export function StarterGallery({
         description: form.get("description") as string,
       });
       toast("bdb created!", "success");
-      navigate(createdTo(bdb), { replace: true });
+      navigate(`/bdbs/${bdb.id}`, { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create the bdb");
     }
@@ -83,7 +76,7 @@ export function StarterGallery({
     <div className={styles.container}>
       <h1 className={styles.title}>{title}</h1>
       <p className={styles.subtitle}>
-        <Link to={blankTo} className={styles.blankLink}>
+        <Link to="/bdbs/new/blank" className={styles.blankLink}>
           Start blank
         </Link>
         , or {subtitle}
@@ -136,9 +129,20 @@ export function StarterGallery({
         open={selected !== null}
         onClose={() => setSelected(null)}
         title={selected ? `Create from ${selected.name}` : undefined}
+        side
       >
         {selected && (
-          <form onSubmit={handleCreate} className={styles.dialogForm}>
+          <PanelBar>
+            <Button size="sm" variant="secondary" type="button" onClick={() => setSelected(null)}>
+              Cancel
+            </Button>
+            <Button size="sm" type="submit" form="create-from-starter" loading={createFromStarter.isPending}>
+              Create
+            </Button>
+          </PanelBar>
+        )}
+        {selected && (
+          <form id="create-from-starter" onSubmit={handleCreate} className={styles.dialogForm}>
             <Input label="Name" name="name" required defaultValue={selected.name} />
             <Input
               label="Description"
@@ -146,14 +150,6 @@ export function StarterGallery({
               placeholder={selected.description}
             />
             {error && <p className={styles.error}>{error}</p>}
-            <div className={styles.dialogActions}>
-              <Button variant="secondary" type="button" onClick={() => setSelected(null)}>
-                Cancel
-              </Button>
-              <Button type="submit" loading={createFromStarter.isPending}>
-                Create
-              </Button>
-            </div>
           </form>
         )}
       </Dialog>

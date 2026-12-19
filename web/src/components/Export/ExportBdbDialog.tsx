@@ -9,7 +9,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { downloadDatabaseExport } from "../../api/exports";
 import { useExportStatus } from "../../hooks/useExportStatus";
 import { Button } from "../Button";
-import { Dialog } from "../Dialog";
+import { Dialog, PanelBar } from "../Dialog";
 import styles from "./ExportDialog.module.css";
 
 interface ExportBdbDialogProps {
@@ -19,7 +19,12 @@ interface ExportBdbDialogProps {
   onClose: () => void;
 }
 
-export function ExportBdbDialog({ bdbId, bdbName, open, onClose }: ExportBdbDialogProps) {
+export function ExportBdbDialog({
+  bdbId,
+  bdbName,
+  open,
+  onClose,
+}: ExportBdbDialogProps) {
   const [exporting, setExporting] = useState(false);
   const [passphrase, setPassphrase] = useState<string | null>(null);
   const [filename, setFilename] = useState<string | null>(null);
@@ -31,8 +36,12 @@ export function ExportBdbDialog({ bdbId, bdbName, open, onClose }: ExportBdbDial
   const dbStatus = status?.database_export;
 
   const unlimited = dbStatus != null && dbStatus.max_per_window <= 0;
-  const nextAvailableAt = dbStatus?.next_available_at ? new Date(dbStatus.next_available_at) : null;
-  const slotFree = unlimited || (dbStatus != null && dbStatus.used_in_window < dbStatus.max_per_window);
+  const nextAvailableAt = dbStatus?.next_available_at
+    ? new Date(dbStatus.next_available_at)
+    : null;
+  const slotFree =
+    unlimited ||
+    (dbStatus != null && dbStatus.used_in_window < dbStatus.max_per_window);
 
   function handleClose() {
     setPassphrase(null);
@@ -68,62 +77,79 @@ export function ExportBdbDialog({ bdbId, bdbName, open, onClose }: ExportBdbDial
   }
 
   return (
-    <Dialog open={open} onClose={handleClose} title={`Export ${bdbName}`}>
+    <Dialog
+      open={open}
+      onClose={handleClose}
+      title={`Export ${bdbName}`}
+      side
+      // The passphrase shows only once: a click beside the panel shakes it instead of closing it while it shows.
+      holdOnOutsideClick={() => passphrase != null}
+    >
       {passphrase == null ? (
-        <div className={styles.body}>
-          <p className={styles.explain}>
-            Downloads a full copy of this bdb's database as an encrypted SQLite file. It opens in any
-            SQLCipher-aware tool with a one-time passphrase shown after the export. The passphrase is
-            never stored, so it cannot be recovered later.
-          </p>
-          {dbStatus && (
-            <p className={styles.quota}>
-              {unlimited
-                ? "Exports: unlimited"
-                : `Exports: ${dbStatus.used_in_window} of ${dbStatus.max_per_window} used in the last ${formatWindow(dbStatus.window_seconds)}`}
-              {nextAvailableAt && (
-                <span className={styles.quotaNext}>
-                  {" "}
-                  (next available {nextAvailableAt.toLocaleString()})
-                </span>
-              )}
-            </p>
-          )}
-          {errorMessage && <div className={styles.error}>{errorMessage}</div>}
-          <div className={styles.actions}>
-            <Button onClick={handleStart} loading={exporting} disabled={dbStatus == null || !slotFree}>
+        <>
+          <PanelBar>
+            <Button
+              size="sm"
+              onClick={handleStart}
+              loading={exporting}
+              disabled={dbStatus == null || !slotFree}
+            >
               {exporting ? "Preparing encrypted copy…" : "Start export"}
             </Button>
+          </PanelBar>
+          <div className={styles.body}>
+            <p className={styles.explain}>
+              Downloads a full copy of this bdb's database as an encrypted
+              SQLite file. It opens in any SQLCipher-aware tool with a one-time
+              passphrase shown after the export. The passphrase is never stored,
+              so it cannot be recovered later.
+            </p>
+            {dbStatus && (
+              <p className={styles.quota}>
+                {unlimited
+                  ? "Exports: unlimited"
+                  : `Exports: ${dbStatus.used_in_window} of ${dbStatus.max_per_window} used in the last ${formatWindow(dbStatus.window_seconds)}`}
+                {nextAvailableAt && (
+                  <span className={styles.quotaNext}>
+                    {" "}
+                    (next available {nextAvailableAt.toLocaleString()})
+                  </span>
+                )}
+              </p>
+            )}
+            {errorMessage && <div className={styles.error}>{errorMessage}</div>}
           </div>
-        </div>
+        </>
       ) : (
-        <div className={styles.body}>
-          <p className={styles.explain}>
-            {filename ? `Downloaded ${filename}.` : "Download complete."} This passphrase opens the file
-            and is shown only once. Copy it now:
-          </p>
-          <div className={styles.passphraseRow}>
-            <input
-              type="text"
-              readOnly
-              value={passphrase}
-              className={styles.passphraseInput}
-              onFocus={(e) => e.target.select()}
-            />
-            <Button size="sm" variant="secondary" onClick={handleCopy}>
-              {copied ? "Copied!" : "Copy"}
-            </Button>
-          </div>
-          <p className={styles.hint}>
-            Open with an SQLCipher-aware tool (e.g. DB Browser for SQLCipher) and enter the passphrase
-            when prompted.
-          </p>
-          <div className={styles.actions}>
-            <Button variant="secondary" onClick={handleClose}>
+        <>
+          <PanelBar>
+            <Button size="sm" variant="secondary" onClick={handleClose}>
               Done
             </Button>
+          </PanelBar>
+          <div className={styles.body}>
+            <p className={styles.explain}>
+              {filename ? `Downloaded ${filename}.` : "Download complete."} This
+              passphrase opens the file and is shown only once. Copy it now:
+            </p>
+            <div className={styles.passphraseRow}>
+              <input
+                type="text"
+                readOnly
+                value={passphrase}
+                className={styles.passphraseInput}
+                onFocus={(e) => e.target.select()}
+              />
+              <Button size="sm" variant="secondary" onClick={handleCopy}>
+                {copied ? "Copied!" : "Copy"}
+              </Button>
+            </div>
+            <p className={styles.hint}>
+              Open with an SQLCipher-aware tool (e.g. DB Browser for SQLCipher)
+              and enter the passphrase when prompted.
+            </p>
           </div>
-        </div>
+        </>
       )}
     </Dialog>
   );

@@ -136,7 +136,7 @@ export function FormulaTableView({
           onOpenDialog={(typed) => slot.openDialog(slot.addAction!, null, typed)}
         />
       )}
-      {slot.addAction && !quickAdd && (
+      {slot.addAction && !quickAdd && !slot.addInHeader && (
         <div className={styles.addBar}>
           <Button size="sm" variant="secondary" onClick={() => slot.openDialog(slot.addAction!, null)}>
             + Add

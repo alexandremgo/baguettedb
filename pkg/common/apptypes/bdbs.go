@@ -16,6 +16,10 @@ type Bdb struct {
 	Name        string        `json:"name"`
 	Description string        `json:"description"`
 	MyRole      authz.BdbRole `json:"my_role,omitempty"`
+	// MyFavoritedAt is when the viewing member starred the bdb as a favourite, and MyLastVisitedAt when they last
+	// opened it in the web app. Both are that member's own, never another member's, and nil when unset.
+	MyFavoritedAt   *time.Time `json:"my_favorited_at,omitempty"`
+	MyLastVisitedAt *time.Time `json:"my_last_visited_at,omitempty"`
 	// Owner is the owner member with profile data, so clients can attribute a shared bdb to its owner without
 	// scanning Members. Nil only when the bdb has no owner member.
 	Owner     *BdbMember     `json:"owner,omitempty"`

@@ -17,6 +17,8 @@ import styles from "./LongTextField.module.css";
 /** What a record asks of a field it may have to close over. */
 export interface LongTextFieldHandle {
   isEditing: () => boolean;
+  /** Whether an edit is open with text that differs from the stored one. */
+  hasChanges: () => boolean;
   /** Ends the edit, saving what changed. `then` runs once it has ended, and not at all if the save is held or
    *  refused. */
   leave: (then?: () => void) => void;
@@ -150,7 +152,11 @@ export function LongTextField({
     setConflict(null);
   }
 
-  useImperativeHandle(ref, () => ({ isEditing: () => editing, leave: (then) => void leave(then) }));
+  useImperativeHandle(ref, () => ({
+    isEditing: () => editing,
+    hasChanges: () => editing && latestText.current !== stored,
+    leave: (then) => void leave(then),
+  }));
 
   if (!editing) {
     const shown = saved?.text ?? stored;

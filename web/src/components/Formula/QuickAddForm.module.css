@@ -97,8 +97,16 @@
   transition: background-color var(--duration-fast);
 }
 
-.pillSubmit:hover:not(:disabled) {
-  background: var(--color-primary-hover);
+@media (hover: hover) {
+  .pillSubmit:hover:not(:disabled) {
+    background: var(--color-primary-hover);
+  }
+}
+
+@media (hover: none) {
+  .pillSubmit:active:not(:disabled) {
+    background: var(--color-primary-hover);
+  }
 }
 
 .pillSubmit:disabled {
@@ -120,7 +128,16 @@
   cursor: pointer;
 }
 
-.pillGhost:hover {
-  background: var(--color-surface-hover);
-  color: var(--color-text);
+@media (hover: hover) {
+  .pillGhost:hover {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+}
+
+@media (hover: none) {
+  .pillGhost:active {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+  }
 }

@@ -33,10 +33,7 @@
 
 .formWrap {
   margin-bottom: var(--space-4);
-}
-
-.confirmActions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
+  /* A markdown editor's toolbar sticks under the panel's buttons bar: its padding, a small button and its border,
+     counted from inside the panel's own padding. */
+  --md-toolbar-top: calc(var(--space-3) * 2 + 32px - var(--panel-pad-top, 0px));
 }

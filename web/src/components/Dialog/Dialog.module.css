@@ -1,6 +1,9 @@
 .dialog {
   max-width: 640px;
   width: 92vw;
+  /* Centred in the window, or in what a phone's keyboard leaves of it. */
+  inset-block: var(--visible-top, 0) var(--hidden-below, 0);
+  max-height: calc(var(--visible-height, 100dvh) - 2 * var(--space-4));
   margin: auto;
   /* The edge marks the dialog off from the dimmed page, which the shadow alone barely does in the dark theme. */
   border: 1px solid var(--color-border);
@@ -45,14 +48,17 @@
 .header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: var(--space-2);
   padding: var(--space-4) var(--space-6);
   border-bottom: 1px solid var(--color-border);
 }
 
 .title {
+  flex: 1;
+  min-width: 0;
   font-size: var(--text-lg);
   font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
 }
 
 .close {
@@ -68,9 +74,18 @@
     color var(--duration-fast);
 }
 
-.close:hover {
-  background-color: var(--color-surface-hover);
-  color: var(--color-text);
+@media (hover: hover) {
+  .close:hover {
+    background-color: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+}
+
+@media (hover: none) {
+  .close:active {
+    background-color: var(--color-surface-hover);
+    color: var(--color-text);
+  }
 }
 
 .body {
@@ -125,4 +140,179 @@
   flex-direction: column;
   overflow-y: auto;
   scrollbar-color: var(--color-border) transparent;
+}
+
+/* A panel along the window's right edge, the page still showing beside it. Panels opened over it take its place
+   exactly, and dim nothing more. */
+.side {
+  transition: border-color var(--duration-fast);
+  /* The body's padding, which a form's bar at the bottom reaches over to run the panel's width. */
+  --panel-pad-top: var(--space-5);
+  --panel-pad-x: var(--space-6);
+  --panel-pad-bottom: var(--space-6);
+  /* 100% of the window less its scrollbar: 100vw counts the scrollbar and pushes the panel past the left edge. */
+  width: min(var(--side-width, 520px), 100%);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0 0 0 auto;
+  border-width: 0 0 0 1px;
+  border-radius: 0;
+}
+
+.side[open] {
+  display: flex;
+  flex-direction: column;
+  animation: sideIn var(--duration-normal) ease-out;
+}
+
+.side::backdrop {
+  background-color: hsl(var(--color-black) / 0.15);
+}
+
+.side:not([data-depth="0"])::backdrop {
+  background-color: transparent;
+}
+
+.side:not([data-depth="0"])[open] {
+  animation: none;
+}
+
+/* With a phone's keyboard up, the content ends where the keyboard starts, the panel still covering the page down to
+   it. */
+.side .content {
+  flex: 1;
+  min-height: 0;
+  max-height: var(--visible-height, none);
+}
+
+.side .header {
+  padding: var(--space-3) var(--space-4);
+}
+
+/* The body is a column its content can share out, as a form whose buttons stay at the bottom does, and it scrolls
+   when that content needs more. */
+.side .body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  /* Scrolling past the panel's end stops there instead of scrolling the page behind. */
+  overscroll-behavior: contain;
+  padding: var(--panel-pad-top) var(--panel-pad-x) var(--panel-pad-bottom);
+}
+
+@keyframes sideIn {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+
+@media (max-width: 768px) {
+  .side {
+    width: 100%;
+    border-width: 0;
+  }
+
+  .side {
+    --panel-pad-top: var(--space-4);
+    --panel-pad-x: var(--space-4);
+    /* Full screen on a phone: the content keeps clear of the home bar at the bottom. */
+    --panel-pad-bottom: max(var(--space-6), env(safe-area-inset-bottom));
+  }
+}
+
+/* The panel's left edge, that a drag or the arrow keys move. It is a few pixels wide to be easy to grab, and shows as
+   a thin line along the edge while pointed at or focused. */
+.resizeHandle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  /* Above a form's buttons bar, which sticks over the panel's content with a z-index of its own. */
+  z-index: 3;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+
+/* The line is the panel's own left border, coloured, plus 1px beside it: drawn inside the border alone, it left the
+   border showing next to it. */
+.resizeHandle::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  background: transparent;
+  transition: background-color var(--duration-fast);
+}
+
+.resizeHandle:focus-visible::after {
+  background: var(--color-primary);
+}
+
+@media (hover: hover) {
+  .resizeHandle:hover::after {
+    background: var(--color-primary);
+  }
+}
+
+@media (hover: none) {
+  .resizeHandle:active::after {
+    background: var(--color-primary);
+  }
+}
+
+.side:has(> .resizeHandle:focus-visible) {
+  border-left-color: var(--color-primary);
+}
+
+@media (hover: hover) {
+  .side:has(> .resizeHandle:hover) {
+    border-left-color: var(--color-primary);
+  }
+}
+
+@media (hover: none) {
+  .side:has(> .resizeHandle:active) {
+    border-left-color: var(--color-primary);
+  }
+}
+
+@media (max-width: 768px) {
+  .resizeHandle {
+    display: none;
+  }
+}
+
+/* A panel form's buttons: a bar along the top of the panel's body, on the right, that sticks under the title while the
+   body scrolls. It reaches over the body's padding, so it runs the panel's width. */
+.panelBar {
+  order: -1;
+  position: sticky;
+  /* 1px past the edge: the screen rounds the two apart otherwise, and a hairline of the text behind shows. */
+  top: calc(var(--panel-pad-top, var(--space-5)) * -1 - 1px);
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin: calc(var(--panel-pad-top, var(--space-5)) * -1) calc(var(--panel-pad-x, var(--space-6)) * -1)
+    var(--space-4);
+  padding: var(--space-3) var(--panel-pad-x, var(--space-6));
+  border-bottom: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+}
+
+/* Words on the bar's left, such as a note on the form's state. */
+.panelBarStart {
+  margin-right: auto;
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
 }

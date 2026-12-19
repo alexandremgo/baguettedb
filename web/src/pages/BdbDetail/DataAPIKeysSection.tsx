@@ -13,7 +13,7 @@ import {
 import type { Formula } from "../../api/formulas";
 import { Button } from "../../components/Button";
 import { CopyableCode } from "../../components/CopyableCode";
-import { Dialog } from "../../components/Dialog";
+import { Dialog, PanelBar } from "../../components/Dialog";
 import { distinctFormulaTitles, formulaTitle } from "../../components/Formula/selectors";
 import { Input } from "../../components/Input";
 import { Menu } from "../../components/Menu";
@@ -259,8 +259,16 @@ export function DataAPIKeysSection({ bdbId, bdbName }: DataAPIKeysSectionProps) 
         </ul>
       )}
 
-      <Dialog open={createOpen} onClose={() => setCreateOpen(false)} title="Create a Data API key">
-        <form onSubmit={handleCreate} className={styles.dialogBody}>
+      <Dialog open={createOpen} onClose={() => setCreateOpen(false)} title="Create a Data API key" side>
+        <PanelBar>
+          <Button size="sm" type="button" variant="secondary" onClick={() => setCreateOpen(false)}>
+            Cancel
+          </Button>
+          <Button size="sm" type="submit" form="create-data-api-key" loading={createKey.isPending}>
+            Create key
+          </Button>
+        </PanelBar>
+        <form id="create-data-api-key" onSubmit={handleCreate} className={styles.dialogBody}>
           <Input
             label="Key name"
             name="key_name"
@@ -282,18 +290,16 @@ export function DataAPIKeysSection({ bdbId, bdbName }: DataAPIKeysSectionProps) 
             </span>
           </div>
           {createError && <p className={styles.error}>{createError}</p>}
-          <div className={styles.actions}>
-            <Button type="button" variant="ghost" onClick={() => setCreateOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" loading={createKey.isPending}>
-              Create key
-            </Button>
-          </div>
         </form>
       </Dialog>
 
-      <Dialog open={created !== null} onClose={() => setCreated(null)} title={`Key ${created?.name ?? ""} created`}>
+      <Dialog
+        open={created !== null}
+        onClose={() => setCreated(null)}
+        title={`Key ${created?.name ?? ""} created`}
+        // The key shows only once: a click beside the dialog shakes it instead of closing it.
+        holdOnOutsideClick={() => true}
+      >
         {created && (
           <div className={styles.dialogBody}>
             <p className={styles.hint}>Copy it now: it won&apos;t be shown again.</p>
@@ -317,7 +323,16 @@ export function DataAPIKeysSection({ bdbId, bdbName }: DataAPIKeysSectionProps) 
         open={addingTo !== null}
         onClose={() => setAddingTo(null)}
         title={`Add formulas to ${addingTo?.name ?? ""}`}
+        side
       >
+        <PanelBar>
+          <Button size="sm" variant="secondary" onClick={() => setAddingTo(null)}>
+            Cancel
+          </Button>
+          <Button size="sm" onClick={handleAdd} loading={adding} disabled={addedFormulaIds.length === 0}>
+            Add
+          </Button>
+        </PanelBar>
         <div className={styles.dialogBody}>
           <MultiSelect
             values={addedFormulaIds}
@@ -326,14 +341,6 @@ export function DataAPIKeysSection({ bdbId, bdbName }: DataAPIKeysSectionProps) 
             onChange={setAddedFormulaIds}
           />
           <p className={styles.hint}>The app runs them with the key it already has.</p>
-          <div className={styles.actions}>
-            <Button variant="ghost" onClick={() => setAddingTo(null)}>
-              Cancel
-            </Button>
-            <Button onClick={handleAdd} loading={adding} disabled={addedFormulaIds.length === 0}>
-              Add
-            </Button>
-          </div>
         </div>
       </Dialog>
 

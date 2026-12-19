@@ -287,9 +287,9 @@ export function FormulaChecklistView({
         <div className={styles.error}>{slot.errorMessage}</div>
       )}
 
-      {(canReorder || (!reordering && slot.addAction && !quickAdd)) && (
+      {(canReorder || (!reordering && slot.addAction && !quickAdd && !slot.addInHeader)) && (
         <div className={styles.topBar}>
-          {!reordering && slot.addAction && !quickAdd && (
+          {!reordering && slot.addAction && !quickAdd && !slot.addInHeader && (
             <Button size="sm" variant="secondary" onClick={() => slot.openDialog(slot.addAction!, null)}>
               + Add
             </Button>

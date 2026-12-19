@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../auth";
-import { isStandalone } from "../../standalone/isStandalone";
 import styles from "./LoginCallback.module.css";
 
 export function LoginCallback() {
@@ -35,7 +34,7 @@ export function LoginCallback() {
           sessionStorage.removeItem("invite_token");
           navigate(`/invite/${inviteToken}`, { replace: true });
         } else {
-          navigate(isStandalone() ? "/app/bdbs" : "/bdbs", { replace: true });
+          navigate("/bdbs", { replace: true });
         }
       })
       .catch((err) => setError(err instanceof Error ? err.message : "Login failed"));

@@ -34,12 +34,6 @@
   color: var(--color-text-tertiary);
 }
 
-.actions {
-  display: flex;
-  gap: var(--space-2);
-  justify-content: flex-end;
-}
-
 .passphraseRow {
   display: flex;
   gap: var(--space-2);
