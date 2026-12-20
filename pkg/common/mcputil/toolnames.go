@@ -32,7 +32,8 @@ const (
 	ToolGetFormula    = "get_formula"
 	ToolListFormulas  = "list_formulas"
 	ToolDeleteFormula = "delete_formula"
-	ToolRunFormula    = "run_formula"
+	ToolRunView       = "run_view"
+	ToolRunAction     = "run_action"
 
 	ToolGetDocs = "get_docs"
 )

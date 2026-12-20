@@ -2,10 +2,10 @@
 
 # Formula authoring manual
 
-A formula is saved SQL with parameters, kept in a bdb under a name: members run it from the app, and you run it via
-`run_formula`. Its kind is derived from the SQL: a single SELECT is a **view** (read); one or more
-INSERT/UPDATE/DELETE statements separated by `;` are an **action** (write). No DDL, and reads and writes
-cannot mix. Running re-authorizes by statement class, so a formula grants no capability beyond what
+A formula is saved SQL with parameters, kept in a bdb under a name: members run it from the app, and you run it too.
+Its kind is derived from the SQL: a single SELECT is a **view** (read), run with `run_view`; one or more
+INSERT/UPDATE/DELETE statements separated by `;` are an **action** (write), run with `run_action`. No DDL, and
+reads and writes cannot mix. Running re-authorizes by statement class, so a formula grants no capability beyond what
 `execute_query` / `execute_data` already allow.
 
 A formula's **verb** is derived across ALL its statements by precedence delete > insert > update (a lone

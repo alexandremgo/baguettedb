@@ -523,7 +523,7 @@ func toFormulaDetails(formulas []*domain.Formula) []formulaDetail {
 	return out
 }
 
-// formulaPagination tells a run_formula caller whether more rows exist beyond the page and the
+// formulaPagination tells the caller of a view whether more rows exist beyond the page and the
 // cursor to resume from (the :cursor value for the next page). NextCursor is null when the page
 // is empty or the view does not select a "rowid" column.
 type formulaPagination struct {
@@ -531,7 +531,7 @@ type formulaPagination struct {
 	NextCursor *int64 `json:"next_cursor"`
 }
 
-// formulaRunResult is run_formula's response: the query result fields plus, for a paginated view,
+// formulaRunResult is the response of a formula run: the query result fields plus, for a paginated view,
 // pagination metadata (omitted for non-paginated views and for actions). StatementCount says how
 // many statements ran — the affected-row count sums across all of them, so a multi-statement total
 // is bookkeeping, not a one-to-one user-visible change count.

@@ -7,7 +7,7 @@ import (
 	"github.com/alexandremgo/baguettedb/pkg/databases/domain"
 )
 
-// TestBuildFormulaRunInput checks that the raw run_formula arguments map is mapped onto a
+// TestBuildFormulaRunInput checks that the raw arguments map of a run is mapped onto a
 // service.FormulaRunInput: the "params" object passes through as Params; other arguments are ignored.
 func TestBuildFormulaRunInput(t *testing.T) {
 	tests := []struct {

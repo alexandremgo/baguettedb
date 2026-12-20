@@ -99,7 +99,8 @@ func renderManual(topic string, limits quota.Limits, name Namer) (string, error)
 // the prose, and the reader's limits, each cap its integer value, zero meaning the cap is off.
 func manualData(limits quota.Limits, name Namer) map[string]any {
 	return map[string]any{
-		"ToolRunFormula":           name(mcputil.ToolRunFormula),
+		"ToolRunView":              name(mcputil.ToolRunView),
+		"ToolRunAction":            name(mcputil.ToolRunAction),
 		"ToolUpdateFormula":        name(mcputil.ToolUpdateFormula),
 		"ToolGetFormula":           name(mcputil.ToolGetFormula),
 		"ToolDescribeBdb":          name(mcputil.ToolDescribeBdb),

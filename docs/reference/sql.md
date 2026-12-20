@@ -160,7 +160,7 @@ When they are written in the SQL instead:
   (`char(13, 10)`) or an accent stored as two characters. Match a shorter passage of plain words, or put plain-word
   anchors around the passage with `text_replace_between`.
 
-For a column edited often, save that statement once as a formula and run it with `run_formula`, passing
+For a column edited often, save that statement once as a formula and run it with `run_action`, passing
 `id`, `old` and `new`: its parameters carry the passage and the replacement exactly as given too.
 
 Other edits and partial reads need no function: append with `body || char(10) || 'one more line'`, read a slice
@@ -229,7 +229,7 @@ The values below are the limits that apply to you on this instance.
 
 - `execute_query`: a single read-only SELECT; multi-statement input is not supported. At most
   1000 result rows: a larger result is refused, so add a LIMIT or aggregate; the same cap
-  applies to `run_formula` results, where a view paginates with `:cursor`/`:limit` or exports as CSV
+  applies to `run_view` results, where a view paginates with `:cursor`/`:limit` or exports as CSV
   instead.
 - `execute_data`: up to 100 DML statements per request, at most
   1000 affected rows total, atomic (one transaction, one batch, one undo entry).

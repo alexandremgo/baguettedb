@@ -36,7 +36,7 @@ var areas = []area{
 	}},
 	{title: "Formulas", tools: []string{
 		mcputil.ToolListFormulas, mcputil.ToolGetFormula, mcputil.ToolCreateFormula, mcputil.ToolUpdateFormula,
-		mcputil.ToolDeleteFormula, mcputil.ToolRunFormula,
+		mcputil.ToolDeleteFormula, mcputil.ToolRunView, mcputil.ToolRunAction,
 	}},
 	{title: "Skills", tools: []string{mcputil.ToolGetSkill, mcputil.ToolCreateSkill, mcputil.ToolUpdateSkill}},
 	{title: "Reference", tools: []string{mcputil.ToolGetDocs}},

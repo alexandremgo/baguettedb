@@ -201,7 +201,7 @@ func TestMCP_TextFunctions_FormulaAction(t *testing.T) {
 		},
 	})
 
-	if result := callTool(t, c, "run_formula", map[string]any{
+	if result := callTool(t, c, "run_action", map[string]any{
 		"bdb_id": bdbID, "ref": "patch-note",
 		"params": map[string]any{"id": 1, "old": "## Goal\nShip it.", "new": "## Goal\nIt's \"shipped\":\n- done"},
 	}); result.IsError {
@@ -212,7 +212,7 @@ func TestMCP_TextFunctions_FormulaAction(t *testing.T) {
 		t.Errorf("note after patch-note = %q, want %q", got, want)
 	}
 
-	result := callTool(t, c, "run_formula", map[string]any{
+	result := callTool(t, c, "run_action", map[string]any{
 		"bdb_id": bdbID, "ref": "patch-note", "params": map[string]any{"id": 1, "old": "Ship it.", "new": "x"},
 	})
 	wantErr := "failed to run formula: text_patch: old not found" + textNotFound

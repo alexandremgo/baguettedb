@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -19,8 +20,8 @@ import (
 )
 
 // registerFormulaTools registers the formula MCP tools: authoring (create / update / get / list /
-// delete) plus run_formula to execute one by name or UUID. Formula discovery for a bdb happens
-// via describe_bdb (in the bdbs MCP module).
+// delete), plus run_view and run_action to execute one by name or UUID. Formula discovery for a bdb
+// happens via describe_bdb (in the bdbs MCP module).
 //
 // The authoring descriptions and schemas stay deliberately terse — structure, enums, and short field
 // hints only. The full authoring semantics are served on demand by get_docs, and validation is strict
@@ -33,10 +34,10 @@ func registerFormulaTools(
 		mcplib.NewTool(mcputil.ToolCreateFormula,
 			mcputil.AddTool("Create a formula"),
 			mcplib.WithDescription("Creates a formula: saved SQL with parameters, kept in the bdb under a name, "+
-				"that members run from the app and you run via "+mcputil.ToolRunFormula+". The kind is derived "+
-				"from the SQL — a single SELECT is a 'view' (read); one or more INSERT/UPDATE/DELETE statements "+
-				"separated by ';' are an 'action' "+
-				"(write, atomic). No DDL, and reads and writes cannot mix. Use NAMED bind parameters (e.g. "+
+				"that members run from the app and you run too. The kind is derived from the SQL — a single "+
+				"SELECT is a 'view' (read, run with "+mcputil.ToolRunView+"); one or more INSERT/UPDATE/DELETE "+
+				"statements separated by ';' are an 'action' (write, atomic, run with "+mcputil.ToolRunAction+
+				"). No DDL, and reads and writes cannot mix. Use NAMED bind parameters (e.g. "+
 				":status), each declared in `params`. Before your first "+mcputil.ToolCreateFormula+" or "+
 				mcputil.ToolUpdateFormula+" call in a conversation, call "+mcputil.ToolGetDocs+"(topic: "+
 				"'formulas') — the full authoring manual (params and their sources, display modes, slots, "+
@@ -143,23 +144,43 @@ func registerFormulaTools(
 	)
 
 	s.AddTool(
-		mcplib.NewTool(mcputil.ToolRunFormula,
-			mcputil.DestructiveTool("Run a formula"),
-			mcplib.WithDescription("Runs a formula by name or UUID, with every declared parameter supplied in "+
-				"`params` as name → value (an optional parameter may be omitted). A view returns rows — run "+
-				"again with `cursor` set to the response's next_cursor when a `pagination` block reports "+
-				"has_more — and needs read permission; an action runs atomically as one write (one undo entry), "+
-				"returns the affected-row count, and needs write permission. Selection params bind as `rowid` / "+
-				"`rowids` / `parent_rowid`; group and multi-select lookup params take arrays — full passing "+
-				"rules in "+mcputil.ToolGetDocs+"(topic: 'formulas')."),
+		mcplib.NewTool(mcputil.ToolRunView,
+			mcputil.ReadTool("Run a view formula"),
+			mcplib.WithDescription("Runs a view formula by name or UUID and returns its rows. It never changes "+
+				"data: an action is refused, run it with "+mcputil.ToolRunAction+". Supply every declared "+
+				"parameter in `params` as name → value (an optional parameter may be omitted). When a "+
+				"`pagination` block reports has_more, run again with `cursor` set to its next_cursor. A row "+
+				"detail takes its row as `rowid`; multi-select lookup params take arrays — full passing rules in "+
+				mcputil.ToolGetDocs+"(topic: 'formulas'). Needs read permission."),
 			mcplib.WithString("bdb_id", mcplib.Required(), mcplib.Description("Bdb ID")),
 			mcplib.WithString("ref", mcplib.Required(),
-				mcplib.Description("Formula reference: the name or the UUID.")),
+				mcplib.Description("View formula reference: the name or the UUID.")),
+			mcplib.WithObject("params",
+				mcplib.Description("Parameter values keyed by name (e.g. {\"status\": \"open\"}). Omit a "+
+					"parameter to leave a pagination control at its default.")),
+		),
+		runFormulaHandler(
+			mcputil.ToolRunView, domain.FormulaKindView, formulaSvc, opts.AffectedValueMaxChars, logger),
+	)
+
+	s.AddTool(
+		mcplib.NewTool(mcputil.ToolRunAction,
+			mcputil.DestructiveTool("Run an action formula"),
+			mcplib.WithDescription("Runs an action formula by name or UUID: its statements run atomically as one "+
+				"write (one undo entry), and the answer gives the affected-row count. A view is refused, run it "+
+				"with "+mcputil.ToolRunView+". Supply every declared parameter in `params` as name → value (an "+
+				"optional parameter may be omitted). Selection params bind as `rowid` / `rowids` / "+
+				"`parent_rowid`; group and multi-select lookup params take arrays — full passing rules in "+
+				mcputil.ToolGetDocs+"(topic: 'formulas'). Needs write permission."),
+			mcplib.WithString("bdb_id", mcplib.Required(), mcplib.Description("Bdb ID")),
+			mcplib.WithString("ref", mcplib.Required(),
+				mcplib.Description("Action formula reference: the name or the UUID.")),
 			mcplib.WithObject("params",
 				mcplib.Description("Parameter values keyed by name (e.g. {\"status\": \"open\", "+
-					"\"rowids\": [3, 7]}). Omit a parameter to leave a pagination control at its default.")),
+					"\"rowids\": [3, 7]}).")),
 		),
-		runFormulaHandler(formulaSvc, opts.AffectedValueMaxChars, logger),
+		runFormulaHandler(
+			mcputil.ToolRunAction, domain.FormulaKindAction, formulaSvc, opts.AffectedValueMaxChars, logger),
 	)
 }
 
@@ -637,11 +658,12 @@ func keyNames(keys []formulaDataAPIKey) string {
 	return strings.Join(names, ", ")
 }
 
+// runFormulaHandler returns the handler of the tool named tool, which only runs formulas of the kind kind.
 func runFormulaHandler(
-	formulaSvc *service.FormulaService, maxValueChars int, logger zerolog.Logger,
+	tool string, kind domain.FormulaKind, formulaSvc *service.FormulaService, maxValueChars int, logger zerolog.Logger,
 ) mcpserver.ToolHandlerFunc {
 	return func(ctx context.Context, request mcplib.CallToolRequest) (*mcplib.CallToolResult, error) {
-		ctx, span := tracer.Start(ctx, "mcp.run_formula")
+		ctx, span := tracer.Start(ctx, "mcp."+tool)
 		defer span.End()
 
 		userID, err := parseUserID(ctx)
@@ -659,18 +681,34 @@ func runFormulaHandler(
 			return mcplib.NewToolResultError("ref is required"), nil
 		}
 
-		result, err := formulaSvc.RunFormula(ctx, userID, bdbID, ref, buildFormulaRunInput(args))
+		input := buildFormulaRunInput(args)
+		input.Kind = kind
+		result, err := formulaSvc.RunFormula(ctx, userID, bdbID, ref, input)
 		if err != nil {
 			logger.Error().Err(err).
 				Str("user_id", userID.String()).Str("bdb_id", bdbID.String()).
-				Str("ref", ref).Msg("MCP run_formula failed")
-			return mcplib.NewToolResultError(fmt.Sprintf("failed to run formula: %v", err)), nil
+				Str("ref", ref).Msgf("MCP %s failed", tool)
+			return runFormulaErrorResult(err), nil
 		}
 		return marshalToJSON(toFormulaRunResult(result, maxValueChars))
 	}
 }
 
-// buildFormulaRunInput converts the raw run_formula MCP arguments into a service.FormulaRunInput: the
+// runFormulaErrorResult builds the tool error of a formula run that failed with err. When the formula is not of the
+// tool's kind, the message names the tool that runs it.
+func runFormulaErrorResult(err error) *mcplib.CallToolResult {
+	msg := fmt.Sprintf("failed to run formula: %v", err)
+	if kindErr, ok := errors.AsType[*domain.FormulaKindError](err); ok {
+		tool := mcputil.ToolRunView
+		if kindErr.Kind == domain.FormulaKindAction {
+			tool = mcputil.ToolRunAction
+		}
+		msg += "; run it with " + tool
+	}
+	return mcplib.NewToolResultError(msg)
+}
+
+// buildFormulaRunInput converts the raw MCP arguments of a run into a service.FormulaRunInput: the
 // "params" object passes through as Params — every declared parameter value keyed by name, which the
 // run engine validates and coerces against the stored schema.
 func buildFormulaRunInput(args map[string]any) service.FormulaRunInput {

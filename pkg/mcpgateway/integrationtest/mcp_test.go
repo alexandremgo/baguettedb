@@ -404,7 +404,7 @@ func TestMCP_ListTools(t *testing.T) {
 		"list_changes", "undo_last_change", "redo_last_change", "undo_last_change_anyone",
 		"redo_last_change_anyone", "execute_schema", "revert_change", "get_skill", "create_skill",
 		"update_skill",
-		"create_formula", "update_formula", "get_formula", "list_formulas", "delete_formula", "run_formula",
+		"create_formula", "update_formula", "get_formula", "list_formulas", "delete_formula", "run_view", "run_action",
 		"get_docs",
 	}
 	for _, name := range expected {
@@ -463,7 +463,8 @@ func TestMCP_ListTools_Annotations(t *testing.T) {
 		"create_formula":          {"Create a formula", add},
 		"update_formula":          {"Update a formula", destructiveIdempotent},
 		"delete_formula":          {"Delete a formula", destructiveIdempotent},
-		"run_formula":             {"Run a formula", destructive},
+		"run_view":                {"Run a view formula", read},
+		"run_action":              {"Run an action formula", destructive},
 		"get_docs":                {"Read the docs", read},
 	}
 
@@ -889,15 +890,49 @@ func TestMCP_Formula_ConditionalRequiredness(t *testing.T) {
 		t.Fatalf("create_formula error: %v", result.Content)
 	}
 
-	if result := callTool(t, c, "run_formula", map[string]any{
+	if result := callTool(t, c, "run_action", map[string]any{
 		"bdb_id": bdbID, "ref": "add-item", "params": map[string]any{"name": "tea"},
 	}); result.IsError {
 		t.Errorf("run with the condition off failed: %v", result.Content)
 	}
-	if result := callTool(t, c, "run_formula", map[string]any{
+	if result := callTool(t, c, "run_action", map[string]any{
 		"bdb_id": bdbID, "ref": "add-item", "params": map[string]any{"name": "salt", "counted": true},
 	}); !result.IsError {
 		t.Error("expected an error for the omitted param while its condition holds")
+	}
+}
+
+// TestMCP_RunFormula_RefusesOtherKind checks through the gateway that run_view refuses an action and run_action refuses
+// a view, and that each refusal names the tool to use instead.
+func TestMCP_RunFormula_RefusesOtherKind(t *testing.T) {
+	truncateAll(t)
+	bdbID := uuid.New().String()
+	c, _, _ := setupGatewayMCPClient(t, uuid.New().String())
+	callTool(t, c, "execute_schema", map[string]any{
+		"bdb_id": bdbID, "sql": "CREATE TABLE loaves (id INTEGER PRIMARY KEY, name TEXT)",
+	})
+	for name, sql := range map[string]string{
+		"loaf-list": "SELECT id, name FROM loaves", "add-loaf": "INSERT INTO loaves (name) VALUES ('rye')",
+	} {
+		if result := callTool(t, c, "create_formula", map[string]any{
+			"bdb_id": bdbID, "name": name, "description": "Loaves.", "sql": sql,
+		}); result.IsError {
+			t.Fatalf("create_formula %s: %v", name, result.Content)
+		}
+	}
+
+	for _, tt := range []struct{ tool, ref, instead string }{
+		{"run_view", "add-loaf", "run_action"},
+		{"run_action", "loaf-list", "run_view"},
+	} {
+		result := callTool(t, c, tt.tool, map[string]any{"bdb_id": bdbID, "ref": tt.ref})
+		text := result.Content[0].(mcp.TextContent).Text
+		if !result.IsError || !strings.Contains(text, "run it with "+tt.instead) {
+			t.Errorf("%s on %s = %q (error %v), want %s named", tt.tool, tt.ref, text, result.IsError, tt.instead)
+		}
+		if result := callTool(t, c, tt.instead, map[string]any{"bdb_id": bdbID, "ref": tt.ref}); result.IsError {
+			t.Errorf("%s on %s failed: %v", tt.instead, tt.ref, result.Content)
+		}
 	}
 }
 
@@ -954,12 +989,12 @@ func TestMCP_Formula_LabeledOptions(t *testing.T) {
 		}
 	}
 
-	if result := callTool(t, c, "run_formula", map[string]any{
+	if result := callTool(t, c, "run_view", map[string]any{
 		"bdb_id": bdbID, "ref": "monthly-items", "params": map[string]any{"month": 9},
 	}); result.IsError {
 		t.Errorf("run with a declared value failed: %v", result.Content)
 	}
-	result = callTool(t, c, "run_formula", map[string]any{
+	result = callTool(t, c, "run_view", map[string]any{
 		"bdb_id": bdbID, "ref": "monthly-items", "params": map[string]any{"month": 11},
 	})
 	want := `failed to run formula: parameter "month" must be one of "9", "10", got 11`
@@ -1352,18 +1387,18 @@ func TestMCP_Formula_MultiSelectLookup(t *testing.T) {
 		t.Fatalf("create_formula error: %v", result.Content)
 	}
 
-	if result := callTool(t, c, "run_formula", map[string]any{
+	if result := callTool(t, c, "run_action", map[string]any{
 		"bdb_id": bdbID, "ref": "tag-members",
 		"params": map[string]any{"tag": "subset", "picked": []any{3, 1}},
 	}); result.IsError {
 		t.Errorf("run with a picked subset failed: %v", result.Content)
 	}
-	if result := callTool(t, c, "run_formula", map[string]any{
+	if result := callTool(t, c, "run_action", map[string]any{
 		"bdb_id": bdbID, "ref": "tag-members", "params": map[string]any{"tag": "everyone"},
 	}); result.IsError {
 		t.Errorf("omitting run failed to resolve the all default: %v", result.Content)
 	}
-	if result := callTool(t, c, "run_formula", map[string]any{
+	if result := callTool(t, c, "run_action", map[string]any{
 		"bdb_id": bdbID, "ref": "tag-members", "params": map[string]any{"tag": "none", "picked": []any{}},
 	}); !result.IsError {
 		t.Error("expected an error for an explicit empty selection on a required param")
