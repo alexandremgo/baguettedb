@@ -21,9 +21,9 @@ const addTasksFormula = `{
 	]}]
 }`
 
-// TestRun_Formulas_RunWithParamsJSON checks that formulas run takes every parameter as one JSON object: inline with
-// --params, from stdin or a file with --params-file, a list as a JSON array of numbers, and a group's rows as an array
-// of objects.
+// TestRun_Formulas_RunWithParamsJSON checks that formulas run-action takes every parameter as one JSON object: inline
+// with --params, from stdin or a file with --params-file, a list as a JSON array of numbers, and a group's rows as an
+// array of objects.
 func TestRun_Formulas_RunWithParamsJSON(t *testing.T) {
 	dataDir := newKanban(t)
 	q := func(sql string) string {
@@ -35,19 +35,19 @@ func TestRun_Formulas_RunWithParamsJSON(t *testing.T) {
 		return stdout
 	}
 
-	code, _, stderr := runCLI(t, "bdb", "--data-dir", dataDir, "formulas", "run", "Kanban", "add-task", "--params",
-		`{"name": "Buy bread", "priority": "high"}`)
+	code, _, stderr := runCLI(t, "bdb", "--data-dir", dataDir, "formulas", "run-action", "Kanban", "add-task",
+		"--params", `{"name": "Buy bread", "priority": "high"}`)
 	if code != exitOK {
-		t.Fatalf("formulas run --params = %d, stderr %q", code, stderr)
+		t.Fatalf("formulas run-action --params = %d, stderr %q", code, stderr)
 	}
 	if got := q("SELECT priority FROM tasks WHERE name = 'Buy bread'"); !strings.Contains(got, "high") {
 		t.Errorf("the task --params added = %q, want it high priority", got)
 	}
 
 	code, _, stderr = runCLIWithStdin(t, `{"ordered_rowids": [2, 1]}`, "bdb", "--data-dir", dataDir, "formulas",
-		"run", "Kanban", "reorder-tasks", "--params-file", "-")
+		"run-action", "Kanban", "reorder-tasks", "--params-file", "-")
 	if code != exitOK {
-		t.Fatalf("formulas run --params-file - = %d, stderr %q", code, stderr)
+		t.Fatalf("formulas run-action --params-file - = %d, stderr %q", code, stderr)
 	}
 	got := q("SELECT name FROM tasks WHERE id IN (1, 2) ORDER BY position")
 	if ship, write := strings.Index(got, "Ship it"), strings.Index(got, "Write tests"); ship < 0 || write < ship {
@@ -63,10 +63,10 @@ func TestRun_Formulas_RunWithParamsJSON(t *testing.T) {
 	if err := os.WriteFile(file, []byte(rows), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	code, _, stderr = runCLI(t, "bdb", "--data-dir", dataDir, "formulas", "run", "Kanban", "add-tasks",
+	code, _, stderr = runCLI(t, "bdb", "--data-dir", dataDir, "formulas", "run-action", "Kanban", "add-tasks",
 		"--params-file", file)
 	if code != exitOK {
-		t.Fatalf("formulas run add-tasks --params-file = %d, stderr %q", code, stderr)
+		t.Fatalf("formulas run-action add-tasks --params-file = %d, stderr %q", code, stderr)
 	}
 	got = q("SELECT name, priority FROM tasks WHERE name IN ('Knead the dough', 'Bake the loaves') ORDER BY name")
 	if !strings.Contains(got, "Knead the dough") || !strings.Contains(got, "Bake the loaves") ||
@@ -75,7 +75,7 @@ func TestRun_Formulas_RunWithParamsJSON(t *testing.T) {
 	}
 }
 
-// TestRun_Formulas_RunWithParamsJSON_Refused checks what formulas run refuses about JSON parameters: two ways of
+// TestRun_Formulas_RunWithParamsJSON_Refused checks what formulas run-action refuses about JSON parameters: two ways of
 // giving them at once, an empty object, JSON that is not one object, and an unknown, mistyped or missing required
 // parameter, each a usage error pointing at formulas show.
 func TestRun_Formulas_RunWithParamsJSON_Refused(t *testing.T) {
@@ -83,7 +83,7 @@ func TestRun_Formulas_RunWithParamsJSON_Refused(t *testing.T) {
 	run := func(formula string, args ...string) (int, string) {
 		t.Helper()
 		code, _, stderr := runCLI(t,
-			append([]string{"bdb", "--data-dir", dataDir, "formulas", "run", "Kanban", formula}, args...)...)
+			append([]string{"bdb", "--data-dir", dataDir, "formulas", "run-action", "Kanban", formula}, args...)...)
 		return code, stderr
 	}
 	tests := []struct {

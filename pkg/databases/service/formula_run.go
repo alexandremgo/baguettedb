@@ -63,8 +63,10 @@ type paginationPlan struct {
 // parsed, booleans strictly "true" or "false", a multi-select, bulk row selection or reorder as a JSON array, a group
 // as a JSON array of row objects. An undeclared parameter, like any value its parameter refuses, is a
 // *domain.ParamValueError.
+//
+// kind is the only kind of formula to run, as FormulaRunInput.Kind.
 func (s *FormulaService) RunFormulaFromStrings(
-	ctx context.Context, userID, bdbID uuid.UUID, ref string, rawParams map[string]string,
+	ctx context.Context, userID, bdbID uuid.UUID, ref string, kind domain.FormulaKind, rawParams map[string]string,
 ) (*FormulaRunResult, error) {
 	formula, err := s.GetFormula(ctx, userID, bdbID, ref)
 	if err != nil {
@@ -84,7 +86,7 @@ func (s *FormulaService) RunFormulaFromStrings(
 			return nil, err
 		}
 	}
-	return s.RunFormula(ctx, userID, bdbID, ref, FormulaRunInput{Params: params})
+	return s.RunFormula(ctx, userID, bdbID, ref, FormulaRunInput{Params: params, Kind: kind})
 }
 
 // RunFormula resolves the formula by ref, validates the caller's parameter values against its stored schema,

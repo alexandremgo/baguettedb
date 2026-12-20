@@ -86,7 +86,7 @@ bdb bdbs create --starter kanban
 bdb bdbs describe Kanban
 
 # Runs one of its formulas, adding a task
-bdb formulas run Kanban add-task --param name="Buy bread"
+bdb formulas run-action Kanban add-task --param name="Buy bread"
 
 # Adds a formula of your own, written as JSON in a file
 bdb formulas create Kanban --file open-tasks.json
