@@ -151,8 +151,8 @@ func decodeSQLParams(params []byte) (map[string]any, error) {
 	return values, nil
 }
 
-// executeError converts the databases app's statement-kind, missing-parameter and parameter value errors into the
-// command line's own; any other error passes through.
+// executeError converts the databases app's statement-kind, formula-kind, missing-parameter and parameter value errors
+// into the command line's own; any other error passes through.
 func executeError(err error) error {
 	if refused, ok := errors.AsType[*dbdomain.StatementKindError](err); ok {
 		converted := &domain.StatementKindError{Statement: refused.Statement, Count: refused.Count}
@@ -169,6 +169,9 @@ func executeError(err error) error {
 			}
 		}
 		return converted
+	}
+	if refused, ok := errors.AsType[*dbdomain.FormulaKindError](err); ok {
+		return &domain.FormulaKindError{Name: refused.Name, Kind: string(refused.Kind)}
 	}
 	if missing, ok := errors.AsType[*dbdomain.MissingParametersError](err); ok {
 		return &domain.ParametersError{Names: missing.Names}
@@ -367,26 +370,29 @@ func reversal(r *dbdomain.QueryResult, err error) (domain.QueryResult, error) {
 }
 
 // RunFormula runs the formula ref of the bdb bdbID with params, given as strings the databases app converts to each
-// parameter's declared type.
+// parameter's declared type. It only runs a formula of the kind kind.
 func (a *DatabasesApp) RunFormula(
-	ctx context.Context, bdbID uuid.UUID, ref string, params map[string]string,
+	ctx context.Context, bdbID uuid.UUID, ref, kind string, params map[string]string,
 ) (domain.FormulaRun, error) {
 	ctx = a.account.bind(ctx)
-	r, err := a.formulaSvc.RunFormulaFromStrings(ctx, a.account.ID, bdbID, ref, params)
+	r, err := a.formulaSvc.RunFormulaFromStrings(ctx, a.account.ID, bdbID, ref, dbdomain.FormulaKind(kind), params)
 	return toFormulaRun(r, err, ref)
 }
 
 // RunFormulaJSON runs the formula ref of the bdb bdbID with params, a JSON object of the values keyed by parameter
-// name, each typed as JSON types it: a list a JSON array, a group's rows an array of objects.
+// name, each typed as JSON types it: a list a JSON array, a group's rows an array of objects. It only runs a formula of
+// the kind kind.
 func (a *DatabasesApp) RunFormulaJSON(
-	ctx context.Context, bdbID uuid.UUID, ref string, params []byte,
+	ctx context.Context, bdbID uuid.UUID, ref, kind string, params []byte,
 ) (domain.FormulaRun, error) {
 	values, err := decodeParams(params)
 	if err != nil {
 		return domain.FormulaRun{}, err
 	}
 	ctx = a.account.bind(ctx)
-	r, err := a.formulaSvc.RunFormula(ctx, a.account.ID, bdbID, ref, dbservice.FormulaRunInput{Params: values})
+	r, err := a.formulaSvc.RunFormula(ctx, a.account.ID, bdbID, ref, dbservice.FormulaRunInput{
+		Params: values, Kind: dbdomain.FormulaKind(kind),
+	})
 	return toFormulaRun(r, err, ref)
 }
 
@@ -399,7 +405,7 @@ func toFormulaRun(r *dbservice.FormulaRunResult, err error, ref string) (domain.
 	if err != nil {
 		return domain.FormulaRun{}, executeError(err)
 	}
-	run := domain.FormulaRun{Kind: string(r.Kind), Result: toQueryResult(r.Result)}
+	run := domain.FormulaRun{Result: toQueryResult(r.Result)}
 	if r.Pagination != nil {
 		run.HasMore, run.NextCursor = r.Pagination.HasMore, r.Pagination.NextCursor
 	}

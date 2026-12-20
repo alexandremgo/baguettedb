@@ -27,9 +27,9 @@ func TestRun_Formulas_Create(t *testing.T) {
 	if code != exitOK || stdout != "Created formula open-tasks in Kanban (view)\n" {
 		t.Fatalf("formulas create from stdin = %d %q, stderr %q", code, stdout, stderr)
 	}
-	code, stdout, stderr = runCLI(t, "bdb", "--data-dir", dataDir, "formulas", "run", "Kanban", "open-tasks")
+	code, stdout, stderr = runCLI(t, "bdb", "--data-dir", dataDir, "formulas", "run-view", "Kanban", "open-tasks")
 	if code != exitOK || !strings.Contains(stdout, "Write tests") || !strings.Contains(stdout, "Ship it") {
-		t.Errorf("formulas run open-tasks = %d %q, stderr %q; want the two open tasks", code, stdout, stderr)
+		t.Errorf("formulas run-view open-tasks = %d %q, stderr %q; want the two open tasks", code, stdout, stderr)
 	}
 
 	file := filepath.Join(t.TempDir(), "add-urgent.json")
@@ -55,10 +55,10 @@ func TestRun_Formulas_Create(t *testing.T) {
 		created.Kind != "action" || created.Verb != "insert" || len(created.Params) != 1 {
 		t.Fatalf("formulas create --file --json = %d %q (%v), stderr %q", code, stdout, err, stderr)
 	}
-	code, _, stderr = runCLI(t, "bdb", "--data-dir", dataDir, "formulas", "run", "Kanban", "add-urgent",
+	code, _, stderr = runCLI(t, "bdb", "--data-dir", dataDir, "formulas", "run-action", "Kanban", "add-urgent",
 		"--param", "name=Fix the build")
 	if code != exitOK {
-		t.Fatalf("formulas run add-urgent = %d, stderr %q", code, stderr)
+		t.Fatalf("formulas run-action add-urgent = %d, stderr %q", code, stderr)
 	}
 	if _, stdout, _ = runCLI(t, "bdb", "--data-dir", dataDir, "q", "Kanban",
 		"SELECT priority FROM tasks WHERE name = 'Fix the build'"); !strings.Contains(stdout, "high") {

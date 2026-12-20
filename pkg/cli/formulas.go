@@ -17,7 +17,8 @@ import (
 // formulas; bare, it lists them.
 func newFormulasCmd(flags *globalFlags, open localOpener) *cobra.Command {
 	return newListGroup("formulas", "List, show, run, create, update and delete a bdb's formulas",
-		newFormulasListCmd(flags, open), newFormulasShowCmd(flags, open), newFormulasRunCmd(flags, open),
+		newFormulasListCmd(flags, open), newFormulasShowCmd(flags, open),
+		newFormulasRunViewCmd(flags, open), newFormulasRunActionCmd(flags, open),
 		newFormulasCreateCmd(flags, open), newFormulasUpdateCmd(flags, open), newFormulasDeleteCmd(flags, open))
 }
 
@@ -27,9 +28,9 @@ func newFormulasListCmd(flags *globalFlags, open localOpener) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "list <bdb>",
 		Short: "List a bdb's formulas",
-		Long: "list prints a bdb's formulas: each one's name (what formulas run takes), kind (a view reads, an " +
-			"action writes), label and description, hidden ones included, and, to the bdb's owner and editors, the " +
-			"Data API keys apps run it with. " + bdbArgHelp,
+		Long: "list prints a bdb's formulas: each one's name, kind (a view reads, run it with formulas " +
+			"run-view; an action writes, run it with formulas run-action), label and description, hidden ones " +
+			"included, and, to the bdb's owner and editors, the Data API keys apps run it with. " + bdbArgHelp,
 		Args: usageArgs(argsByUsage),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runLocal(cmd, flags, open, func(l *local) error {
@@ -112,14 +113,14 @@ func quotedDataAPIKeyNames(keys []domain.DataAPIKey) string {
 }
 
 // newFormulasShowCmd builds the formulas show command, which prints one of a bdb's formulas: what it is, its ID, the
-// view it is attached to, the parameters formulas run takes, its SQL, and a view's display config.
+// view it is attached to, the parameters a run takes, its SQL, and a view's display config.
 func newFormulasShowCmd(flags *globalFlags, open localOpener) *cobra.Command {
 	var asJSON bool
 	cmd := &cobra.Command{
 		Use:   "show <bdb> <formula>",
 		Short: "Show a formula of a bdb and its parameters",
 		Long: "show prints a formula of a bdb, by name: its kind, label, description and ID, the view it is attached " +
-			"to, each parameter formulas run takes (its type, whether it is required, its default and the values it " +
+			"to, each parameter a run takes (its type, whether it is required, its default and the values it " +
 			"accepts), its SQL, a view's display config as the JSON formulas update takes, and, to the bdb's owner " +
 			"and editors, the Data API keys apps run it with. " + bdbArgHelp,
 		Args: usageArgs(argsByUsage),
@@ -141,8 +142,9 @@ func newFormulasShowCmd(flags *globalFlags, open localOpener) *cobra.Command {
 	return cmd
 }
 
-// formulaError adds to err, when it reports an unknown formula of the bdb b, the command that lists b's formulas, and
-// to a formula refused for how it is written, the manual that explains it; it words a parameter value error as a usage
+// formulaError adds to err, when it reports an unknown formula of the bdb b, the command that lists b's formulas, to a
+// formula of the other kind, the command that runs it, and to a formula refused for how it is written, the manual that
+// explains it; it words a parameter value error as a usage
 // error about its --param flag, pointing at the command that shows the formula's parameters.
 func formulaError(cmd *cobra.Command, b domain.Bdb, formula string, err error) error {
 	if refused, ok := errors.AsType[*domain.ParamValueError](err); ok {
@@ -153,6 +155,9 @@ func formulaError(cmd *cobra.Command, b domain.Bdb, formula string, err error) e
 	}
 	if errors.Is(err, domain.ErrFormulaNotFound) {
 		return fmt.Errorf("%w; `%s formulas %s` lists them", err, cmd.Root().Name(), b.Name)
+	}
+	if refused, ok := errors.AsType[*domain.FormulaKindError](err); ok {
+		return fmt.Errorf("%w; run it with `%s formulas run-%s`", err, cmd.Root().Name(), refused.Kind)
 	}
 	if _, ok := errors.AsType[*domain.FormulaRefusedError](err); ok {
 		return fmt.Errorf("%w; `%s docs formulas` explains how to write one", err, cmd.Root().Name())
@@ -293,26 +298,52 @@ func paramValues(p domain.FormulaParam) string {
 	return strings.Join(parts, "; ")
 }
 
-// newFormulasRunCmd builds the formulas run command, which runs one of a bdb's formulas with --param values and
-// prints a view's rows or an action's changes.
-func newFormulasRunCmd(flags *globalFlags, open localOpener) *cobra.Command {
+// formulaParamsHelp describes how the commands that run a formula take its parameters.
+const formulaParamsHelp = "Each --param sets one of the formula's parameters (formulas show lists them), converted " +
+	"to the type it declares; a list (a multi-select, or the rows to act on) is a JSON array, e.g. " +
+	"--param 'rowids=[3,5]' (quoted, as shells read [ ] as a pattern). --params gives them all at once as " +
+	"one JSON object instead, each value typed as JSON types it, and a group's rows an array of objects; " +
+	"--params-file reads that object from a file, or from stdin with -. Give only one of the three."
+
+// newFormulasRunViewCmd builds the formulas run-view command, which runs one of a bdb's views and prints its rows.
+func newFormulasRunViewCmd(flags *globalFlags, open localOpener) *cobra.Command {
+	cmd := newFormulasRunKindCmd(flags, open, domain.FormulaKindView)
+	cmd.Short = "Run a view formula of a bdb"
+	cmd.Long = "run-view runs a view formula of a bdb, by name, and prints its rows. It never changes data: an " +
+		"action is refused, run it with formulas run-action. " + bdbArgHelp + " " + formulaParamsHelp
+	cmd.Example = "  bdb formulas run-view Kanban task-board\n" +
+		"  bdb formulas run-view Kanban task-board --param search=bread\n" +
+		"  bdb formulas run-view Kanban task-board --params '{\"search\": \"bread\"}' --json"
+	return cmd
+}
+
+// newFormulasRunActionCmd builds the formulas run-action command, which runs one of a bdb's actions and prints how many
+// rows it changed.
+func newFormulasRunActionCmd(flags *globalFlags, open localOpener) *cobra.Command {
+	cmd := newFormulasRunKindCmd(flags, open, domain.FormulaKindAction)
+	cmd.Short = "Run an action formula of a bdb"
+	cmd.Long = "run-action runs an action formula of a bdb, by name, and prints how many rows it changed; changes " +
+		"undo reverts it. A view is refused, run it with formulas run-view. " + bdbArgHelp + " " + formulaParamsHelp
+	cmd.Example = "  bdb formulas run-action Kanban add-task --param name=\"Buy bread\" --param priority=high\n" +
+		"  bdb formulas run-action Kanban add-task --params '{\"name\": \"Buy bread\", \"priority\": \"high\"}'\n" +
+		"  bdb formulas run-action Kanban reorder-tasks --params-file - <<'EOF'\n" +
+		"  {\"ordered_rowids\": [5, 3, 8]}\n" +
+		"  EOF"
+	return cmd
+}
+
+// newFormulasRunKindCmd builds the command that runs the formulas of the kind kind with --param values, and prints a
+// view's rows or an action's changes. The caller adds the help texts.
+func newFormulasRunKindCmd(flags *globalFlags, open localOpener, kind string) *cobra.Command {
 	params := paramFlag{}
 	var paramsJSON, paramsFile string
 	var asJSON bool
+	intent, jsonHelp := domain.IntentQuery, "print the rows as a JSON array"
+	if kind == domain.FormulaKindAction {
+		intent, jsonHelp = domain.IntentData, "print the result as a JSON object"
+	}
 	cmd := &cobra.Command{
-		Use:   "run <bdb> <formula> [--param name=value]... [--params <json>] [--params-file <path>]",
-		Short: "Run a formula of a bdb",
-		Long: "run runs a formula of a bdb, by name: a view prints its rows, an action the rows it changed. " +
-			bdbArgHelp + " Each --param sets one of the formula's parameters (formulas show lists them), converted " +
-			"to the type it declares; a list (a multi-select, or the rows to act on) is a JSON array, e.g. " +
-			"--param 'rowids=[3,5]' (quoted, as shells read [ ] as a pattern). --params gives them all at once as " +
-			"one JSON object instead, each value typed as JSON types it, and a group's rows an array of objects; " +
-			"--params-file reads that object from a file, or from stdin with -. Give only one of the three.",
-		Example: "  bdb formulas run Kanban add-task --param name=\"Buy bread\" --param priority=high\n" +
-			"  bdb formulas run Kanban add-task --params '{\"name\": \"Buy bread\", \"priority\": \"high\"}'\n" +
-			"  bdb formulas run Kanban reorder-tasks --params-file - <<'EOF'\n" +
-			"  {\"ordered_rowids\": [5, 3, 8]}\n" +
-			"  EOF",
+		Use:  "run-" + kind + " <bdb> <formula> [--param name=value]... [--params <json>] [--params-file <path>]",
 		Args: usageArgs(argsByUsage),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			spec, err := readParamsSpec(cmd, paramsJSON, paramsFile)
@@ -324,9 +355,9 @@ func newFormulasRunCmd(flags *globalFlags, open localOpener) *cobra.Command {
 				var run domain.FormulaRun
 				var err error
 				if spec != nil {
-					b, run, err = l.formulas.RunJSON(cmd.Context(), args[0], args[1], spec)
+					b, run, err = l.formulas.RunJSON(cmd.Context(), args[0], args[1], kind, spec)
 				} else {
-					b, run, err = l.formulas.Run(cmd.Context(), args[0], args[1], params)
+					b, run, err = l.formulas.Run(cmd.Context(), args[0], args[1], kind, params)
 				}
 				if refused, ok := errors.AsType[*domain.ParamValueError](err); ok && spec != nil {
 					return usageError{
@@ -337,10 +368,7 @@ func newFormulasRunCmd(flags *globalFlags, open localOpener) *cobra.Command {
 				if err != nil {
 					return formulaError(cmd, b, args[1], err)
 				}
-				if run.Kind == domain.FormulaKindAction {
-					return printQueryResult(cmd, run.Result, domain.IntentData, asJSON)
-				}
-				if err := printQueryResult(cmd, run.Result, domain.IntentQuery, asJSON); err != nil {
+				if err := printQueryResult(cmd, run.Result, intent, asJSON); err != nil {
 					return err
 				}
 				switch {
@@ -358,8 +386,7 @@ func newFormulasRunCmd(flags *globalFlags, open localOpener) *cobra.Command {
 	cmd.Flags().StringVar(&paramsJSON, "params", "", "every parameter as one JSON object")
 	cmd.Flags().StringVar(&paramsFile, "params-file", "",
 		"read every parameter as one JSON object from this file, or from stdin with -")
-	cmd.Flags().BoolVar(&asJSON, "json", false,
-		"print a view's rows as a JSON array, or an action's result as an object")
+	cmd.Flags().BoolVar(&asJSON, "json", false, jsonHelp)
 	return cmd
 }
 

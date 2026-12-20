@@ -15,7 +15,6 @@ const (
 // HasMore reports more rows and NextCursor is the cursor parameter that fetches them. An action's Result holds the
 // rows it changed.
 type FormulaRun struct {
-	Kind       string
 	Result     QueryResult
 	HasMore    bool
 	NextCursor *int64
@@ -179,6 +178,22 @@ type ParamValueError struct {
 // Error names the parameter, then the problem.
 func (e *ParamValueError) Error() string {
 	return fmt.Sprintf("parameter %q %s", e.Param, e.Problem)
+}
+
+// FormulaKindError reports a formula that was not run because it is not of the kind the command runs.
+type FormulaKindError struct {
+	// Name is the formula's name, and Kind its actual kind: FormulaKindView or FormulaKindAction.
+	Name string
+	Kind string
+}
+
+// Error names the formula and its kind.
+func (e *FormulaKindError) Error() string {
+	article := "a"
+	if e.Kind == FormulaKindAction {
+		article = "an"
+	}
+	return fmt.Sprintf("formula %q is %s %s", e.Name, article, e.Kind)
 }
 
 // ErrFormulaNotFound reports a formula reference that matches no formula in the bdb.

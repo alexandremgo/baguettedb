@@ -204,25 +204,27 @@ func formulaID(t *testing.T, dataDir, bdb, name string) string {
 	return ""
 }
 
-// TestRun_Formulas_RunView checks that formulas run prints a view's rows as a table with the count on stderr, and as
-// a JSON array under --json, and that an unknown formula points at the list.
+// TestRun_Formulas_RunView checks that formulas run-view prints a view's rows as a table with the count on stderr, and
+// as a JSON array under --json, and that an unknown formula points at the list.
 func TestRun_Formulas_RunView(t *testing.T) {
 	dataDir := newKanban(t)
 
-	code, stdout, stderr := runCLI(t, "bdb", "--data-dir", dataDir, "formulas", "run", "kanban", "task-board")
+	code, stdout, stderr := runCLI(t, "bdb", "--data-dir", dataDir, "formulas", "run-view", "kanban", "task-board")
 	if code != exitOK || !strings.Contains(stdout, "Write tests") || !strings.Contains(stdout, "Ship it") ||
 		stderr != "(2 rows)\n" {
-		t.Errorf("formulas run task-board = %d %q, stderr %q; want both tasks and the count", code, stdout, stderr)
+		t.Errorf("formulas run-view task-board = %d %q, stderr %q; want both tasks and the count", code, stdout, stderr)
 	}
 
-	code, stdout, stderr = runCLI(t, "bdb", "--data-dir", dataDir, "formulas", "run", "Kanban", "task-board", "--json")
+	code, stdout, stderr = runCLI(t, "bdb", "--data-dir", dataDir, "formulas", "run-view", "Kanban", "task-board",
+		"--json")
 	var rows []map[string]any
 	if err := json.Unmarshal([]byte(stdout), &rows); code != exitOK || err != nil || len(rows) != 2 ||
 		rows[0]["name"] != "Write tests" || rows[0]["status"] != "todo" {
-		t.Errorf("formulas run --json = %d %q (%v), stderr %q; want both tasks as objects", code, stdout, err, stderr)
+		t.Errorf("formulas run-view --json = %d %q (%v), stderr %q; want both tasks as objects", code, stdout, err,
+			stderr)
 	}
 
-	code, _, stderr = runCLI(t, "bdb", "--data-dir", dataDir, "formulas", "run", "Kanban", "board")
+	code, _, stderr = runCLI(t, "bdb", "--data-dir", dataDir, "formulas", "run-view", "Kanban", "board")
 	want := `in Kanban: no formula named "board"; ` + "`bdb formulas Kanban`"
 	if code != exitFailure || !strings.Contains(stderr, want) {
 		t.Errorf("an unknown formula = %d, stderr %q; want a pointer to the list", code, stderr)
@@ -235,23 +237,24 @@ func TestRun_Formulas_RunView(t *testing.T) {
 // naming the --param, a refused value pointing at formulas show.
 func TestRun_Formulas_RunActionWithParams(t *testing.T) {
 	dataDir := newKanban(t)
-	run := func(args ...string) (int, string, string) {
+	run := func(command string, args ...string) (int, string, string) {
 		t.Helper()
-		return runCLI(t, append([]string{"bdb", "--data-dir", dataDir, "formulas", "run"}, args...)...)
+		return runCLI(t, append([]string{"bdb", "--data-dir", dataDir, "formulas", command}, args...)...)
 	}
 
-	code, stdout, stderr := run("Kanban", "add-task", "--param", "name=Review the PR", "--param", "due=2026-12-31")
+	code, stdout, stderr := run("run-action", "Kanban", "add-task", "--param", "name=Review the PR", "--param",
+		"due=2026-12-31")
 	if code != exitOK || !batchInOutput.MatchString(stdout) || !strings.HasPrefix(stdout, "1 row changed") {
 		t.Fatalf("add-task = %d %q, stderr %q; want one row changed and its batch", code, stdout, stderr)
 	}
-	code, stdout, stderr = run("Kanban", "task-board", "--param", "search=Review", "--json")
+	code, stdout, stderr = run("run-view", "Kanban", "task-board", "--param", "search=Review", "--json")
 	var board []map[string]any
 	if err := json.Unmarshal([]byte(stdout), &board); code != exitOK || err != nil || len(board) != 1 ||
 		board[0]["name"] != "Review the PR" || board[0]["due"] != "2026-12-31" {
 		t.Errorf("task-board search=Review = %d %q (%v), stderr %q; want the new task alone", code, stdout, err, stderr)
 	}
 
-	code, stdout, stderr = run("Kanban", "wontdo-task", "--param", "rowid=1", "--json")
+	code, stdout, stderr = run("run-action", "Kanban", "wontdo-task", "--param", "rowid=1", "--json")
 	var change struct {
 		AffectedRowCount int64  `json:"affected_row_count"`
 		BatchID          string `json:"batch_id"`
@@ -280,10 +283,37 @@ func TestRun_Formulas_RunActionWithParams(t *testing.T) {
 		{[]string{"add-task", "--param", "name=A", "--param", "name=B"}, exitUsage,
 			`invalid argument "name=B" for "--param" flag: "name" given twice`},
 	} {
-		code, _, stderr := run(append([]string{"Kanban"}, tt.args...)...)
+		code, _, stderr := run("run-action", append([]string{"Kanban"}, tt.args...)...)
 		if code != tt.code || !strings.Contains(stderr, tt.stderr) {
-			t.Errorf("formulas run %v = %d, stderr %q; want %d and %q", tt.args, code, stderr, tt.code, tt.stderr)
+			t.Errorf("formulas run-action %v = %d, stderr %q; want %d and %q", tt.args, code, stderr, tt.code,
+				tt.stderr)
 		}
+	}
+}
+
+// TestRun_Formulas_RunRefusesOtherKind checks that run-view refuses an action and run-action refuses a view, with the
+// parameters given either way, that each names the command to use, and that the refused action changes nothing.
+func TestRun_Formulas_RunRefusesOtherKind(t *testing.T) {
+	dataDir := newKanban(t)
+	for _, tt := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"run-view", "Kanban", "add-task", "--param", "name=Bake rye"},
+			"in Kanban: formula \"add-task\" is an action; run it with `bdb formulas run-action`"},
+		{[]string{"run-view", "Kanban", "add-task", "--params", `{"name": "Bake rye"}`},
+			"in Kanban: formula \"add-task\" is an action; run it with `bdb formulas run-action`"},
+		{[]string{"run-action", "Kanban", "task-board"},
+			"in Kanban: formula \"task-board\" is a view; run it with `bdb formulas run-view`"},
+	} {
+		code, stdout, stderr := runCLI(t, append([]string{"bdb", "--data-dir", dataDir, "formulas"}, tt.args...)...)
+		if code != exitFailure || stdout != "" || !strings.Contains(stderr, tt.want) {
+			t.Errorf("formulas %v = %d %q, stderr %q; want %q", tt.args, code, stdout, stderr, tt.want)
+		}
+	}
+	_, stdout, _ := runCLI(t, "bdb", "--data-dir", dataDir, "q", "Kanban", "SELECT name FROM tasks")
+	if strings.Contains(stdout, "Bake rye") {
+		t.Errorf("tasks after the refused action = %q, want nothing added", stdout)
 	}
 }
 
@@ -302,7 +332,7 @@ func TestRun_Formulas_RunBulkSelection(t *testing.T) {
 	}
 
 	code, stdout, stderr := runCLI(t, "bdb", "--data-dir", dataDir,
-		"formulas", "run", "Notes", "delete-notes", "--param", "rowids=[1,3]")
+		"formulas", "run-action", "Notes", "delete-notes", "--param", "rowids=[1,3]")
 	if code != exitOK || !strings.HasPrefix(stdout, "2 rows changed") {
 		t.Errorf("delete-notes rowids=[1,3] = %d %q, stderr %q; want two rows deleted", code, stdout, stderr)
 	}
@@ -323,8 +353,8 @@ func TestRun_Formulas_RunGroup(t *testing.T) {
 	}
 	run := func(args ...string) (int, string, string) {
 		t.Helper()
-		return runCLI(t, append([]string{"bdb", "--data-dir", dataDir, "formulas", "run", "Recipes & meal plan"},
-			args...)...)
+		return runCLI(t, append([]string{"bdb", "--data-dir", dataDir, "formulas", "run-action",
+			"Recipes & meal plan"}, args...)...)
 	}
 
 	code, stdout, stderr = run("add-recipe", "--param", "name=Baguette",

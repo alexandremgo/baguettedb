@@ -10,15 +10,18 @@ import (
 	"github.com/alexandremgo/baguettedb/pkg/common/apptypes"
 )
 
-// formulaRunner runs a bdb's formulas in the databases app.
+// formulaRunner runs a bdb's formulas in the databases app. Both methods only run a formula of the kind kind,
+// domain.FormulaKindView or domain.FormulaKindAction: one of the other kind is a *domain.FormulaKindError.
 type formulaRunner interface {
 	// RunFormula runs the formula ref (a name or an ID) of the bdb bdbID with params, each value a string the
 	// databases app converts to the parameter's declared type. An unknown formula wraps domain.ErrFormulaNotFound.
-	RunFormula(ctx context.Context, bdbID uuid.UUID, ref string, params map[string]string) (domain.FormulaRun, error)
+	RunFormula(
+		ctx context.Context, bdbID uuid.UUID, ref, kind string, params map[string]string,
+	) (domain.FormulaRun, error)
 
 	// RunFormulaJSON runs the formula ref (a name or an ID) of the bdb bdbID with params, a JSON object of the values
 	// keyed by parameter name, each typed as JSON types it. An unknown formula wraps domain.ErrFormulaNotFound.
-	RunFormulaJSON(ctx context.Context, bdbID uuid.UUID, ref string, params []byte) (domain.FormulaRun, error)
+	RunFormulaJSON(ctx context.Context, bdbID uuid.UUID, ref, kind string, params []byte) (domain.FormulaRun, error)
 }
 
 // formulaReader reads one of a bdb's formulas in the databases app.
@@ -112,30 +115,31 @@ func (s *FormulaService) Show(ctx context.Context, ref, name string) (domain.Bdb
 	return b, f, nil
 }
 
-// Run runs the formula name of the bdb ref names with params.
+// Run runs the formula name of the bdb ref names with params. A formula that is not of the kind kind is a
+// *domain.FormulaKindError and is not run.
 func (s *FormulaService) Run(
-	ctx context.Context, ref, name string, params map[string]string,
+	ctx context.Context, ref, name, kind string, params map[string]string,
 ) (domain.Bdb, domain.FormulaRun, error) {
 	b, err := s.bdbs.Resolve(ctx, ref)
 	if err != nil {
 		return domain.Bdb{}, domain.FormulaRun{}, err
 	}
-	run, err := s.runner.RunFormula(ctx, b.ID, name, params)
+	run, err := s.runner.RunFormula(ctx, b.ID, name, kind, params)
 	if err != nil {
 		return b, domain.FormulaRun{}, fmt.Errorf("in %s: %w", b.Name, err)
 	}
 	return b, run, nil
 }
 
-// RunJSON runs the formula name of the bdb ref names with params, a JSON object of the values keyed by parameter name.
+// RunJSON runs a formula as Run does, with params a JSON object of the values keyed by parameter name.
 func (s *FormulaService) RunJSON(
-	ctx context.Context, ref, name string, params []byte,
+	ctx context.Context, ref, name, kind string, params []byte,
 ) (domain.Bdb, domain.FormulaRun, error) {
 	b, err := s.bdbs.Resolve(ctx, ref)
 	if err != nil {
 		return domain.Bdb{}, domain.FormulaRun{}, err
 	}
-	run, err := s.runner.RunFormulaJSON(ctx, b.ID, name, params)
+	run, err := s.runner.RunFormulaJSON(ctx, b.ID, name, kind, params)
 	if err != nil {
 		return b, domain.FormulaRun{}, fmt.Errorf("in %s: %w", b.Name, err)
 	}
