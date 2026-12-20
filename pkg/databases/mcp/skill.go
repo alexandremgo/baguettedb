@@ -27,6 +27,7 @@ const skillSizeGuidance = "Keep the skill concise. Every skill body is loaded in
 func registerSkillTools(s *mcpserver.MCPServer, skillSvc *service.SkillService, logger zerolog.Logger) {
 	s.AddTool(
 		mcplib.NewTool(mcputil.ToolGetSkill,
+			mcputil.ReadTool("Read a skill"),
 			mcplib.WithDescription("Fetches a single skill (with body) by name or UUID. Useful "+
 				"when you need to re-read a specific skill body that's no longer in context."),
 			mcplib.WithString("bdb_id", mcplib.Required(), mcplib.Description("Bdb ID")),
@@ -39,6 +40,7 @@ func registerSkillTools(s *mcpserver.MCPServer, skillSvc *service.SkillService, 
 
 	s.AddTool(
 		mcplib.NewTool(mcputil.ToolCreateSkill,
+			mcputil.AddTool("Create a skill"),
 			mcplib.WithDescription("Creates a new skill in the bdb. Skills teach agents "+
 				"how to work with one or more tables (or with the bdb "+
 				"as a whole if target_tables is empty).\n\n"+skillSizeGuidance),
@@ -61,6 +63,7 @@ func registerSkillTools(s *mcpserver.MCPServer, skillSvc *service.SkillService, 
 
 	s.AddTool(
 		mcplib.NewTool(mcputil.ToolUpdateSkill,
+			mcputil.DestructiveIdempotentTool("Update a skill"),
 			mcplib.WithDescription("Updates an existing skill. Pass only the fields you want "+
 				"to change; omitted fields are left untouched. To replace "+
 				"target tables, pass the full new list (an empty array "+

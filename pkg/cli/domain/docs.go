@@ -27,7 +27,8 @@ var toolCommands = map[string]string{
 	mcputil.ToolGetFormula:           "bdb formulas show",
 	mcputil.ToolListFormulas:         "bdb formulas list",
 	mcputil.ToolDeleteFormula:        "bdb formulas delete",
-	mcputil.ToolRunFormula:           "bdb formulas run",
+	mcputil.ToolRunView:              "bdb formulas run",
+	mcputil.ToolRunAction:            "bdb formulas run",
 	mcputil.ToolGetDocs:              "bdb docs",
 }
 

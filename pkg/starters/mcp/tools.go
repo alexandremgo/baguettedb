@@ -25,6 +25,7 @@ func RegisterTools(
 ) {
 	s.AddTool(
 		mcplib.NewTool(mcputil.ToolListStarters,
+			mcputil.ReadTool("List starters"),
 			mcplib.WithDescription("Lists the starters a new bdb can be created from. Each entry carries the "+
 				"key to pass to "+mcputil.ToolCreateBdb+", what the starter is for, and the formulas the "+
 				"bdb will open with. Read it before suggesting a starter, so the suggestion names what "+
@@ -35,6 +36,7 @@ func RegisterTools(
 
 	s.AddTool(
 		mcplib.NewTool(mcputil.ToolCreateBdb,
+			mcputil.AddTool("Create a bdb"),
 			mcplib.WithDescription("Creates a new bdb for the user, either blank or seeded from a starter. "+
 				"With `starter_key` the bdb arrives with its tables, formulas, and skill already set up — "+
 				"never build a starter's contents by hand instead. "+

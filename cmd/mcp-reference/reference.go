@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -35,7 +36,7 @@ var areas = []area{
 	}},
 	{title: "Formulas", tools: []string{
 		mcputil.ToolListFormulas, mcputil.ToolGetFormula, mcputil.ToolCreateFormula, mcputil.ToolUpdateFormula,
-		mcputil.ToolDeleteFormula, mcputil.ToolRunFormula,
+		mcputil.ToolDeleteFormula, mcputil.ToolRunView, mcputil.ToolRunAction,
 	}},
 	{title: "Skills", tools: []string{mcputil.ToolGetSkill, mcputil.ToolCreateSkill, mcputil.ToolUpdateSkill}},
 	{title: "Reference", tools: []string{mcputil.ToolGetDocs}},
@@ -53,8 +54,8 @@ type propertySchema struct {
 }
 
 // renderToolsDoc renders the tool reference: one section per area, one entry per tool with its description and
-// a parameter table read from its input schema. It fails when a registered tool has no area or an area names a
-// tool nothing registers.
+// a parameter table read from its input schema. It fails when a registered tool has no area or no title, or
+// when an area names a tool nothing registers.
 func renderToolsDoc(tools []mcplib.Tool) (string, error) {
 	byName := make(map[string]mcplib.Tool, len(tools))
 	for _, tool := range tools {
@@ -79,6 +80,17 @@ func renderToolsDoc(tools []mcplib.Tool) (string, error) {
 		if !placed[name] {
 			return "", fmt.Errorf("registered tool %q has no area in cmd/mcp-reference: add it to areas", name)
 		}
+	}
+
+	// Refuses the tools that have no title, naming all of them in the error.
+	var errs []error
+	for _, tool := range tools {
+		if tool.Title == "" {
+			errs = append(errs, fmt.Errorf("registered tool %q has no title", tool.Name))
+		}
+	}
+	if err := errors.Join(errs...); err != nil {
+		return "", err
 	}
 
 	var sb strings.Builder

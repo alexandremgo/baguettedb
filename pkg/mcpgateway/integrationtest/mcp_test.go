@@ -404,7 +404,7 @@ func TestMCP_ListTools(t *testing.T) {
 		"list_changes", "undo_last_change", "redo_last_change", "undo_last_change_anyone",
 		"redo_last_change_anyone", "execute_schema", "revert_change", "get_skill", "create_skill",
 		"update_skill",
-		"create_formula", "update_formula", "get_formula", "list_formulas", "delete_formula", "run_formula",
+		"create_formula", "update_formula", "get_formula", "list_formulas", "delete_formula", "run_view", "run_action",
 		"get_docs",
 	}
 	for _, name := range expected {
@@ -415,6 +415,77 @@ func TestMCP_ListTools(t *testing.T) {
 
 	if len(result.Tools) != len(expected) {
 		t.Errorf("expected %d tools, got %d", len(expected), len(result.Tools))
+	}
+}
+
+// TestMCP_ListTools_Annotations checks the title and the hints of every tool the gateway lists. A tool that is missing
+// from the table fails the test, so a new tool needs its title and hints decided here.
+func TestMCP_ListTools_Annotations(t *testing.T) {
+	truncateAll(t)
+	c, _, _ := setupGatewayMCPClient(t, uuid.New().String())
+
+	result, err := c.ListTools(context.Background(), mcp.ListToolsRequest{})
+	if err != nil {
+		t.Fatalf("listing tools: %v", err)
+	}
+
+	type hints struct{ readOnly, destructive, idempotent, openWorld bool }
+	var (
+		read                  = hints{readOnly: true, idempotent: true}
+		add                   = hints{}
+		destructiveIdempotent = hints{destructive: true, idempotent: true}
+		destructive           = hints{destructive: true}
+	)
+	want := map[string]struct {
+		title string
+		hints hints
+	}{
+		"list_bdbs":               {"List bdbs", read},
+		"describe_bdb":            {"Describe a bdb", read},
+		"update_bdb":              {"Update a bdb", destructiveIdempotent},
+		"list_starters":           {"List starters", read},
+		"create_bdb":              {"Create a bdb", add},
+		"describe_table":          {"Describe a table", read},
+		"execute_query":           {"Read data", read},
+		"execute_data":            {"Add, edit or delete data", destructive},
+		"execute_schema":          {"Create, edit or delete tables", destructive},
+		"list_changes":            {"List changes", read},
+		"undo_last_change":        {"Undo your last change", destructive},
+		"redo_last_change":        {"Redo your last undone change", destructive},
+		"undo_last_change_anyone": {"Undo anyone's last change", destructive},
+		"redo_last_change_anyone": {"Redo anyone's last undone change", destructive},
+		"revert_change":           {"Revert a change", destructive},
+		"get_skill":               {"Read a skill", read},
+		"create_skill":            {"Create a skill", add},
+		"update_skill":            {"Update a skill", destructiveIdempotent},
+		"list_formulas":           {"List formulas", read},
+		"get_formula":             {"Read a formula", read},
+		"create_formula":          {"Create a formula", add},
+		"update_formula":          {"Update a formula", destructiveIdempotent},
+		"delete_formula":          {"Delete a formula", destructiveIdempotent},
+		"run_view":                {"Run a view formula", read},
+		"run_action":              {"Run an action formula", destructive},
+		"get_docs":                {"Read the docs", read},
+	}
+
+	for _, tool := range result.Tools {
+		w, ok := want[tool.Name]
+		if !ok {
+			t.Errorf("tool %q has no expected title and hints", tool.Name)
+			continue
+		}
+		a := tool.Annotations
+		if tool.Title != w.title || a.Title != w.title {
+			t.Errorf("%s: title = %q, annotations title = %q, want both %q", tool.Name, tool.Title, a.Title, w.title)
+		}
+		if a.ReadOnlyHint == nil || a.DestructiveHint == nil || a.IdempotentHint == nil || a.OpenWorldHint == nil {
+			t.Errorf("%s: a hint is missing: %+v", tool.Name, a)
+			continue
+		}
+		got := hints{*a.ReadOnlyHint, *a.DestructiveHint, *a.IdempotentHint, *a.OpenWorldHint}
+		if got != w.hints {
+			t.Errorf("%s: hints = %+v, want %+v", tool.Name, got, w.hints)
+		}
 	}
 }
 
@@ -819,15 +890,49 @@ func TestMCP_Formula_ConditionalRequiredness(t *testing.T) {
 		t.Fatalf("create_formula error: %v", result.Content)
 	}
 
-	if result := callTool(t, c, "run_formula", map[string]any{
+	if result := callTool(t, c, "run_action", map[string]any{
 		"bdb_id": bdbID, "ref": "add-item", "params": map[string]any{"name": "tea"},
 	}); result.IsError {
 		t.Errorf("run with the condition off failed: %v", result.Content)
 	}
-	if result := callTool(t, c, "run_formula", map[string]any{
+	if result := callTool(t, c, "run_action", map[string]any{
 		"bdb_id": bdbID, "ref": "add-item", "params": map[string]any{"name": "salt", "counted": true},
 	}); !result.IsError {
 		t.Error("expected an error for the omitted param while its condition holds")
+	}
+}
+
+// TestMCP_RunFormula_RefusesOtherKind checks through the gateway that run_view refuses an action and run_action refuses
+// a view, and that each refusal names the tool to use instead.
+func TestMCP_RunFormula_RefusesOtherKind(t *testing.T) {
+	truncateAll(t)
+	bdbID := uuid.New().String()
+	c, _, _ := setupGatewayMCPClient(t, uuid.New().String())
+	callTool(t, c, "execute_schema", map[string]any{
+		"bdb_id": bdbID, "sql": "CREATE TABLE loaves (id INTEGER PRIMARY KEY, name TEXT)",
+	})
+	for name, sql := range map[string]string{
+		"loaf-list": "SELECT id, name FROM loaves", "add-loaf": "INSERT INTO loaves (name) VALUES ('rye')",
+	} {
+		if result := callTool(t, c, "create_formula", map[string]any{
+			"bdb_id": bdbID, "name": name, "description": "Loaves.", "sql": sql,
+		}); result.IsError {
+			t.Fatalf("create_formula %s: %v", name, result.Content)
+		}
+	}
+
+	for _, tt := range []struct{ tool, ref, instead string }{
+		{"run_view", "add-loaf", "run_action"},
+		{"run_action", "loaf-list", "run_view"},
+	} {
+		result := callTool(t, c, tt.tool, map[string]any{"bdb_id": bdbID, "ref": tt.ref})
+		text := result.Content[0].(mcp.TextContent).Text
+		if !result.IsError || !strings.Contains(text, "run it with "+tt.instead) {
+			t.Errorf("%s on %s = %q (error %v), want %s named", tt.tool, tt.ref, text, result.IsError, tt.instead)
+		}
+		if result := callTool(t, c, tt.instead, map[string]any{"bdb_id": bdbID, "ref": tt.ref}); result.IsError {
+			t.Errorf("%s on %s failed: %v", tt.instead, tt.ref, result.Content)
+		}
 	}
 }
 
@@ -884,12 +989,12 @@ func TestMCP_Formula_LabeledOptions(t *testing.T) {
 		}
 	}
 
-	if result := callTool(t, c, "run_formula", map[string]any{
+	if result := callTool(t, c, "run_view", map[string]any{
 		"bdb_id": bdbID, "ref": "monthly-items", "params": map[string]any{"month": 9},
 	}); result.IsError {
 		t.Errorf("run with a declared value failed: %v", result.Content)
 	}
-	result = callTool(t, c, "run_formula", map[string]any{
+	result = callTool(t, c, "run_view", map[string]any{
 		"bdb_id": bdbID, "ref": "monthly-items", "params": map[string]any{"month": 11},
 	})
 	want := `failed to run formula: parameter "month" must be one of "9", "10", got 11`
@@ -1282,18 +1387,18 @@ func TestMCP_Formula_MultiSelectLookup(t *testing.T) {
 		t.Fatalf("create_formula error: %v", result.Content)
 	}
 
-	if result := callTool(t, c, "run_formula", map[string]any{
+	if result := callTool(t, c, "run_action", map[string]any{
 		"bdb_id": bdbID, "ref": "tag-members",
 		"params": map[string]any{"tag": "subset", "picked": []any{3, 1}},
 	}); result.IsError {
 		t.Errorf("run with a picked subset failed: %v", result.Content)
 	}
-	if result := callTool(t, c, "run_formula", map[string]any{
+	if result := callTool(t, c, "run_action", map[string]any{
 		"bdb_id": bdbID, "ref": "tag-members", "params": map[string]any{"tag": "everyone"},
 	}); result.IsError {
 		t.Errorf("omitting run failed to resolve the all default: %v", result.Content)
 	}
-	if result := callTool(t, c, "run_formula", map[string]any{
+	if result := callTool(t, c, "run_action", map[string]any{
 		"bdb_id": bdbID, "ref": "tag-members", "params": map[string]any{"tag": "none", "picked": []any{}},
 	}); !result.IsError {
 		t.Error("expected an error for an explicit empty selection on a required param")

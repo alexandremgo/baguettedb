@@ -141,6 +141,7 @@ type bdbSummary struct {
 func registerBdbTools(s *mcpserver.MCPServer, bdbSvc *service.BdbService, dbRef *DatabasesAppRef, keys formulaKeyLister, opts Options, logger zerolog.Logger) {
 	s.AddTool(
 		mcplib.NewTool(mcputil.ToolListBdbs,
+			mcputil.ReadTool("List bdbs"),
 			mcplib.WithDescription("Lists all bdbs the authenticated user belongs to, with their role in each. "+
 				"This is the routing directory: per bdb it returns id, name, description, table "+
 				"names+types, and skill summaries (name, description) — no column schemas and no skill "+
@@ -154,6 +155,7 @@ func registerBdbTools(s *mcpserver.MCPServer, bdbSvc *service.BdbService, dbRef 
 
 	s.AddTool(
 		mcplib.NewTool(mcputil.ToolDescribeBdb,
+			mcputil.ReadTool("Describe a bdb"),
 			mcplib.WithDescription("Describes a single bdb: tables with their column schemas (columns and "+
 				"foreign keys), skills with their full bodies inlined (bdb-level and table-targeted "+
 				"alike), and formulas (name, description and kind — 'view' or 'action' — their SQL and "+

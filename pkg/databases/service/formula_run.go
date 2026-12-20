@@ -18,11 +18,14 @@ import (
 	"github.com/alexandremgo/baguettedb/pkg/databases/domain"
 )
 
-// FormulaRunInput carries the caller-supplied parameter values for a run. Params holds every declared
-// parameter value keyed by name: scalars for the prompt / selection-single / pagination sources, and an
-// array of row IDs for the selection-bulk source (the reserved :rowids placeholder).
+// FormulaRunInput is what a caller gives to run a formula.
 type FormulaRunInput struct {
+	// Params holds every declared parameter value keyed by name: scalars for the prompt / selection-single /
+	// pagination sources, and an array of row IDs for the selection-bulk source (the reserved :rowids placeholder).
 	Params map[string]any
+
+	// Kind is the only kind of formula to run. When it is empty, both views and actions run.
+	Kind domain.FormulaKind
 }
 
 // FormulaPagination is the keyset-pagination metadata returned for a paginated view run, so any
@@ -88,6 +91,8 @@ func (s *FormulaService) RunFormulaFromStrings(
 // expands the :rowids bulk selection, binds every parameter positionally, and runs the result through
 // the shared execute path — so class-based authorization, the change log, and undo all apply exactly as for raw SQL.
 // A view runs as a read; an action runs as a write (a viewer's action run is rejected by the execute path, not here).
+//
+// When input.Kind is set, a formula of the other kind is a *domain.FormulaKindError and is not run.
 func (s *FormulaService) RunFormula(
 	ctx context.Context, userID, bdbID uuid.UUID, ref string, input FormulaRunInput,
 ) (*FormulaRunResult, error) {
@@ -117,6 +122,9 @@ func (s *FormulaService) RunFormula(
 	formula, err := s.fetchFormulaByRef(ctx, databaseID, ref)
 	if err != nil {
 		return nil, err
+	}
+	if input.Kind != "" && formula.Kind != input.Kind {
+		return nil, &domain.FormulaKindError{Name: formula.Name, Kind: formula.Kind}
 	}
 
 	if input.Params == nil {

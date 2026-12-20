@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -60,6 +61,29 @@ func TestRenderToolsDoc_RejectsUnplacedAndMissingTools(t *testing.T) {
 	}
 	if _, err := renderToolsDoc(without); err == nil || !strings.Contains(err.Error(), mcputil.ToolGetDocs) {
 		t.Errorf("missing tool: want an error naming %s, got %v", mcputil.ToolGetDocs, err)
+	}
+}
+
+// TestRenderToolsDoc_RejectsUntitledTools checks that tools without a title make the rendering fail.
+// Two tools lose their title, and the error must name both of them, and no other tool.
+func TestRenderToolsDoc_RejectsUntitledTools(t *testing.T) {
+	untitled := []string{mcputil.ToolListBdbs, mcputil.ToolGetDocs}
+	tools := copyTools(collectTools())
+	for i := range tools {
+		if slices.Contains(untitled, tools[i].Name) {
+			tools[i].Title = ""
+		}
+	}
+
+	_, err := renderToolsDoc(tools)
+	if err == nil {
+		t.Fatal("want an error for the untitled tools, got nil")
+	}
+	for _, tool := range tools {
+		named := strings.Contains(err.Error(), fmt.Sprintf("%q", tool.Name))
+		if want := slices.Contains(untitled, tool.Name); named != want {
+			t.Errorf("error names %s: %t, want %t: %v", tool.Name, named, want, err)
+		}
 	}
 }
 
