@@ -88,6 +88,8 @@ export function TruncatedCell({
     >
       <span
         className={styles.trigger}
+        // A short text can still be cut by the width of its column.
+        title={isTruncated ? undefined : children}
         onClick={(e) => {
           if (isTruncated) {
             // A truncated cell may live inside a clickable row; expanding it must not also

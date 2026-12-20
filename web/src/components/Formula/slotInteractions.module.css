@@ -6,6 +6,21 @@
   font-size: var(--text-sm);
 }
 
+/* Shows the row the form was opened from, above the fields: the name of its view, then its text. */
+.row {
+  margin-bottom: var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+.rowView {
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+}
+
+.rowText {
+  font-size: var(--text-sm);
+}
+
 .confirmText {
   color: var(--color-text-secondary);
   font-size: var(--text-sm);

@@ -1,7 +1,7 @@
 /* The resting state of an editable cell: the value, with a frame on hover and focus. The negative margin lets the
    frame sit in the cell's padding without moving the text. */
 .display {
-  max-width: 40ch;
+  max-width: min(40ch, var(--cell-max-width, 40ch));
   margin: calc(var(--space-1) * -1) calc(var(--space-2) * -1);
   padding: var(--space-1) var(--space-2);
   border: 1px solid transparent;

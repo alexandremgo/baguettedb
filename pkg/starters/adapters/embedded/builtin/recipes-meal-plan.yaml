@@ -127,6 +127,7 @@ formulas:
       columns:
         - {column: name, role: title}
         - {column: body, role: body, format: markdown}
+        - {column: notes, label: Recipe notes, format: markdown}
       slots:
         add: add-recipe
         edit: edit-recipe
@@ -143,11 +144,12 @@ formulas:
     sql: |-
       SELECT m.id AS rowid,
              COALESCE(r.name, m.dish) AS title,
-             -- slot — made <day> — notes, each part only when present; RTRIM drops a trailing separator.
-             NULLIF(RTRIM(COALESCE(s.name || ' — ', '')
-                          || CASE WHEN b.id IS NOT NULL
-                                  THEN 'made ' || COALESCE(b.plan_date, 'earlier') || ' — ' ELSE '' END
-                          || COALESCE(m.notes, ''), ' —'), '') AS body,
+             -- slot — made <day>, each part only when present; RTRIM drops a trailing separator. The notes are
+             -- a paragraph of their own, so that a markdown list in them shows as one.
+             NULLIF(LTRIM(RTRIM(COALESCE(s.name || ' — ', '')
+                                || CASE WHEN b.id IS NOT NULL
+                                        THEN 'made ' || COALESCE(b.plan_date, 'earlier') ELSE '' END, ' —')
+                          || COALESCE(char(10, 10) || m.notes, ''), char(10)), '') AS body,
              m.plan_date AS day,
              -- Raw columns named after the edit dialog's params, so the form seeds from the row.
              COALESCE(r.name, m.dish) AS meal, s.name AS slot, m.notes, b.plan_date AS made_on
@@ -172,8 +174,9 @@ formulas:
       mode: calendar
       columns:
         - {column: title, role: title}
-        - {column: body, role: body}
+        - {column: body, role: body, format: markdown}
         - {column: day, role: day}
+        - {column: notes, label: Meal notes, format: markdown}
       slots:
         add: add-meal
         move: move-meal
@@ -202,6 +205,7 @@ formulas:
         - {column: ingredients, format: markdown}
         - {column: preparation_steps, format: markdown}
         - {column: last_cooked, format: date}
+        - {column: notes, label: Recipe notes, format: markdown}
     params:
       - name: rowid
         type: integer
@@ -274,11 +278,12 @@ formulas:
         source: prompt
         optional: true
         multiline: true
+        format: markdown
     attached_to: recipe-cards
 
   - name: edit-recipe
     label: Edit recipe
-    description: Rewrites the selected recipe whole — name, yield, markdown ingredients and steps, source, tools, tags, and notes; tags not passed back are removed.
+    description: Rewrites the selected recipe whole — name, yield, markdown ingredients, steps and notes, source, tools, and tags; tags not passed back are removed.
     sql: |-
       UPDATE recipes SET name = TRIM(:name), yield = :yield, ingredients = :ingredients,
                          preparation_steps = :preparation_steps, source = :source, tools = :tools,
@@ -341,6 +346,7 @@ formulas:
         source: prompt
         optional: true
         multiline: true
+        format: markdown
     attached_to: recipe-cards
 
   # For agents: a small edit of a long recipe sends the passage that changes, not the whole recipe.
@@ -406,7 +412,7 @@ formulas:
       WHERE TRIM(COALESCE(:slot, '')) <> ''
         AND NOT EXISTS (SELECT 1 FROM meal_slots WHERE name = TRIM(:slot));
       INSERT INTO meals (plan_date, slot_id, recipe_id, notes)
-      VALUES (:day, (SELECT id FROM meal_slots WHERE name = TRIM(:slot)), :rowid, NULLIF(TRIM(:notes), ''))
+      VALUES (:day, (SELECT id FROM meal_slots WHERE name = TRIM(:slot)), :rowid, NULLIF(TRIM(:meal_notes), ''))
     params:
       - name: rowid
         type: integer
@@ -425,10 +431,13 @@ formulas:
           label_column: name
           value_column: name
           allow_new: true
-      - name: notes
+      # Not called notes: the form would open with the recipe's own notes in it.
+      - name: meal_notes
         type: text
         source: prompt
         optional: true
+        multiline: true
+        format: markdown
     attached_to: recipe-cards
 
   - name: cooked-it
@@ -490,6 +499,8 @@ formulas:
         type: text
         source: prompt
         optional: true
+        multiline: true
+        format: markdown
     attached_to: meal-plan
 
   - name: edit-meal
@@ -538,6 +549,8 @@ formulas:
         type: text
         source: prompt
         optional: true
+        multiline: true
+        format: markdown
     attached_to: meal-plan
 
   - name: move-meal
@@ -616,10 +629,11 @@ formulas:
 
   - name: meal-detail
     label: Meal
-    description: One meal with, when it links a recipe, that recipe's ingredients and steps.
+    description: One meal with, when it links a recipe, that recipe's ingredients, steps and notes.
     sql: |-
       SELECT COALESCE(r.name, m.dish) AS meal, s.name AS slot, m.plan_date AS day, b.plan_date AS made_on,
-             m.notes, r.yield, r.ingredients, r.preparation_steps, r.tools, r.tags, r.source
+             m.notes, r.yield, r.ingredients, r.preparation_steps, r.notes AS recipe_notes,
+             r.tools, r.tags, r.source
       FROM meals m
       LEFT JOIN recipes r ON r.id = m.recipe_id
       LEFT JOIN meal_slots s ON s.id = m.slot_id
@@ -632,6 +646,8 @@ formulas:
         - {column: preparation_steps, format: markdown}
         - {column: day, format: date}
         - {column: made_on, format: date}
+        - {column: recipe_notes, format: markdown}
+        - {column: notes, label: Meal notes, format: markdown}
     params:
       - name: rowid
         type: integer
@@ -693,9 +709,9 @@ skills:
       (`recipe_id`, joined at read time, so renaming the recipe renames the meal) or a free-text `dish`
       — never both, never neither. `add-meal` and `edit-meal` take one `meal` field: text matching a
       recipe name links the recipe, anything else becomes the dish. `plan-recipe` plans a recipe from
-      the box, `cooked-it` logs a recipe as today's meal without planning it first, `unplan-meal` sends
-      a meal back to the tray, and a drag between days runs `move-meal`. Deleting a recipe keeps its
-      name as the `dish` of the meals that used it.
+      the box (its `meal_notes` are the meal's, not the recipe's), `cooked-it` logs a recipe as today's
+      meal without planning it first, `unplan-meal` sends a meal back to the tray, and a drag between
+      days runs `move-meal`. Deleting a recipe keeps its name as the `dish` of the meals that used it.
 
       **Slots** are the moments of a day (`meal_slots`: breakfast, lunch, dinner, snack out of the box).
       Every `slot` field picks from them or creates what is typed — reuse before creating, and prefer

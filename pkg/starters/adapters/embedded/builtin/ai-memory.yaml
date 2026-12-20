@@ -246,14 +246,19 @@ formulas:
 
   - name: memories-list
     label: Memories
-    description: "Browse the assistant's memories as cards: slug, summary, pin state. Tap a card for the full content."
-    # content and scope aren't shown on the card (cards render only the title/body roles); they ride
+    description: "The assistant's memories as cards, the last updated first: slug and summary, with a 📌 on the pinned ones. Tap a card for the full content."
+    # slug, content and scope aren't shown on the card (cards render only the title/body roles); they ride
     # along so the edit slot's dialog seeds from them.
+    #
+    # The cursor is the id of the last memory shown. The next page starts after that memory, in the order of the list:
+    # by update time, then by id for the memories updated in the same second.
     sql: |-
-      SELECT m.id AS rowid, m.slug, m.type, m.summary, m.content, m.tags, m.scope, m.pinned, m.updated_at
+      SELECT m.id AS rowid, m.slug, m.type, m.summary, m.content, m.tags, m.scope, m.pinned, m.updated_at,
+             CASE WHEN m.pinned = 1 THEN '📌 ' ELSE '' END || m.slug AS display_title
       FROM memories m
-      WHERE m.id > :cursor
-      ORDER BY m.id
+      WHERE (SELECT id FROM memories WHERE id = :cursor) IS NULL
+         OR (m.updated_at, m.id) < (SELECT updated_at, id FROM memories WHERE id = :cursor)
+      ORDER BY m.updated_at DESC, m.id DESC
       LIMIT :limit
     params:
       - name: cursor
@@ -265,7 +270,7 @@ formulas:
     display:
       mode: cards
       columns:
-        - {column: slug, role: title}
+        - {column: display_title, role: title}
         - {column: summary, role: body}
       slots:
         add: remember
@@ -274,8 +279,7 @@ formulas:
         detail: memory-detail
         row_actions:
           - reaffirm
-          - pin
-          - unpin
+          - toggle-pin
 
   - name: log-list
     label: Log
@@ -567,22 +571,11 @@ formulas:
         source: selection-single
     attached_to: memories-list
 
-  - name: pin
-    label: Pin
-    description: Pins the selected memory so it always surfaces first.
+  - name: toggle-pin
+    label: Pin or unpin
+    description: Flips the selected memory's pinned flag; `boot` shows the pinned memories first. Read `pinned` before running it, as a second run takes the pin away.
     sql: |-
-      UPDATE memories SET pinned = 1 WHERE id = :rowid
-    params:
-      - name: rowid
-        type: integer
-        source: selection-single
-    attached_to: memories-list
-
-  - name: unpin
-    label: Unpin
-    description: Unpins the selected memory.
-    sql: |-
-      UPDATE memories SET pinned = 0 WHERE id = :rowid
+      UPDATE memories SET pinned = 1 - pinned WHERE id = :rowid
     params:
       - name: rowid
         type: integer

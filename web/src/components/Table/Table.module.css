@@ -1,5 +1,7 @@
 .wrapper {
   overflow-x: auto;
+  /* Keeps the layers of the pinned cells inside the table. */
+  isolation: isolate;
 }
 
 .table {
@@ -12,7 +14,7 @@
      stays pinned while rows scroll under it. */
   position: sticky;
   top: 0;
-  z-index: 1;
+  z-index: 3;
   background-color: var(--color-surface);
   text-align: left;
   padding: var(--space-2) var(--space-3);
@@ -30,6 +32,11 @@
 
 .tr:last-child .td {
   border-bottom: none;
+}
+
+/* An opaque row: a pinned cell takes its colour, and hides the cells that scroll under it. */
+.tr {
+  background-color: var(--color-surface);
 }
 
 @media (hover: hover) {
@@ -66,6 +73,67 @@
 
 .clickable {
   cursor: pointer;
+}
+
+/* A column that stays in view while the others scroll sideways. */
+.pinned {
+  position: sticky;
+  z-index: 1;
+}
+
+.td.pinned {
+  background-color: inherit;
+}
+
+/* A cell being edited lies over the pinned cells of the rows below, where its error message shows. */
+.td.pinned:focus-within {
+  z-index: 2;
+}
+
+.th.pinned {
+  z-index: 4;
+}
+
+/* The first data column starts where the start column ends, so that one has a set width. */
+.withStart {
+  --table-start-width: 2.75rem;
+}
+
+.pinnedStart {
+  left: 0;
+  width: var(--table-start-width);
+  min-width: var(--table-start-width);
+  max-width: var(--table-start-width);
+}
+
+.pinnedFirst {
+  left: var(--table-start-width, 0);
+}
+
+/* One pixel past the edge: at some widths the cells behind would show there. */
+.pinnedEnd {
+  right: -1px;
+}
+
+/* The edge of a pinned column, drawn only when there are columns out of view on its side. */
+.wrapper[data-more-left] .pinnedFirst {
+  box-shadow: inset -1px 0 0 var(--color-border-strong);
+}
+
+.wrapper[data-more-right] .pinnedEnd {
+  box-shadow: inset 1px 0 0 var(--color-border-strong);
+}
+
+/* On a phone a long name would take most of the width: the first data column scrolls with the rest. The header cell
+   stays sticky, for the top. */
+@media (max-width: 480px) {
+  .pinnedFirst {
+    left: auto;
+  }
+
+  .wrapper[data-more-left] .pinnedFirst {
+    box-shadow: none;
+  }
 }
 
 :where(html:not([data-touch])) .clickable:focus-visible {

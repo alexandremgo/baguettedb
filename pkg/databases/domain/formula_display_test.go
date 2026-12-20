@@ -439,13 +439,21 @@ func TestValidateFormulaDisplay(t *testing.T) {
 			wantErr: true,
 		},
 		{
-			name: "body column on checklist mode",
+			name: "valid checklist with body column",
 			display: FormulaDisplay{
 				Mode: DisplayModeChecklist,
 				Columns: []FormulaDisplayColumn{
 					{Column: "item", Role: DisplayRoleTitle},
 					{Column: "notes", Role: DisplayRoleBody},
 				},
+			},
+			cols: cols,
+		},
+		{
+			name: "body column on table mode",
+			display: FormulaDisplay{
+				Mode:    DisplayModeTable,
+				Columns: []FormulaDisplayColumn{{Column: "notes", Role: DisplayRoleBody}},
 			},
 			cols:    cols,
 			wantErr: true,

@@ -58,7 +58,7 @@ interface QueryResultTableProps {
     usual: () => ReactNode,
   ) => ReactNode | undefined;
   /** Shows the result as a view made for reading: each column under its label, its values in its format, and an
-   *  empty cell for NULL. Without it the grid shows the data as stored, column names and NULL included. */
+   *  dash for an empty one. Without it the grid shows the data as stored, column names and NULL included. */
   presentation?: ColumnPresentation;
   /** The rowid of a row to draw the eye to, e.g. one an edit just moved. */
   highlightedRowId?: number;
@@ -105,11 +105,13 @@ export function QueryResultTable({
     .map((col, colIndex) => ({ col, colIndex }))
     .filter(({ col }) => !(hideRowIdColumn && col.name === "rowid"))
     .filter(({ col }) => !hiddenColumnNames?.has(col.name))
-    .map(({ col, colIndex }) => {
+    .map(({ col, colIndex }, position) => {
       const format = presentation?.format(col.name);
       // A boolean shows as a mark, not a figure: it stays on the left like text.
       const numeric = format !== "boolean" && isNumericColumn(col.decl_type, result.rows, colIndex);
-      const name = presentation ? presentation.label(col.name) : col.name;
+      const name = (
+        <span className={styles.columnName}>{presentation ? presentation.label(col.name) : col.name}</span>
+      );
       return {
         key: String(colIndex),
         header: editableColumnNames?.has(col.name) ? (
@@ -121,11 +123,15 @@ export function QueryResultTable({
           name
         ),
         align: numeric ? ("right" as const) : undefined,
+        pinned: position === 0 ? ("first" as const) : undefined,
         render: (row: Value[]) => {
           const usual = (): ReactNode => {
             const cell = row[colIndex];
+            if (presentation && (!cell || isNullValue(cell.value) || cell.value === "")) {
+              return <span className={styles.blank}>—</span>;
+            }
             if (!cell || isNullValue(cell.value)) {
-              return presentation ? null : <span className={styles.null}>NULL</span>;
+              return <span className={styles.null}>NULL</span>;
             }
             const structured = parseStructuredValue(cell.value);
             if (structured) {
@@ -153,6 +159,7 @@ export function QueryResultTable({
           key: "__select__",
           header: "",
           fit: true,
+          pinned: "start" as const,
           render: (row: Value[]) => {
             const rowId = numericRowId(row[selection.rowIdColumn]?.value);
             if (rowId === null) {
@@ -175,6 +182,15 @@ export function QueryResultTable({
       ]
     : [];
 
+  // Names a row by its first shown value, as a reader would. The rowid means nothing to them.
+  const titleIndex = result.columns.findIndex(
+    (col) => !(hideRowIdColumn && col.name === "rowid") && !hiddenColumnNames?.has(col.name),
+  );
+  const rowTitle = (row: Value[]) => {
+    const value = row[titleIndex]?.value;
+    return value == null || value === "" ? "this row" : formatCellValue(value);
+  };
+
   const menuColumn = rowMenu
     ? [
         {
@@ -182,6 +198,7 @@ export function QueryResultTable({
           header: "",
           fit: true,
           align: "right" as const,
+          pinned: "end" as const,
           render: (row: Value[]) => {
             const rowId = numericRowId(row[rowMenu.rowIdColumn]?.value);
             if (rowId === null) {
@@ -191,10 +208,16 @@ export function QueryResultTable({
             if (items.length === 0) {
               return null;
             }
-            // Swallows the click so opening the menu never triggers the row's own click action.
+            // Swallows the click, Enter and Space, so using the menu never opens the row too.
             return (
-              <span className={styles.menuCell} onClick={(e) => e.stopPropagation()}>
-                <Menu items={items} aria-label={`Actions for row ${rowId}`} />
+              <span
+                className={styles.menuCell}
+                onClick={(e) => e.stopPropagation()}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") e.stopPropagation();
+                }}
+              >
+                <Menu items={items} aria-label={`Actions for ${rowTitle(row)}`} />
               </span>
             );
           },
