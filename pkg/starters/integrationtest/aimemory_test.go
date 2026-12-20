@@ -330,7 +330,7 @@ func TestAIMemoryRewriteKeepsOldVersionInLog(t *testing.T) {
 	})
 	id := cell(t, execSQL(t, deps, userID, bdbID,
 		"SELECT id FROM memories WHERE slug = 'first-batch-time'", dbdomain.IntentQuery), 0, "id")
-	runFormula(t, deps, userID, bdbID, "pin", map[string]any{"rowid": float64(id.(int64))})
+	runFormula(t, deps, userID, bdbID, "toggle-pin", map[string]any{"rowid": float64(id.(int64))})
 
 	events := execSQL(t, deps, userID, bdbID,
 		"SELECT kind, source, content FROM events", dbdomain.IntentQuery)
@@ -472,6 +472,34 @@ func TestAIMemorySearchLog(t *testing.T) {
 		found := runFormula(t, deps, userID, bdbID, "search-log", tc.params)
 		if len(found.Result.Rows) != tc.want {
 			t.Errorf("search-log %v = %d rows, want %d", tc.params, len(found.Result.Rows), tc.want)
+		}
+	}
+}
+
+// TestAIMemoryPinShowsOnTheCard checks that toggle-pin marks a memory's card and takes the mark away again. The slug
+// stays as it is, and the pin is not an update of the memory.
+func TestAIMemoryPinShowsOnTheCard(t *testing.T) {
+	deps, userID, bdbID := applyAIMemory(t)
+
+	runFormula(t, deps, userID, bdbID, "remember", map[string]any{
+		"slug": "oven-two", "summary": "Oven 2 runs hot", "content": "Oven 2 runs 10 degrees hot.",
+	})
+	execSQL(t, deps, userID, bdbID,
+		"UPDATE memories SET updated_at = '2026-12-01 08:00:00'", dbdomain.IntentExecute)
+
+	list := runFormula(t, deps, userID, bdbID, "memories-list", nil).Result
+	rowid := float64(cell(t, list, 0, "rowid").(int64))
+	for _, want := range []string{"📌 oven-two", "oven-two"} {
+		runFormula(t, deps, userID, bdbID, "toggle-pin", map[string]any{"rowid": rowid})
+		list = runFormula(t, deps, userID, bdbID, "memories-list", nil).Result
+		if title := cell(t, list, 0, "display_title"); title != want {
+			t.Errorf("title = %q, want %q", title, want)
+		}
+		if slug := cell(t, list, 0, "slug"); slug != "oven-two" {
+			t.Errorf("slug = %q, want it without the mark", slug)
+		}
+		if at := cell(t, list, 0, "updated_at"); at != "2026-12-01 08:00:00" {
+			t.Errorf("updated_at = %v, want the pin to leave it alone", at)
 		}
 	}
 }

@@ -398,6 +398,7 @@ formulas:
         type: text
         source: prompt
         optional: true
+        multiline: true
     attached_to: pending-groceries
 
   - name: add-grocery
@@ -628,6 +629,7 @@ formulas:
         type: text
         source: prompt
         optional: true
+        multiline: true
     attached_to: pantry
 
   - name: delete-catalog-item

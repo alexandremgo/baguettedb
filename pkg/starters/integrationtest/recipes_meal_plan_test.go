@@ -3,6 +3,7 @@
 package integrationtest
 
 import (
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -124,7 +125,7 @@ func TestMealPlanWindowTrayAndMoves(t *testing.T) {
 
 	runFormula(t, deps, userID, bdbID, "add-recipe", map[string]any{"name": "Pumpkin soup"})
 	runFormula(t, deps, userID, bdbID, "plan-recipe", map[string]any{
-		"rowid": float64(1), "day": "2026-09-07", "slot": "dinner", "notes": "double batch",
+		"rowid": float64(1), "day": "2026-09-07", "slot": "dinner", "meal_notes": "double batch",
 	})
 	runFormula(t, deps, userID, bdbID, "add-meal", map[string]any{"meal": "Quiche"})
 	runFormula(t, deps, userID, bdbID, "add-meal", map[string]any{
@@ -154,7 +155,7 @@ func TestMealPlanWindowTrayAndMoves(t *testing.T) {
 		t.Errorf("meal typed as a recipe name = %v, want the recipe linked and no dish", linked.Rows)
 	}
 	planned := runFormula(t, deps, userID, bdbID, "meal-plan", week)
-	if body := cell(t, planned.Result, 1, "body"); body != "dinner — double batch" {
+	if body := cell(t, planned.Result, 1, "body"); body != "dinner\n\ndouble batch" {
 		t.Errorf("planned soup body = %v, want the slot and the note", body)
 	}
 
@@ -406,5 +407,49 @@ func TestRecipesPatchRecipeEditsOneField(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
 			t.Errorf("%s: error = %v, want one containing %q", tc.name, err, tc.wantErr)
 		}
+	}
+}
+
+// TestMealNotesStayApartFromRecipeNotes checks that a planned meal and its recipe each keep their own notes, and that
+// the meal's details show both.
+//
+// The form of plan-recipe opens with the value of each column of recipe-cards that a param is named after. So its param
+// must not be called notes, or each meal would be planned with the recipe's notes. Both notes are written in markdown.
+func TestMealNotesStayApartFromRecipeNotes(t *testing.T) {
+	deps, userID, bdbID := applyRecipesMealPlan(t)
+
+	runFormula(t, deps, userID, bdbID, "add-recipe", map[string]any{"name": "Onion tart", "notes": "Better cold."})
+	runFormula(t, deps, userID, bdbID, "plan-recipe", map[string]any{
+		"rowid": float64(1), "day": "2026-09-07", "meal_notes": "Make two\nfor the stall",
+	})
+
+	detail := runFormula(t, deps, userID, bdbID, "meal-detail", map[string]any{"rowid": float64(1)}).Result
+	if notes := cell(t, detail, 0, "notes"); notes != "Make two\nfor the stall" {
+		t.Errorf("notes of the meal = %v, want the ones typed when planning it", notes)
+	}
+	if notes := cell(t, detail, 0, "recipe_notes"); notes != "Better cold." {
+		t.Errorf("notes of the recipe = %v, want Better cold.", notes)
+	}
+
+	formulas, err := deps.formulaSvc.ListFormulas(t.Context(), userID, bdbID)
+	if err != nil {
+		t.Fatalf("ListFormulas() error = %v", err)
+	}
+	markdown := map[string]bool{}
+	for _, f := range formulas {
+		for _, p := range f.Params {
+			if f.Name == "plan-recipe" && p.Name == "notes" {
+				t.Error("plan-recipe has a param called notes, which the form fills with the recipe's notes")
+			}
+			if p.Name == "notes" || p.Name == "meal_notes" {
+				markdown[f.Name] = p.Format == dbdomain.ParamFormatMarkdown
+			}
+		}
+	}
+	want := map[string]bool{
+		"add-recipe": true, "edit-recipe": true, "plan-recipe": true, "add-meal": true, "edit-meal": true,
+	}
+	if !maps.Equal(markdown, want) {
+		t.Errorf("forms with markdown notes = %v, want %v", markdown, want)
 	}
 }

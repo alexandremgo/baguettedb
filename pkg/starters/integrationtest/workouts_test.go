@@ -1265,3 +1265,38 @@ func TestWorkoutsRunSummary(t *testing.T) {
 		t.Errorf("windowed total_km = %v, want only the recent distance", v)
 	}
 }
+
+// TestWorkoutsSetNoteShowsUnderTheSet checks that session-detail shows the note of a set as its small second line, and
+// that the note keeps its line returns.
+func TestWorkoutsSetNoteShowsUnderTheSet(t *testing.T) {
+	deps, userID, bdbID := applyWorkouts(t)
+
+	session := gymSession(t, deps, userID, bdbID)
+	runFormula(t, deps, userID, bdbID, "log-set", map[string]any{
+		"parent_rowid": session, "exercise": "Dip", "reps": 8.0, "notes": "slow\nelbows in",
+	})
+
+	detail := runFormula(t, deps, userID, bdbID, "session-detail", map[string]any{"rowid": session}).Result
+	if got := lines(t, detail); !slices.Equal(got, []string{"1: Dip — 8 reps"}) {
+		t.Errorf("set lines = %v, want the line without the note", got)
+	}
+	if notes := cell(t, detail, 0, "notes"); notes != "slow\nelbows in" {
+		t.Errorf("notes = %q, want them as typed", notes)
+	}
+
+	formulas, err := deps.formulaSvc.ListFormulas(t.Context(), userID, bdbID)
+	if err != nil {
+		t.Fatalf("ListFormulas() error = %v", err)
+	}
+	for _, f := range formulas {
+		if f.Name != "session-detail" {
+			continue
+		}
+		isNote := func(c dbdomain.FormulaDisplayColumn) bool {
+			return c.Column == "notes" && c.Role == dbdomain.DisplayRoleBody
+		}
+		if !slices.ContainsFunc(f.Display.Columns, isNote) {
+			t.Errorf("session-detail columns = %+v, want the notes as the body", f.Display.Columns)
+		}
+	}
+}
