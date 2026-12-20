@@ -164,7 +164,7 @@ Fetches a single formula (with its SQL and parameter schema) by name or UUID. Us
 
 ### create_formula
 
-Creates a formula: saved SQL with parameters, kept in the bdb under a name, that members run from the app and you run too. The kind is derived from the SQL — a single SELECT is a 'view' (read, run with run_view); one or more INSERT/UPDATE/DELETE statements separated by ';' are an 'action' (write, atomic, run with run_action). No DDL, and reads and writes cannot mix. Use NAMED bind parameters (e.g. :status), each declared in `params`. Before your first create_formula or update_formula call in a conversation, call get_docs(topic: 'formulas') — the full authoring manual (params and their sources, display modes, slots, nested details).
+Creates a formula: saved SQL with parameters, kept in the bdb under a name, that members run from the app and you run too. The kind is derived from the SQL — a single SELECT is a 'view' (read, run with run_view_formula); one or more INSERT/UPDATE/DELETE statements separated by ';' are an 'action' (write, atomic, run with run_action_formula). No DDL, and reads and writes cannot mix. Use NAMED bind parameters (e.g. :status), each declared in `params`. Before your first create_formula or update_formula call in a conversation, call get_docs(topic: 'formulas') — the full authoring manual (params and their sources, display modes, slots, nested details).
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -259,9 +259,9 @@ Deletes a formula resolved by name or UUID. Formulas attached to a deleted view 
 | `bdb_id` | string | yes | Bdb ID |
 | `ref` | string | yes | Formula reference: the name or the UUID. |
 
-### run_view
+### run_view_formula
 
-Runs a view formula by name or UUID and returns its rows. It never changes data: an action is refused, run it with run_action. Supply every declared parameter in `params` as name → value (an optional parameter may be omitted). When a `pagination` block reports has_more, run again with `cursor` set to its next_cursor. A row detail takes its row as `rowid`; multi-select lookup params take arrays — full passing rules in get_docs(topic: 'formulas'). Needs read permission.
+Runs a view formula by name or UUID and returns its rows. It never changes data: an action is refused, run it with run_action_formula. Supply every declared parameter in `params` as name → value (an optional parameter may be omitted). When a `pagination` block reports has_more, run again with `cursor` set to its next_cursor. A row detail takes its row as `rowid`; multi-select lookup params take arrays — full passing rules in get_docs(topic: 'formulas'). Needs read permission.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -269,9 +269,9 @@ Runs a view formula by name or UUID and returns its rows. It never changes data:
 | `ref` | string | yes | View formula reference: the name or the UUID. |
 | `params` | object | no | Parameter values keyed by name (e.g. {"status": "open"}). Omit a parameter to leave a pagination control at its default. |
 
-### run_action
+### run_action_formula
 
-Runs an action formula by name or UUID: its statements run atomically as one write (one undo entry), and the answer gives the affected-row count. A view is refused, run it with run_view. Supply every declared parameter in `params` as name → value (an optional parameter may be omitted). Selection params bind as `rowid` / `rowids` / `parent_rowid`; group and multi-select lookup params take arrays — full passing rules in get_docs(topic: 'formulas'). Needs write permission.
+Runs an action formula by name or UUID: its statements run atomically as one write (one undo entry), and the answer gives the affected-row count. A view is refused, run it with run_view_formula. Supply every declared parameter in `params` as name → value (an optional parameter may be omitted). Selection params bind as `rowid` / `rowids` / `parent_rowid`; group and multi-select lookup params take arrays — full passing rules in get_docs(topic: 'formulas'). Needs write permission.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|

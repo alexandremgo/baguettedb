@@ -145,7 +145,7 @@ account `--as` names, over stdio; the account its token belongs to over HTTP.
 | Bdbs | `list_bdbs`, `list_starters`, `create_bdb` (blank or from a starter), `describe_bdb`, `update_bdb` |
 | Schema and data | `describe_table`, `execute_query` (read), `execute_data` (insert, update, delete), `execute_schema` (create, alter, drop) |
 | History | `list_changes`, `undo_last_change`, `redo_last_change`, `revert_change` (one change or a whole batch); owners also get `undo_last_change_anyone` and `redo_last_change_anyone` |
-| Formulas | `list_formulas`, `get_formula`, `create_formula`, `update_formula`, `delete_formula`, `run_view`, `run_action` |
+| Formulas | `list_formulas`, `get_formula`, `create_formula`, `update_formula`, `delete_formula`, `run_view_formula`, `run_action_formula` |
 | Skills | `get_skill`, `create_skill`, `update_skill` |
 | Reference | `get_docs`, the built-in manuals on three topics: `sql` (the engine's rules, the change log included), `formulas`, and `data-api` (how an app calls the Data API) |
 

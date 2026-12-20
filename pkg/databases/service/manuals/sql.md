@@ -156,7 +156,7 @@ When they are written in the SQL instead:
   (`char(13, 10)`) or an accent stored as two characters. Match a shorter passage of plain words, or put plain-word
   anchors around the passage with `text_replace_between`.
 
-For a column edited often, save that statement once as a formula and run it with `{{.ToolRunAction}}`, passing
+For a column edited often, save that statement once as a formula and run it with `{{.ToolRunActionFormula}}`, passing
 `id`, `old` and `new`: its parameters carry the passage and the replacement exactly as given too.
 
 Other edits and partial reads need no function: append with `body || char(10) || 'one more line'`, read a slice
@@ -226,10 +226,10 @@ The values below are the limits that apply to you on this instance.
 - `{{.ToolExecuteQuery}}`: a single read-only SELECT; multi-statement input is not supported.
 {{- if .MaxQueryResultRows}} At most
   {{.MaxQueryResultRows}} result rows: a larger result is refused, so add a LIMIT or aggregate; the same cap
-  applies to `{{.ToolRunView}}` results, where a view paginates with `:cursor`/`:limit` or exports as CSV
+  applies to `{{.ToolRunViewFormula}}` results, where a view paginates with `:cursor`/`:limit` or exports as CSV
   instead.
 {{- else}} Results are not capped on
-  this instance; on a large table, still add a LIMIT or aggregate, and page a `{{.ToolRunView}}` view with
+  this instance; on a large table, still add a LIMIT or aggregate, and page a `{{.ToolRunViewFormula}}` view with
   `:cursor`/`:limit` or export it as CSV.
 {{- end}}
 - `{{.ToolExecuteData}}`: {{if .MaxStatementsPerRequest}}up to {{.MaxStatementsPerRequest}}{{else}}any number of{{end}} DML statements per request, {{if .MaxRowsPerRequest}}at most

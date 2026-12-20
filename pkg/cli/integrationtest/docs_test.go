@@ -44,7 +44,7 @@ func TestRun_Docs_Manuals(t *testing.T) {
 			tools: []string{"`execute_data`", "`undo_last_change_anyone`"}},
 		{topic: "formulas", commands: []string{"`bdb formulas update`", "`bdb formulas show`",
 			"`bdb formulas run-view`", "`bdb formulas run-action`"},
-			tools: []string{"`update_formula`", "`get_formula`", "`run_view`", "`run_action`"}},
+			tools: []string{"`update_formula`", "`get_formula`", "`run_view_formula`", "`run_action_formula`"}},
 		{topic: "data-api", commands: []string{"`bdb formulas show`", "`bdb bdbs describe`"},
 			tools: []string{"`get_formula`", "`describe_bdb`"}},
 	}
