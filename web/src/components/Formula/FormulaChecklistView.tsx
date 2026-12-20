@@ -2,13 +2,14 @@
  * Renders a view's rows as a Keep-style checklist, driven by the view's display config: each row
  * shows the title column, the body column in small under it, a one-tap checkbox when a check
  * column + toggle slot are set, and a `⋯` menu (details, seeded edit, delete-with-undo, plus any
- * attached single-row actions not claimed by a slot). A tap flips the checkbox at once and holds it
+ * attached single-row actions not claimed by a slot). The checkbox's side of the row flips it, and the
+ * text opens the detail; without a detail the whole row flips it. A tap flips the checkbox at once and holds it
  * inert until its run settles, so a slow connection shows the check immediately and a second tap
  * cannot flip it back mid-flight. An add slot renders as a quick-add form above the rows when its
  * action marks params inline, else as a + Add button in the top bar opening the param form. A
  * reorder slot adds a toggle beside it that swaps the rows for drag handles; a drop runs the slot's
- * action once with every rowid in its new order. Viewers get a read-only list; a row tap opens the
- * detail when no toggle claims it.
+ * action once with every rowid in its new order. Viewers get a read-only list, whose rows still open the
+ * detail.
  */
 
 import { useMemo, useState } from "react";
@@ -376,31 +377,35 @@ export function FormulaChecklistView({
             const pendingCheck = rowId != null ? pendingToggles.get(rowId) : undefined;
             const checked = pendingCheck ?? (checkIdx >= 0 && isChecked(row[checkIdx]?.value));
             const menuItems = rowId != null ? slot.menuItemsFor(rowId, row) : [];
-            // The primary tap toggles when a toggle is wired; otherwise it opens the detail (a
-            // read, so viewers get it too).
-            const tapOpensDetail = !togglable && hasDetail && rowId != null;
+            const text = <RowText title={title} body={body} checked={checked} />;
+            const opensDetail = hasDetail && rowId != null;
+            const checkbox = togglable && rowId != null && (
+              <input
+                type="checkbox"
+                className={styles.checkbox}
+                aria-label={title}
+                checked={checked}
+                disabled={pendingCheck !== undefined}
+                onChange={() => runToggle(rowId, checked)}
+              />
+            );
 
             return (
               <li key={rowId ?? `row-${i}`} className={styles.row}>
-                {togglable && rowId != null ? (
+                {opensDetail ? (
+                  <>
+                    {checkbox && <label className={styles.checkArea}>{checkbox}</label>}
+                    <button type="button" className={styles.rowMain} onClick={() => onOpenDetail(rowId)}>
+                      {text}
+                    </button>
+                  </>
+                ) : checkbox ? (
                   <label className={styles.rowMain}>
-                    <input
-                      type="checkbox"
-                      className={styles.checkbox}
-                      checked={checked}
-                      disabled={pendingCheck !== undefined}
-                      onChange={() => runToggle(rowId, checked)}
-                    />
-                    <RowText title={title} body={body} checked={checked} />
+                    {checkbox}
+                    {text}
                   </label>
-                ) : tapOpensDetail ? (
-                  <button className={styles.rowMain} onClick={() => onOpenDetail(rowId)}>
-                    <RowText title={title} body={body} checked={checked} />
-                  </button>
                 ) : (
-                  <div className={styles.rowMain}>
-                    <RowText title={title} body={body} checked={checked} />
-                  </div>
+                  <div className={styles.rowMain}>{text}</div>
                 )}
                 {menuItems.length > 0 && (
                   <Menu items={menuItems} aria-label={`Actions for ${title}`} />

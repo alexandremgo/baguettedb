@@ -62,6 +62,22 @@ div.rowMain {
   cursor: default;
 }
 
+/* The part of a row that checks it: wide enough for a finger, and as tall as the row, over its padding. */
+.checkArea {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  flex-shrink: 0;
+  width: 44px;
+  margin: calc(-1 * var(--space-1-5)) calc(-1 * var(--space-1)) calc(-1 * var(--space-1-5)) calc(-1 * var(--space-2));
+  cursor: pointer;
+}
+
+.checkArea + .rowMain {
+  padding-left: 0;
+}
+
 /* Custom-drawn round checkbox: the task-app affordance, filling caramel when done. */
 .checkbox {
   appearance: none;
@@ -78,12 +94,14 @@ div.rowMain {
 }
 
 @media (hover: hover) {
+  .checkArea:hover .checkbox,
   .checkbox:hover {
     border-color: var(--color-primary);
   }
 }
 
 @media (hover: none) {
+  .checkArea:active .checkbox,
   .checkbox:active {
     border-color: var(--color-primary);
   }
