@@ -3,11 +3,11 @@
  * shows the title column, the body column in small under it, a one-tap checkbox when a check
  * column + toggle slot are set, and a `⋯` menu (details, seeded edit, delete-with-undo, plus any
  * attached single-row actions not claimed by a slot). The checkbox's side of the row flips it, and the
- * text opens the detail; without a detail the whole row flips it. A tap flips the checkbox at once and holds it
- * inert until its run settles, so a slow connection shows the check immediately and a second tap
- * cannot flip it back mid-flight. An add slot renders as a quick-add form above the rows when its
- * action marks params inline, else as a + Add button in the top bar opening the param form. A
- * reorder slot adds a toggle beside it that swaps the rows for drag handles; a drop runs the slot's
+ * text opens the detail, or else the edit form; with neither, the whole row flips it. A tap flips the
+ * checkbox at once and holds it inert until its run settles, so a slow connection shows the check
+ * immediately and a second tap cannot flip it back mid-flight. An add slot renders as a quick-add form
+ * above the rows when its action marks params inline, else as a + Add button in the top bar opening the
+ * param form. A reorder slot adds a toggle beside it that swaps the rows for drag handles; a drop runs the slot's
  * action once with every rowid in its new order. Viewers get a read-only list, whose rows still open the
  * detail.
  */
@@ -264,6 +264,10 @@ export function FormulaChecklistView({
     });
   }
 
+  function rowValues(row: Value[]): Record<string, unknown> {
+    return Object.fromEntries(columns.map((c, i) => [c.name, row[i]?.value ?? null]));
+  }
+
   /** Records the check state a row shows while its toggle run is out; null clears the entry. */
   function setPendingToggle(rowId: number, checked: boolean | null) {
     setPendingToggles((prev) => {
@@ -378,7 +382,16 @@ export function FormulaChecklistView({
             const checked = pendingCheck ?? (checkIdx >= 0 && isChecked(row[checkIdx]?.value));
             const menuItems = rowId != null ? slot.menuItemsFor(rowId, row) : [];
             const text = <RowText title={title} body={body} checked={checked} />;
-            const opensDetail = hasDetail && rowId != null;
+            // The text opens the detail (a read, so viewers get it too), else the seeded edit dialog.
+            const { editAction } = slot;
+            const onTap =
+              rowId == null
+                ? undefined
+                : hasDetail
+                  ? () => onOpenDetail(rowId)
+                  : editAction
+                    ? () => slot.openDialog(editAction, rowId, rowValues(row))
+                    : undefined;
             const checkbox = togglable && rowId != null && (
               <input
                 type="checkbox"
@@ -392,10 +405,10 @@ export function FormulaChecklistView({
 
             return (
               <li key={rowId ?? `row-${i}`} className={styles.row}>
-                {opensDetail ? (
+                {onTap ? (
                   <>
                     {checkbox && <label className={styles.checkArea}>{checkbox}</label>}
-                    <button type="button" className={styles.rowMain} onClick={() => onOpenDetail(rowId)}>
+                    <button type="button" className={styles.rowMain} onClick={onTap}>
                       {text}
                     </button>
                   </>
