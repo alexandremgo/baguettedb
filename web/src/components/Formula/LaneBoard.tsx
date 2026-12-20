@@ -11,7 +11,7 @@
  * slots, or for viewers, the lanes are read-only.
  */
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   DndContext,
   MouseSensor,
@@ -54,7 +54,7 @@ export interface Lane {
   label: string;
   /** Accepts drops when the move slot is live; a lane cards may only leave otherwise. */
   droppable: boolean;
-  /** Marks the lane visually (a calendar's today). */
+  /** Marks the lane visually (a calendar's today), and brings it into view when the board opens. */
   highlighted?: boolean;
   /** Field values a lane's own "+" seeds the add dialog with; absent, the lane has no "+". */
   addSeed?: Record<string, unknown>;
@@ -344,6 +344,17 @@ export function LaneBoard({
   // stacks on the caller's say-so.
   const stacked =
     useMediaQuery(STACKED_BREAKPOINT_QUERY) || layout === "stacked";
+
+  // Side by side, the lanes can be wider than the screen: the board opens on the highlighted one.
+  const boardRef = useRef<HTMLDivElement>(null);
+  const highlightedIndex = lanes.findIndex((lane) => lane.highlighted);
+  const highlightedKey = lanes[highlightedIndex]?.key;
+  useLayoutEffect(() => {
+    const board = boardRef.current;
+    const lane = board?.children[highlightedIndex];
+    if (!board || !lane || stacked) return;
+    board.scrollLeft += lane.getBoundingClientRect().left - board.getBoundingClientRect().left;
+  }, [highlightedKey, highlightedIndex, stacked]);
   const [collapsedLanes, setCollapsedLanes] = useState<Set<string>>(new Set());
 
   const sensors = useSensors(
@@ -591,6 +602,7 @@ export function LaneBoard({
         }}
       >
         <div
+          ref={boardRef}
           className={[styles.board, stacked ? styles.boardStacked : ""]
             .filter(Boolean)
             .join(" ")}
