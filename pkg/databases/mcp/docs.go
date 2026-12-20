@@ -15,6 +15,7 @@ import (
 func registerDocsTool(s *mcpserver.MCPServer, docsSvc *service.DocsService) {
 	s.AddTool(
 		mcplib.NewTool(mcputil.ToolGetDocs,
+			mcputil.ReadTool("Read the docs"),
 			mcplib.WithDescription("Returns the full built-in reference documentation for one topic: "+
 				"'formulas' — the formula-authoring manual (naming, params and their sources, display modes, "+
 				"slots, nested details); 'sql' — SQL capabilities and engine rules (identifier rules, the "+

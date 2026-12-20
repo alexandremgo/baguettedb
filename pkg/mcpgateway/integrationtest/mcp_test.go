@@ -418,6 +418,76 @@ func TestMCP_ListTools(t *testing.T) {
 	}
 }
 
+// TestMCP_ListTools_Annotations checks the title and the hints of every tool the gateway lists. A tool that is missing
+// from the table fails the test, so a new tool needs its title and hints decided here.
+func TestMCP_ListTools_Annotations(t *testing.T) {
+	truncateAll(t)
+	c, _, _ := setupGatewayMCPClient(t, uuid.New().String())
+
+	result, err := c.ListTools(context.Background(), mcp.ListToolsRequest{})
+	if err != nil {
+		t.Fatalf("listing tools: %v", err)
+	}
+
+	type hints struct{ readOnly, destructive, idempotent, openWorld bool }
+	var (
+		read                  = hints{readOnly: true, idempotent: true}
+		add                   = hints{}
+		destructiveIdempotent = hints{destructive: true, idempotent: true}
+		destructive           = hints{destructive: true}
+	)
+	want := map[string]struct {
+		title string
+		hints hints
+	}{
+		"list_bdbs":               {"List bdbs", read},
+		"describe_bdb":            {"Describe a bdb", read},
+		"update_bdb":              {"Update a bdb", destructiveIdempotent},
+		"list_starters":           {"List starters", read},
+		"create_bdb":              {"Create a bdb", add},
+		"describe_table":          {"Describe a table", read},
+		"execute_query":           {"Read data", read},
+		"execute_data":            {"Add, edit or delete data", destructive},
+		"execute_schema":          {"Create, edit or delete tables", destructive},
+		"list_changes":            {"List changes", read},
+		"undo_last_change":        {"Undo your last change", destructive},
+		"redo_last_change":        {"Redo your last undone change", destructive},
+		"undo_last_change_anyone": {"Undo anyone's last change", destructive},
+		"redo_last_change_anyone": {"Redo anyone's last undone change", destructive},
+		"revert_change":           {"Revert a change", destructive},
+		"get_skill":               {"Read a skill", read},
+		"create_skill":            {"Create a skill", add},
+		"update_skill":            {"Update a skill", destructiveIdempotent},
+		"list_formulas":           {"List formulas", read},
+		"get_formula":             {"Read a formula", read},
+		"create_formula":          {"Create a formula", add},
+		"update_formula":          {"Update a formula", destructiveIdempotent},
+		"delete_formula":          {"Delete a formula", destructiveIdempotent},
+		"run_formula":             {"Run a formula", destructive},
+		"get_docs":                {"Read the docs", read},
+	}
+
+	for _, tool := range result.Tools {
+		w, ok := want[tool.Name]
+		if !ok {
+			t.Errorf("tool %q has no expected title and hints", tool.Name)
+			continue
+		}
+		a := tool.Annotations
+		if tool.Title != w.title || a.Title != w.title {
+			t.Errorf("%s: title = %q, annotations title = %q, want both %q", tool.Name, tool.Title, a.Title, w.title)
+		}
+		if a.ReadOnlyHint == nil || a.DestructiveHint == nil || a.IdempotentHint == nil || a.OpenWorldHint == nil {
+			t.Errorf("%s: a hint is missing: %+v", tool.Name, a)
+			continue
+		}
+		got := hints{*a.ReadOnlyHint, *a.DestructiveHint, *a.IdempotentHint, *a.OpenWorldHint}
+		if got != w.hints {
+			t.Errorf("%s: hints = %+v, want %+v", tool.Name, got, w.hints)
+		}
+	}
+}
+
 // --- list_bdbs tests ---
 
 // TestMCP_ListBdbs_Empty verifies the zero-bdb response is a friendly guide-to-the-app hint rather than a bare

@@ -26,6 +26,7 @@ type updatedBdb struct {
 func registerUpdateBdbTool(s *mcpserver.MCPServer, bdbSvc *service.BdbService, logger zerolog.Logger) {
 	s.AddTool(
 		mcplib.NewTool(mcputil.ToolUpdateBdb,
+			mcputil.DestructiveIdempotentTool("Update a bdb"),
 			mcplib.WithDescription("Renames a bdb or rewrites its description. Only the bdb's owner can do "+
 				"either. Pass just the field being changed — an omitted one keeps its current value. "+
 				"Only call this when the user has asked for the change; confirm the new name with them "+

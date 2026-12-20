@@ -32,6 +32,7 @@ func registerTools(
 ) {
 	s.AddTool(
 		mcplib.NewTool(mcputil.ToolDescribeTable,
+			mcputil.ReadTool("Describe a table"),
 			mcplib.WithDescription(
 				"Describes one table: columns, foreign keys, CHECK constraints, kind (table / view / virtual / "+
 					"shadow, with the virtual-table module, e.g. fts5), plus the full bodies of skills targeting it. "+
@@ -50,6 +51,7 @@ func registerTools(
 
 	s.AddTool(
 		mcplib.NewTool(mcputil.ToolExecuteQuery,
+			mcputil.ReadTool("Read data"),
 			mcplib.WithDescription(
 				"Executes a single read-only SELECT statement. "+
 					"Multi-statement input is not supported. Results are capped: a larger result is refused with the "+
@@ -65,6 +67,7 @@ func registerTools(
 
 	s.AddTool(
 		mcplib.NewTool(mcputil.ToolExecuteData,
+			mcputil.DestructiveTool("Add, edit or delete data"),
 			mcplib.WithDescription(
 				"Writes data: executes one or more DML statements (INSERT, UPDATE, DELETE) atomically. Multiple "+
 					"statements separated by ';' run in a single transaction; if any fails the whole request is "+
@@ -93,6 +96,7 @@ func registerTools(
 
 	s.AddTool(
 		mcplib.NewTool(mcputil.ToolListChanges,
+			mcputil.ReadTool("List changes"),
 			mcplib.WithDescription(
 				"Lists recent changes (data and schema) in this bdb, grouped by batch. By default returns "+
 					"changes from all users; pass user_id to scope to one author, kind ('DML' or 'DDL') to filter "+
@@ -122,6 +126,7 @@ func registerTools(
 
 	s.AddTool(
 		mcplib.NewTool(mcputil.ToolUndoLastChange,
+			mcputil.DestructiveTool("Undo your last change"),
 			mcplib.WithDescription(
 				"Reverses your most recent change in this bdb, data or schema; other members' history is "+
 					"untouched. Call repeatedly to walk back further. The undone batch moves to your redo stack "+
@@ -134,6 +139,7 @@ func registerTools(
 
 	s.AddTool(
 		mcplib.NewTool(mcputil.ToolRedoLastChange,
+			mcputil.DestructiveTool("Redo your last undone change"),
 			mcplib.WithDescription(
 				"Re-applies your most recently undone change in this bdb (data or schema). Any new change "+
 					"you make clears your redo stack; other members' activity does not."),
@@ -144,6 +150,7 @@ func registerTools(
 
 	s.AddTool(
 		mcplib.NewTool(mcputil.ToolRevertChange,
+			mcputil.DestructiveTool("Revert a change"),
 			mcplib.WithDescription(
 				"Reverts a specific change (data or schema) by executing its inverse. Targets any user's "+
 					"change in this bdb — call "+mcputil.ToolListChanges+" first to find the change_log_id "+
@@ -162,6 +169,7 @@ func registerTools(
 
 	s.AddTool(
 		mcplib.NewTool(mcputil.ToolUndoLastChangeAnyone,
+			mcputil.DestructiveTool("Undo anyone's last change"),
 			mcplib.WithDescription(
 				"Owner-only: reverses the most recent change in this bdb regardless of who made it (data or "+
 					"schema). The reversed batch lands on YOUR redo stack "+
@@ -174,6 +182,7 @@ func registerTools(
 
 	s.AddTool(
 		mcplib.NewTool(mcputil.ToolRedoLastChangeAnyone,
+			mcputil.DestructiveTool("Redo anyone's last undone change"),
 			mcplib.WithDescription(
 				"Owner-only: re-applies the most recently undone change in this bdb regardless of who undid "+
 					"it. The re-applied batch lands on YOUR undo stack."),
@@ -184,6 +193,7 @@ func registerTools(
 
 	s.AddTool(
 		mcplib.NewTool(mcputil.ToolExecuteSchema,
+			mcputil.DestructiveTool("Create, edit or delete tables"),
 			mcplib.WithDescription(
 				"Executes one or more DDL statements (CREATE/ALTER/DROP TABLE/INDEX/VIEW/TRIGGER) "+
 					"atomically. Multiple statements separated by ';' run in a single transaction; "+

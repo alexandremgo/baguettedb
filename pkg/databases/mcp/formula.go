@@ -31,6 +31,7 @@ func registerFormulaTools(
 ) {
 	s.AddTool(
 		mcplib.NewTool(mcputil.ToolCreateFormula,
+			mcputil.AddTool("Create a formula"),
 			mcplib.WithDescription("Creates a formula: saved SQL with parameters, kept in the bdb under a name, "+
 				"that members run from the app and you run via "+mcputil.ToolRunFormula+". The kind is derived "+
 				"from the SQL — a single SELECT is a 'view' (read); one or more INSERT/UPDATE/DELETE statements "+
@@ -72,6 +73,7 @@ func registerFormulaTools(
 
 	s.AddTool(
 		mcplib.NewTool(mcputil.ToolUpdateFormula,
+			mcputil.DestructiveIdempotentTool("Update a formula"),
 			mcplib.WithDescription("Updates an existing formula resolved by name or UUID. Pass only the fields "+
 				"to change; omitted fields are left untouched. Same conventions as "+mcputil.ToolCreateFormula+
 				" — call "+mcputil.ToolGetDocs+"(topic: 'formulas') before authoring. Changing `sql` re-derives "+
@@ -103,6 +105,7 @@ func registerFormulaTools(
 
 	s.AddTool(
 		mcplib.NewTool(mcputil.ToolGetFormula,
+			mcputil.ReadTool("Read a formula"),
 			mcplib.WithDescription("Fetches a single formula (with its SQL and parameter schema) by name or UUID. "+
 				"Useful to re-read a formula's definition before running or updating it. When apps run it with "+
 				"Data API keys, `data_api_keys` names them (ID and name, never the value), for the bdb's owner and "+
@@ -116,6 +119,7 @@ func registerFormulaTools(
 
 	s.AddTool(
 		mcplib.NewTool(mcputil.ToolListFormulas,
+			mcputil.ReadTool("List formulas"),
 			mcplib.WithDescription("Lists every formula in the bdb (name, description, kind, SQL, parameter "+
 				"schema, display config, hidden flag), ordered by display position then name. Hidden formulas "+
 				"are included — hiding only trims the members' app listing, never this tool. `data_api_keys` names "+
@@ -127,6 +131,7 @@ func registerFormulaTools(
 
 	s.AddTool(
 		mcplib.NewTool(mcputil.ToolDeleteFormula,
+			mcputil.DestructiveIdempotentTool("Delete a formula"),
 			mcplib.WithDescription("Deletes a formula resolved by name or UUID. Formulas attached to a deleted "+
 				"view (its row/bulk actions and row detail) are removed with it. When apps ran it with Data API "+
 				"keys, the answer names the keys, which can no longer run it."),
@@ -139,6 +144,7 @@ func registerFormulaTools(
 
 	s.AddTool(
 		mcplib.NewTool(mcputil.ToolRunFormula,
+			mcputil.DestructiveTool("Run a formula"),
 			mcplib.WithDescription("Runs a formula by name or UUID, with every declared parameter supplied in "+
 				"`params` as name → value (an optional parameter may be omitted). A view returns rows — run "+
 				"again with `cursor` set to the response's next_cursor when a `pagination` block reports "+
