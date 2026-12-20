@@ -27,13 +27,13 @@ const (
 	ToolUpdateSkill = "update_skill"
 	ToolGetSkill    = "get_skill"
 
-	ToolCreateFormula = "create_formula"
-	ToolUpdateFormula = "update_formula"
-	ToolGetFormula    = "get_formula"
-	ToolListFormulas  = "list_formulas"
-	ToolDeleteFormula = "delete_formula"
-	ToolRunView       = "run_view"
-	ToolRunAction     = "run_action"
+	ToolCreateFormula    = "create_formula"
+	ToolUpdateFormula    = "update_formula"
+	ToolGetFormula       = "get_formula"
+	ToolListFormulas     = "list_formulas"
+	ToolDeleteFormula    = "delete_formula"
+	ToolRunViewFormula   = "run_view_formula"
+	ToolRunActionFormula = "run_action_formula"
 
 	ToolGetDocs = "get_docs"
 )

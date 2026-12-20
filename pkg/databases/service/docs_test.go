@@ -34,7 +34,7 @@ func TestDocs_RenderToolNames(t *testing.T) {
 		tools []string
 	}{
 		{name: "formulas", doc: renderDoc(t, "formulas"),
-			tools: []string{mcputil.ToolRunView, mcputil.ToolRunAction, mcputil.ToolUpdateFormula}},
+			tools: []string{mcputil.ToolRunViewFormula, mcputil.ToolRunActionFormula, mcputil.ToolUpdateFormula}},
 		{name: "sql", doc: renderDoc(t, "sql"), tools: []string{mcputil.ToolExecuteData, mcputil.ToolListChanges}},
 	}
 	for _, tt := range tests {
@@ -241,7 +241,7 @@ func TestSQLDoc_RendersCallerLimits(t *testing.T) {
 // TestRenderManual_NamesOperationsAsTheReaderCallsThem checks that a reader's Namer replaces every tool name the
 // manuals cite, so a reader who calls operations by other names meets none of the tool names.
 func TestRenderManual_NamesOperationsAsTheReaderCallsThem(t *testing.T) {
-	cited := []string{mcputil.ToolRunView, mcputil.ToolRunAction, mcputil.ToolUpdateFormula,
+	cited := []string{mcputil.ToolRunViewFormula, mcputil.ToolRunActionFormula, mcputil.ToolUpdateFormula,
 		mcputil.ToolGetFormula, mcputil.ToolDescribeBdb, mcputil.ToolListFormulas, mcputil.ToolExecuteQuery,
 		mcputil.ToolExecuteData, mcputil.ToolExecuteSchema, mcputil.ToolListChanges, mcputil.ToolUndoLastChange,
 		mcputil.ToolRedoLastChange, mcputil.ToolRevertChange}

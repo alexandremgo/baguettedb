@@ -121,7 +121,7 @@ func TestFormulasGroup_REST(t *testing.T) {
 	}
 
 	// The group flows over MCP unchanged: the fields schema authors through create_formula's
-	// params array, and run_action takes the same array-of-objects value.
+	// params array, and run_action_formula takes the same array-of-objects value.
 	t.Run("mcp path", func(t *testing.T) {
 		c := setupMCPClient(t, userID)
 		mcpBdb := uuid.New().String()
@@ -148,7 +148,7 @@ func TestFormulasGroup_REST(t *testing.T) {
 			t.Errorf("group fields = %v, want the label field echoed", params[0])
 		}
 
-		ran := callFormulaTool(t, c, "run_action", map[string]any{
+		ran := callFormulaTool(t, c, "run_action_formula", map[string]any{
 			"bdb_id": mcpBdb,
 			"ref":    "add-tags",
 			"params": map[string]any{"tags": []map[string]any{{"label": "urgent"}, {"label": "later"}}},

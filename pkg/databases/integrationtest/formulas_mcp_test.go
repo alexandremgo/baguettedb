@@ -84,7 +84,8 @@ func TestMCP_ListTools_IncludesFormulaTools(t *testing.T) {
 		names[tool.Name] = true
 	}
 	for _, expected := range []string{
-		"create_formula", "update_formula", "get_formula", "list_formulas", "delete_formula", "run_view", "run_action",
+		"create_formula", "update_formula", "get_formula", "list_formulas", "delete_formula",
+		"run_view_formula", "run_action_formula",
 	} {
 		if !names[expected] {
 			t.Errorf("expected tool %q not registered", expected)
@@ -187,12 +188,12 @@ func TestMCP_CreateFormula_LabeledOptions(t *testing.T) {
 		}
 	}
 
-	if result := callTool(t, c, "run_view", map[string]any{
+	if result := callTool(t, c, "run_view_formula", map[string]any{
 		"bdb_id": bdbID, "ref": "monthly", "params": map[string]any{"month": 9},
 	}); result.IsError {
 		t.Errorf("run with a declared value failed: %v", result.Content)
 	}
-	result := callTool(t, c, "run_view", map[string]any{
+	result := callTool(t, c, "run_view_formula", map[string]any{
 		"bdb_id": bdbID, "ref": "monthly", "params": map[string]any{"month": 11},
 	})
 	if !result.IsError {
@@ -281,12 +282,12 @@ func TestMCP_RunAction_ConditionalRequiredness(t *testing.T) {
 		},
 	})
 
-	if result := callTool(t, c, "run_action", map[string]any{
+	if result := callTool(t, c, "run_action_formula", map[string]any{
 		"bdb_id": bdbID, "ref": "add-line", "params": map[string]any{"name": "tea"},
 	}); result.IsError {
 		t.Errorf("run with the condition off failed: %v", result.Content)
 	}
-	result := callTool(t, c, "run_action", map[string]any{
+	result := callTool(t, c, "run_action_formula", map[string]any{
 		"bdb_id": bdbID, "ref": "add-line", "params": map[string]any{"name": "salt", "counted": true},
 	})
 	if !result.IsError {
@@ -355,9 +356,9 @@ func TestMCP_RunAction_MultiStatement(t *testing.T) {
 			"INSERT INTO books (title, author_id) VALUES ('La Peste', last_insert_rowid())",
 	})
 
-	result := callTool(t, c, "run_action", map[string]any{"bdb_id": bdbID, "ref": "add-camus"})
+	result := callTool(t, c, "run_action_formula", map[string]any{"bdb_id": bdbID, "ref": "add-camus"})
 	if result.IsError {
-		t.Fatalf("run_action returned error: %v", result.Content)
+		t.Fatalf("run_action_formula returned error: %v", result.Content)
 	}
 	data := parseToolJSON(t, result)
 	if affected, _ := data["affected_row_count"].(float64); affected != 2 {
@@ -561,7 +562,7 @@ func TestMCP_DeleteFormula(t *testing.T) {
 	}
 }
 
-// --- run_view and run_action ---
+// --- run_view_formula and run_action_formula ---
 
 func TestMCP_RunView_ReturnsRows(t *testing.T) {
 	truncateAll(t)
@@ -575,9 +576,9 @@ func TestMCP_RunView_ReturnsRows(t *testing.T) {
 		"sql": "SELECT id, name FROM groceries ORDER BY id",
 	})
 
-	result := callTool(t, c, "run_view", map[string]any{"bdb_id": bdbID, "ref": "all-rows"})
+	result := callTool(t, c, "run_view_formula", map[string]any{"bdb_id": bdbID, "ref": "all-rows"})
 	if result.IsError {
-		t.Fatalf("run_view returned error: %v", result.Content)
+		t.Fatalf("run_view_formula returned error: %v", result.Content)
 	}
 	data := parseToolJSON(t, result)
 	rows, _ := data["rows"].([]any)
@@ -607,9 +608,9 @@ func TestMCP_RunView_PaginatedDefaults(t *testing.T) {
 		},
 	})
 
-	result := callTool(t, c, "run_view", map[string]any{"bdb_id": bdbID, "ref": "paged-groceries"})
+	result := callTool(t, c, "run_view_formula", map[string]any{"bdb_id": bdbID, "ref": "paged-groceries"})
 	if result.IsError {
-		t.Fatalf("run_view returned error: %v", result.Content)
+		t.Fatalf("run_view_formula returned error: %v", result.Content)
 	}
 	data := parseToolJSON(t, result)
 	rows, _ := data["rows"].([]any)
@@ -649,13 +650,13 @@ func TestMCP_RunAction_WithParams(t *testing.T) {
 		},
 	})
 
-	result := callTool(t, c, "run_action", map[string]any{
+	result := callTool(t, c, "run_action_formula", map[string]any{
 		"bdb_id": bdbID,
 		"ref":    "set-quantity",
 		"params": map[string]any{"q": 9, "rowid": 1},
 	})
 	if result.IsError {
-		t.Fatalf("run_action returned error: %v", result.Content)
+		t.Fatalf("run_action_formula returned error: %v", result.Content)
 	}
 	data := parseToolJSON(t, result)
 	if affected, _ := data["affected_row_count"].(float64); affected != 1 {
@@ -690,13 +691,13 @@ func TestMCP_RunAction_AttachedBulkViaRowIDs(t *testing.T) {
 		},
 	})
 
-	result := callTool(t, c, "run_action", map[string]any{
+	result := callTool(t, c, "run_action_formula", map[string]any{
 		"bdb_id": bdbID,
 		"ref":    "delete-selected",
 		"params": map[string]any{"rowids": []int{2, 3}},
 	})
 	if result.IsError {
-		t.Fatalf("run_action returned error: %v", result.Content)
+		t.Fatalf("run_action_formula returned error: %v", result.Content)
 	}
 	data := parseToolJSON(t, result)
 	if affected, _ := data["affected_row_count"].(float64); affected != 2 {
@@ -704,7 +705,7 @@ func TestMCP_RunAction_AttachedBulkViaRowIDs(t *testing.T) {
 	}
 
 	// Only rowid 1 (milk) should remain.
-	remaining := callTool(t, c, "run_view", map[string]any{"bdb_id": bdbID, "ref": "grocery-list"})
+	remaining := callTool(t, c, "run_view_formula", map[string]any{"bdb_id": bdbID, "ref": "grocery-list"})
 	rows, _ := parseToolJSON(t, remaining)["rows"].([]any)
 	if len(rows) != 1 {
 		t.Errorf("remaining rows = %d, want 1", len(rows))
@@ -732,7 +733,7 @@ func TestMCP_RunView_PaginatedExplicitCursorLimit(t *testing.T) {
 	})
 
 	// Page 1: limit 2 → rowids 1,2, more to come.
-	page1 := parseToolJSON(t, callTool(t, c, "run_view", map[string]any{
+	page1 := parseToolJSON(t, callTool(t, c, "run_view_formula", map[string]any{
 		"bdb_id": bdbID, "ref": "paged", "params": map[string]any{"limit": 2},
 	}))
 	if rows, _ := page1["rows"].([]any); len(rows) != 2 {
@@ -747,7 +748,7 @@ func TestMCP_RunView_PaginatedExplicitCursorLimit(t *testing.T) {
 	}
 
 	// Page 2: cursor 2, limit 2 → rowid 3, no more.
-	page2 := parseToolJSON(t, callTool(t, c, "run_view", map[string]any{
+	page2 := parseToolJSON(t, callTool(t, c, "run_view_formula", map[string]any{
 		"bdb_id": bdbID, "ref": "paged", "params": map[string]any{"cursor": 2, "limit": 2},
 	}))
 	if rows, _ := page2["rows"].([]any); len(rows) != 1 {
@@ -766,14 +767,14 @@ func TestMCP_RunView_NotFound(t *testing.T) {
 	c := setupMCPClient(t, userID)
 	seedGroceriesMCP(t, c, bdbID)
 
-	result := callTool(t, c, "run_view", map[string]any{"bdb_id": bdbID, "ref": "ghost"})
+	result := callTool(t, c, "run_view_formula", map[string]any{"bdb_id": bdbID, "ref": "ghost"})
 	if !result.IsError {
 		t.Fatal("expected error running a missing formula")
 	}
 }
 
-// TestMCP_RunFormula_RefusesOtherKind checks that run_view refuses an action and run_action refuses a view, that each
-// refusal names the tool to use instead, and that the refused action changed nothing.
+// TestMCP_RunFormula_RefusesOtherKind checks that run_view_formula refuses an action and run_action_formula refuses a
+// view, that each refusal names the tool to use instead, and that the refused action changed nothing.
 func TestMCP_RunFormula_RefusesOtherKind(t *testing.T) {
 	truncateAll(t)
 	bdbID := uuid.New().String()
@@ -791,8 +792,10 @@ func TestMCP_RunFormula_RefusesOtherKind(t *testing.T) {
 	tests := []struct {
 		tool, ref, want string
 	}{
-		{"run_view", "wipe-all", `failed to run formula: formula "wipe-all" is an action; run it with run_action`},
-		{"run_action", "all-rows", `failed to run formula: formula "all-rows" is a view; run it with run_view`},
+		{"run_view_formula", "wipe-all",
+			`failed to run formula: formula "wipe-all" is an action; run it with run_action_formula`},
+		{"run_action_formula", "all-rows",
+			`failed to run formula: formula "all-rows" is a view; run it with run_view_formula`},
 	}
 	for _, tt := range tests {
 		result := callTool(t, c, tt.tool, map[string]any{"bdb_id": bdbID, "ref": tt.ref})
@@ -801,7 +804,7 @@ func TestMCP_RunFormula_RefusesOtherKind(t *testing.T) {
 		}
 	}
 
-	result := callTool(t, c, "run_view", map[string]any{"bdb_id": bdbID, "ref": "all-rows"})
+	result := callTool(t, c, "run_view_formula", map[string]any{"bdb_id": bdbID, "ref": "all-rows"})
 	if rows, _ := parseToolJSON(t, result)["rows"].([]any); len(rows) != 3 {
 		t.Errorf("rows after the refused action = %d, want the 3 groceries untouched", len(rows))
 	}
@@ -837,7 +840,7 @@ func TestMCP_RunAction_ViewerForbidden(t *testing.T) {
 	})
 
 	viewer := setupMCPClientWithRole(t, userID, authz.BdbRoleViewer)
-	result := callTool(t, viewer, "run_action", map[string]any{"bdb_id": bdbID, "ref": "wipe-all"})
+	result := callTool(t, viewer, "run_action_formula", map[string]any{"bdb_id": bdbID, "ref": "wipe-all"})
 	if !result.IsError {
 		t.Error("viewer should not be able to run an action over MCP")
 	}
@@ -932,12 +935,12 @@ func TestMCP_Formula_LookupRoundTrip(t *testing.T) {
 		t.Errorf("fill = %v, want the item fill kept", fill)
 	}
 
-	result := callTool(t, c, "run_view", map[string]any{
+	result := callTool(t, c, "run_view_formula", map[string]any{
 		"bdb_id": bdbID, "ref": "grocery-by-id",
 		"params": map[string]any{"item": 2},
 	})
 	if result.IsError {
-		t.Fatalf("run_view returned error: %v", result.Content)
+		t.Fatalf("run_view_formula returned error: %v", result.Content)
 	}
 	if rows, _ := parseToolJSON(t, result)["rows"].([]any); len(rows) != 1 {
 		t.Errorf("rows = %d, want 1 (id = 2)", len(rows))
@@ -973,13 +976,13 @@ func TestMCP_Formula_DetailViewRoundTrip(t *testing.T) {
 		t.Errorf("detail kind = %v, want view", detail["kind"])
 	}
 
-	result := callTool(t, c, "run_view", map[string]any{
+	result := callTool(t, c, "run_view_formula", map[string]any{
 		"bdb_id": bdbID,
 		"ref":    "grocery-detail",
 		"params": map[string]any{"rowid": 2},
 	})
 	if result.IsError {
-		t.Fatalf("run_view returned error: %v", result.Content)
+		t.Fatalf("run_view_formula returned error: %v", result.Content)
 	}
 	data := parseToolJSON(t, result)
 	rows, _ := data["rows"].([]any)
@@ -1128,12 +1131,12 @@ func TestMCP_Formula_ReorderSlot(t *testing.T) {
 		t.Errorf("reorder slot = %v, want %v (normalized UUID)", slots["reorder"], reorder["id"])
 	}
 
-	callTool(t, c, "run_action", map[string]any{
+	callTool(t, c, "run_action_formula", map[string]any{
 		"bdb_id": bdbID,
 		"ref":    "reorder-steps",
 		"params": map[string]any{"ordered_rowids": []int{2, 1}},
 	})
-	result := callTool(t, c, "run_view", map[string]any{"bdb_id": bdbID, "ref": "step-list"})
+	result := callTool(t, c, "run_view_formula", map[string]any{"bdb_id": bdbID, "ref": "step-list"})
 	listed := result.Content[0].(mcp.TextContent).Text
 	if !strings.Contains(listed, "second") || strings.Index(listed, "second") > strings.Index(listed, "first") {
 		t.Errorf("step-list after reorder = %q, want second listed before first", listed)
@@ -1194,12 +1197,12 @@ func TestMCP_Formula_BoardMoveSlot(t *testing.T) {
 		t.Errorf("move slot = %v, want %v (normalized UUID)", slots["move"], move["id"])
 	}
 
-	callTool(t, c, "run_action", map[string]any{
+	callTool(t, c, "run_action_formula", map[string]any{
 		"bdb_id": bdbID,
 		"ref":    "move-task",
 		"params": map[string]any{"rowid": 1, "status": "doing"},
 	})
-	result := callTool(t, c, "run_view", map[string]any{"bdb_id": bdbID, "ref": "task-board"})
+	result := callTool(t, c, "run_view_formula", map[string]any{"bdb_id": bdbID, "ref": "task-board"})
 	listed := result.Content[0].(mcp.TextContent).Text
 	if !strings.Contains(listed, "doing") {
 		t.Errorf("task-board after move = %q, want task 1 in doing", listed)
@@ -1270,18 +1273,18 @@ func TestMCP_RunAction_MultiSelectLookup(t *testing.T) {
 		},
 	})
 
-	if result := callTool(t, c, "run_action", map[string]any{
+	if result := callTool(t, c, "run_action_formula", map[string]any{
 		"bdb_id": bdbID, "ref": "tag-members",
 		"params": map[string]any{"tag": "subset", "picked": []any{3, 1}},
 	}); result.IsError {
 		t.Errorf("run with a picked subset failed: %v", result.Content)
 	}
-	if result := callTool(t, c, "run_action", map[string]any{
+	if result := callTool(t, c, "run_action_formula", map[string]any{
 		"bdb_id": bdbID, "ref": "tag-members", "params": map[string]any{"tag": "everyone"},
 	}); result.IsError {
 		t.Errorf("omitting run failed to resolve the all default: %v", result.Content)
 	}
-	result := callTool(t, c, "run_action", map[string]any{
+	result := callTool(t, c, "run_action_formula", map[string]any{
 		"bdb_id": bdbID, "ref": "tag-members", "params": map[string]any{"tag": "none", "picked": []any{}},
 	})
 	if !result.IsError {
@@ -1373,7 +1376,7 @@ func TestMCP_Formula_CalendarMoveSlot(t *testing.T) {
 	}
 
 	week := map[string]any{"window_start": "2026-09-07", "window_end": "2026-09-13"}
-	result := callTool(t, c, "run_view", map[string]any{"bdb_id": bdbID, "ref": "meal-plan", "params": week})
+	result := callTool(t, c, "run_view_formula", map[string]any{"bdb_id": bdbID, "ref": "meal-plan", "params": week})
 	listed := result.Content[0].(mcp.TextContent).Text
 	if !strings.Contains(listed, "soup") || !strings.Contains(listed, "leftovers") {
 		t.Errorf("windowed meal-plan = %q, want the week's meal and the unscheduled one", listed)
@@ -1382,12 +1385,12 @@ func TestMCP_Formula_CalendarMoveSlot(t *testing.T) {
 		t.Errorf("windowed meal-plan = %q, want the meal a week later left out", listed)
 	}
 
-	callTool(t, c, "run_action", map[string]any{
+	callTool(t, c, "run_action_formula", map[string]any{
 		"bdb_id": bdbID,
 		"ref":    "move-meal",
 		"params": map[string]any{"rowid": 2, "day": "2026-09-08"},
 	})
-	result = callTool(t, c, "run_view", map[string]any{"bdb_id": bdbID, "ref": "meal-plan", "params": week})
+	result = callTool(t, c, "run_view_formula", map[string]any{"bdb_id": bdbID, "ref": "meal-plan", "params": week})
 	listed = result.Content[0].(mcp.TextContent).Text
 	if !strings.Contains(listed, "cake") {
 		t.Errorf("meal-plan after move = %q, want cake on the week's Tuesday", listed)
