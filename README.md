@@ -8,7 +8,10 @@
 [Website](https://baguettedb.com) · [Documentation](https://baguettedb.com/docs/reference/mcp-tools/) ·
 [Releases](https://github.com/alexandremgo/baguettedb/releases)
 
-![Claude Desktop moving a task to Done and adding another in a bdb, next to the same board in the BaguetteDB web app](docs/screenshot-bakery-demo.webp)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.webp">
+  <img src="docs/screenshot-light.webp" alt="A bakery's kanban board in the BaguetteDB web app, with two agents over it: one in a terminal adds the task Order the fèves for the galettes, another in a chat app moves Fix the proofing cabinet thermostat to Done. Both cards are outlined on the board.">
+</picture>
 
 A **bdb** (short for *baguettedb*) is a small SQLite database about one thing: your groceries, your workouts, a kanban
 board, the memory of an assistant. Your AI agents work in it over MCP or the command line, in SQL, with guardrails: each
