@@ -5,15 +5,20 @@
 [![CI](https://github.com/alexandremgo/baguettedb/actions/workflows/ci.yml/badge.svg)](https://github.com/alexandremgo/baguettedb/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/alexandremgo/baguettedb)](https://github.com/alexandremgo/baguettedb/releases)
 
-[Website](https://baguettedb.com) · [Documentation](https://baguettedb.com/docs/reference/mcp-tools/) ·
+[Website](https://baguettedb.com) · [Install](https://baguettedb.com/docs/install/) ·
+[Documentation](https://baguettedb.com/docs/reference/mcp-tools/) ·
 [Releases](https://github.com/alexandremgo/baguettedb/releases)
 
-![Claude Desktop moving a task to Done and adding another in a bdb, next to the same board in the BaguetteDB web app](docs/screenshot-bakery-demo.webp)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.webp">
+  <img src="docs/screenshot-light.webp" alt="A bakery's kanban board in the BaguetteDB web app, with two agents over it: one in a terminal adds the task Order the fèves for the galettes, another in a chat app moves Fix the proofing cabinet thermostat to Done. Both cards are outlined on the board.">
+</picture>
 
-A **bdb** (short for *baguettedb*) is a small SQLite database about one thing: your groceries, your workouts, a kanban
-board, the memory of an assistant. Your AI agents work in it over MCP or the command line, in SQL, with guardrails: each
-bdb's schema and rules are described to them, and every change they make is logged and can be undone. Your own apps
-can use the same bdbs through the Data API.
+A **bdb** (short for *baguettedb*) is a small SQLite database about one thing: the memories all your agents share, a
+project's tasks on a board, your notes, your shopping and pantry, your recipes and meal plan, your workouts. Your AI
+agents work in it over MCP or the command line, several of them in the same bdb, with your permissions: each bdb's
+schema and rules are described to them, and every change they make is logged and can be undone. Your own apps can use
+the same bdbs through the Data API.
 
 ## Features
 
@@ -22,12 +27,12 @@ can use the same bdbs through the Data API.
 - **A Data API for your own apps**: a web page, a script or a mobile app uses a bdb as its database, with a key that
   runs only the formulas you pick for it.
 - **Formulas**: saved SQL with parameters, kept in the bdb under a name. An agent runs one by name instead of
-  rewriting the query, and gets the same result every time. The web app shows it as a view or an action: a filtered
-  list, a summary, an "add" form, a one-click action.
+  rewriting the query, and gets the same result every time. The web app shows a view as a list, a table, a calendar or
+  a board, and an action as a form or a one-click button.
 - **Skills**: instructions stored in the bdb that teach agents how it is meant to be used.
 - **Every change logged and undoable**: undo and redo, revert one change or a whole batch, a change log per bdb. The
   web app lists it in a Changes tab, with what each change touched.
-- **One database per topic**, created blank or from one of ten starters, such as kanban, groceries or workouts.
+- **One database per topic**, created blank or from a starter, such as kanban, groceries or workouts.
 - **Your data on your machine**: with `bdb`, every bdb is a file in one folder you own (`~/.baguettedb`).
 - **Encrypted at rest**: each bdb has a key of its own (SQLCipher), wrapped by one key that stays with you.
 - **Sharing by invitation**: each bdb has its own members, as owner, editor or viewer.
@@ -68,12 +73,13 @@ C toolchain, plus `pkg-config` and the OpenSSL 3 headers on Linux, and leaves ou
 ### Connect your agent
 
 An agent that runs commands on your machine, such as Claude Code or Codex, can use `bdb` as it is: nothing to
-register, and `bdb docs` tells it where to start. To give an agent MCP tools instead, `bdb mcp config` prints what to
-register in your MCP client, so the client starts `bdb` itself. `--client claude` covers Claude Desktop and Claude
-Code:
+register, and `bdb docs` tells it where to start. To give an agent MCP tools instead, add the command `bdb mcp` to its
+MCP client's settings, once: the client then starts it by itself, and the agent calls its tools. For the clients `bdb`
+knows, `bdb mcp config` prints what to add, with the full path of the binary:
 
 ```bash
-bdb mcp config --client claude   # also: codex, vibe
+bdb mcp config --help              # lists the clients it knows
+bdb mcp config --client <client>
 ```
 
 ### From the terminal
@@ -107,9 +113,9 @@ bdb --help
 
 `bdb serve` serves the web app and the MCP endpoint on `http://127.0.0.1:3035`. People sign in to the web app with
 their email and password. MCP clients and scripts send a personal access token instead: create one in the web app's
-Settings or with `bdb tokens create <token-name>`, and `bdb mcp config --client claude --http` prints the client's setup
-with it. Your own apps call the Data API on the same address, under `/api/data/v1/`, with a Data API key created in the
-bdb's Access tab of the web app. `--listen 0.0.0.0:3035` makes the server reachable from other machines.
+Settings or with `bdb tokens create <token-name>`, and `bdb mcp config --client <client> --http` prints the client's
+setup with it. Your own apps call the Data API on the same address, under `/api/data/v1/`, with a Data API key created
+in the web app, from the bdb's Share button. `--listen 0.0.0.0:3035` makes the server reachable from other machines.
 
 > [!WARNING]
 > `bdb serve` speaks plain HTTP: passwords, session cookies and tokens cross the network unencrypted. Before reaching
@@ -118,7 +124,7 @@ bdb's Access tab of the web app. `--listen 0.0.0.0:3035` makes the server reacha
 ### Several people on one machine
 
 `bdb users create <email>` adds an account, and `--as <email>` acts as it:
-`bdb --as alice@example.com mcp config --client claude` registers Alice's own entry. This is a convenience, not a
+`bdb --as alice@example.com mcp config --client <client>` registers Alice's own entry. This is a convenience, not a
 boundary: whoever can run `bdb` on the data directory can read all of it. For people who must not see each other's
 bdbs, run `bdb serve` and give each a token of their own.
 
