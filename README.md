@@ -14,10 +14,11 @@
   <img src="docs/screenshot-light.webp" alt="A bakery's kanban board in the BaguetteDB web app, with two agents over it: one in a terminal adds the task Order the fèves for the galettes, another in a chat app moves Fix the proofing cabinet thermostat to Done. Both cards are outlined on the board.">
 </picture>
 
-A **bdb** (short for *baguettedb*) is a small SQLite database about one thing: your groceries, your workouts, a kanban
-board, the memory of an assistant. Your AI agents work in it over MCP or the command line, several of them in the same
-bdb, with your permissions: each bdb's schema and rules are described to them, and every change they make is logged and
-can be undone. Your own apps can use the same bdbs through the Data API.
+A **bdb** (short for *baguettedb*) is a small SQLite database about one thing: the memories all your agents share, a
+project's tasks on a board, your notes, your shopping and pantry, your recipes and meal plan, your workouts. Your AI
+agents work in it over MCP or the command line, several of them in the same bdb, with your permissions: each bdb's
+schema and rules are described to them, and every change they make is logged and can be undone. Your own apps can use
+the same bdbs through the Data API.
 
 ## Features
 
