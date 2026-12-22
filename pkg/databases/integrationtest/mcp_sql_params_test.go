@@ -24,7 +24,7 @@ func noteCount(t *testing.T, c *mcpclient.Client, bdbID string) float64 {
 		t.Fatalf("count notes: %v", result.Content)
 	}
 	rows, _ := parseToolJSON(t, result)["rows"].([]any)
-	count, _ := rows[0].([]any)[0].(map[string]any)["value"].(float64)
+	count, _ := rows[0].([]any)[0].(float64)
 	return count
 }
 
@@ -118,8 +118,8 @@ func TestMCP_SQLParams_BindAsJSONTypes(t *testing.T) {
 	if len(cells) != len(want) {
 		t.Fatalf("cells = %d, want %d", len(cells), len(want))
 	}
-	for i, cell := range cells {
-		if got := cell.(map[string]any)["value"]; got != want[i] {
+	for i, got := range cells {
+		if got != want[i] {
 			t.Errorf("column %d = %v (%T), want %v", i+1, got, got, want[i])
 		}
 	}

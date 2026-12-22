@@ -1,6 +1,7 @@
 // Package appconv converts the databases app's domain types into the cross-app transfer shapes of
 // pkg/common/apptypes. It is behavior-free field mapping shared by every exit point where domain values leave the
-// app — its api and mcp layers and the in-process adapters of consuming apps — so a new field is mapped once.
+// app — its api and mcp layers and the in-process adapters of consuming apps — so a new field is mapped once. It also
+// gives a SQL value the form it has in a JSON answer.
 package appconv
 
 import (

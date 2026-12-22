@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/alexandremgo/baguettedb/pkg/databases/appconv"
 	"github.com/alexandremgo/baguettedb/pkg/databases/domain"
 	"github.com/alexandremgo/baguettedb/pkg/databases/service"
 )
@@ -78,7 +79,7 @@ type columnResponse struct {
 	DeclaredType string `json:"decl_type"`
 }
 
-// valueResponse represents a typed value in API responses.
+// valueResponse represents a typed value in API responses. An infinite float is the text "Infinity" or "-Infinity".
 type valueResponse struct {
 	Type  string `json:"type"`
 	Value any    `json:"value"`
@@ -267,7 +268,7 @@ func toQueryResultResponse(qr *domain.QueryResult) queryResultResponse {
 	for i, row := range qr.Rows {
 		vals := make([]valueResponse, len(row))
 		for j, v := range row {
-			vals[j] = valueResponse{Type: sqlTypeToString(v.Type), Value: v.Value}
+			vals[j] = valueResponse{Type: sqlTypeToString(v.Type), Value: appconv.JSONValue(v.Value)}
 		}
 		rows[i] = vals
 	}
@@ -293,8 +294,8 @@ func toAffectedRowResponses(rows []domain.AffectedRow) []affectedRowResponse {
 			TableName: r.TableName,
 			RowID:     r.RowID,
 			Operation: r.Operation,
-			OldValues: r.OldValues,
-			NewValues: r.NewValues,
+			OldValues: appconv.JSONValues(r.OldValues),
+			NewValues: appconv.JSONValues(r.NewValues),
 		}
 	}
 	return result
@@ -467,8 +468,8 @@ func toListChangesResponse(r *domain.ListChangesResult, whole bool) listChangesR
 				ChangedAt:    e.ChangedAt,
 				TableName:    e.TableName,
 				RowID:        e.RowID,
-				OldValues:    oldValues,
-				NewValues:    newValues,
+				OldValues:    appconv.JSONValues(oldValues),
+				NewValues:    appconv.JSONValues(newValues),
 				TextDiffs:    textDiffs,
 				ObjectType:   e.ObjectType,
 				ObjectName:   e.ObjectName,

@@ -34,7 +34,7 @@ func schemaObjectCount(t *testing.T, c *mcpclient.Client, bdbID, name string) in
 	if r.IsError {
 		t.Fatalf("counting schema object %q: %v", name, r.Content)
 	}
-	count := parseToolJSON(t, r)["rows"].([]any)[0].([]any)[0].(map[string]any)["value"].(float64)
+	count := parseToolJSON(t, r)["rows"].([]any)[0].([]any)[0].(float64)
 	return int(count)
 }
 
@@ -47,7 +47,7 @@ func columnCount(t *testing.T, c *mcpclient.Client, bdbID, table, column string)
 	if r.IsError {
 		t.Fatalf("counting column %q on %q: %v", column, table, r.Content)
 	}
-	count := parseToolJSON(t, r)["rows"].([]any)[0].([]any)[0].(map[string]any)["value"].(float64)
+	count := parseToolJSON(t, r)["rows"].([]any)[0].([]any)[0].(float64)
 	return int(count)
 }
 
@@ -278,7 +278,7 @@ func TestMCP_ExecuteSchema_KeywordAndMaxLenNamesAllowed(t *testing.T) {
 	}
 	val := parseToolJSON(t, callTool(t, c, "execute_query", map[string]any{
 		"bdb_id": bdbID, "sql": `SELECT "group" FROM "order"`,
-	}))["rows"].([]any)[0].([]any)[0].(map[string]any)["value"]
+	}))["rows"].([]any)[0].([]any)[0]
 	if val != "a" {
 		t.Errorf("keyword column after undo = %v, want a", val)
 	}
@@ -399,7 +399,7 @@ func TestMCP_LegacyNonConformingColumn_Tolerated(t *testing.T) {
 	}
 	count := parseToolJSON(t, callTool(t, c, "execute_query", map[string]any{
 		"bdb_id": bdbID, "sql": "SELECT COUNT(*) FROM pantry",
-	}))["rows"].([]any)[0].([]any)[0].(map[string]any)["value"].(float64)
+	}))["rows"].([]any)[0].([]any)[0].(float64)
 	if count != 0 {
 		t.Errorf("rows after undo = %v, want 0", count)
 	}

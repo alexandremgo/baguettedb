@@ -102,6 +102,24 @@ func TestRun_SQL_Query(t *testing.T) {
 	}
 }
 
+// TestRun_SQL_Infinity checks that q prints an infinite value as its name, in the table and with --json.
+func TestRun_SQL_Infinity(t *testing.T) {
+	dataDir, _ := newBdbWithPlaces(t)
+	const sql = "SELECT 9e999 AS most, -9e999 AS least"
+
+	code, stdout, stderr := runCLI(t, "bdb", "--data-dir", dataDir, "q", "Places", sql)
+	if lines := strings.Split(stdout, "\n"); code != exitOK || !hasRow(lines, []string{"Infinity", "-Infinity"}) {
+		t.Errorf("q of infinity = %d %q, stderr %q; want both names", code, stdout, stderr)
+	}
+
+	code, stdout, stderr = runCLI(t, "bdb", "--data-dir", dataDir, "q", "Places", sql, "--json")
+	var rows []map[string]any
+	if err := json.Unmarshal([]byte(stdout), &rows); code != exitOK || err != nil || len(rows) != 1 ||
+		rows[0]["most"] != "Infinity" || rows[0]["least"] != "-Infinity" {
+		t.Errorf("q --json of infinity = %d %q (%v), stderr %q; want both names", code, stdout, err, stderr)
+	}
+}
+
 // TestRun_SQL_Data checks that sql data prints how many rows a change touched and its batch, any rows RETURNING gives
 // before the count (with the true count, in text and JSON), and that its JSON carries the changed rows with their
 // values before and after.

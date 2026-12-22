@@ -1131,7 +1131,7 @@ func TestMCP_ExecuteSchema_InvalidIdentifierRejected(t *testing.T) {
 	if queryResult.IsError {
 		t.Fatalf("unexpected error verifying rejection: %v", queryResult.Content)
 	}
-	count := parseToolJSON(t, queryResult)["rows"].([]any)[0].([]any)[0].(map[string]any)["value"].(float64)
+	count := parseToolJSON(t, queryResult)["rows"].([]any)[0].([]any)[0].(float64)
 	if count != 0 {
 		t.Errorf("table exists after rejected CREATE: count = %v, want 0", count)
 	}
@@ -1204,8 +1204,8 @@ func TestMCP_ExecuteQuery_Select(t *testing.T) {
 
 	row0 := rows[0].([]any)
 	row1 := rows[1].([]any)
-	val0Name := row0[1].(map[string]any)["value"]
-	val1Name := row1[1].(map[string]any)["value"]
+	val0Name := row0[1]
+	val1Name := row1[1]
 	if val0Name != "Paris" {
 		t.Errorf("row0 name = %v, want Paris", val0Name)
 	}

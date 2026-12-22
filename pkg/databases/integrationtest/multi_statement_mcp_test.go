@@ -107,8 +107,8 @@ func TestMCP_MultiStmt_FKChain_LastInsertRowid(t *testing.T) {
 		t.Fatalf("join returned %d rows, want 1 (FK link via last_insert_rowid)", len(rows))
 	}
 	row := rows[0].([]any)
-	title := row[0].(map[string]any)["value"]
-	authorName := row[2].(map[string]any)["value"]
+	title := row[0]
+	authorName := row[2]
 	if title != "La Peste" || authorName != "Camus" {
 		t.Errorf("row = %v, want title=La Peste author=Camus", row)
 	}
@@ -140,7 +140,7 @@ func TestMCP_MultiStmt_AnyFailureRollsBackAll(t *testing.T) {
 		"sql":    "SELECT COUNT(*) FROM items",
 	})
 	rows := parseToolJSON(t, queryResult)["rows"].([]any)
-	count := rows[0].([]any)[0].(map[string]any)["value"].(float64)
+	count := rows[0].([]any)[0].(float64)
 	if count != 0 {
 		t.Errorf("rows after rollback = %v, want 0", count)
 	}
@@ -202,7 +202,7 @@ func TestMCP_MultiStmt_DDL_FailureRollsBack(t *testing.T) {
 		"bdb_id": bdbID,
 		"sql":    "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='foo'",
 	})
-	count := parseToolJSON(t, queryResult)["rows"].([]any)[0].([]any)[0].(map[string]any)["value"].(float64)
+	count := parseToolJSON(t, queryResult)["rows"].([]any)[0].([]any)[0].(float64)
 	if count != 0 {
 		t.Errorf("foo table count after rollback = %v, want 0", count)
 	}
@@ -315,7 +315,7 @@ func TestMCP_MultiStmt_DDL_CrossStmtSchemaDep_FailsAtParse(t *testing.T) {
 		"bdb_id": bdbID,
 		"sql":    "SELECT COUNT(*) FROM sqlite_master WHERE name IN ('notes','idx_notes_body')",
 	})
-	count := parseToolJSON(t, queryResult)["rows"].([]any)[0].([]any)[0].(map[string]any)["value"].(float64)
+	count := parseToolJSON(t, queryResult)["rows"].([]any)[0].([]any)[0].(float64)
 	if count != 0 {
 		t.Errorf("schema objects after cross-stmt parse reject = %v, want 0", count)
 	}
@@ -390,7 +390,7 @@ func TestMCP_MultiStmt_StatementCountCap_Rejected(t *testing.T) {
 		"bdb_id": bdbID,
 		"sql":    "SELECT COUNT(*) FROM items",
 	})
-	count := parseToolJSON(t, queryResult)["rows"].([]any)[0].([]any)[0].(map[string]any)["value"].(float64)
+	count := parseToolJSON(t, queryResult)["rows"].([]any)[0].([]any)[0].(float64)
 	if count != 0 {
 		t.Errorf("rows after parse-time reject = %v, want 0", count)
 	}
@@ -433,7 +433,7 @@ func TestMCP_MultiStmt_RowCountCap_AcrossStatements(t *testing.T) {
 		"bdb_id": bdbID,
 		"sql":    "SELECT COUNT(*) FROM bulk",
 	})
-	count := parseToolJSON(t, queryResult)["rows"].([]any)[0].([]any)[0].(map[string]any)["value"].(float64)
+	count := parseToolJSON(t, queryResult)["rows"].([]any)[0].([]any)[0].(float64)
 	if count != 0 {
 		t.Errorf("rows after row-cap rollback = %v, want 0", count)
 	}
@@ -474,7 +474,7 @@ func TestMCP_MultiStmt_RowCountCap_SingleStatementOverCap(t *testing.T) {
 		"bdb_id": bdbID,
 		"sql":    "SELECT COUNT(*) FROM bulk",
 	})
-	count := parseToolJSON(t, queryResult)["rows"].([]any)[0].([]any)[0].(map[string]any)["value"].(float64)
+	count := parseToolJSON(t, queryResult)["rows"].([]any)[0].([]any)[0].(float64)
 	if count != 0 {
 		t.Errorf("rows after single-stmt over-cap rollback = %v, want 0", count)
 	}
@@ -512,10 +512,10 @@ func TestMCP_MultiStmt_Undo_BulkInsert500_RestoresPriorState(t *testing.T) {
 		"sql":    "SELECT COUNT(*), SUM(n), MIN(n), MAX(n) FROM bulk",
 	})
 	row := parseToolJSON(t, q)["rows"].([]any)[0].([]any)
-	count := row[0].(map[string]any)["value"].(float64)
-	sum := row[1].(map[string]any)["value"].(float64)
-	minN := row[2].(map[string]any)["value"].(float64)
-	maxN := row[3].(map[string]any)["value"].(float64)
+	count := row[0].(float64)
+	sum := row[1].(float64)
+	minN := row[2].(float64)
+	maxN := row[3].(float64)
 	if count != 500 || sum != 500*501/2 || minN != 1 || maxN != 500 {
 		t.Fatalf("post-INSERT state: count=%v sum=%v min=%v max=%v; want 500 / %d / 1 / 500", count, sum, minN, maxN,
 			500*501/2)
@@ -529,7 +529,7 @@ func TestMCP_MultiStmt_Undo_BulkInsert500_RestoresPriorState(t *testing.T) {
 		"bdb_id": bdbID,
 		"sql":    "SELECT COUNT(*) FROM bulk",
 	})
-	postCount := parseToolJSON(t, q)["rows"].([]any)[0].([]any)[0].(map[string]any)["value"].(float64)
+	postCount := parseToolJSON(t, q)["rows"].([]any)[0].([]any)[0].(float64)
 	if postCount != 0 {
 		t.Errorf("rows after undo of 500-row bulk INSERT = %v, want 0", postCount)
 	}
@@ -573,13 +573,13 @@ func TestMCP_MultiStmt_Undo_HeterogeneousBatch_Works(t *testing.T) {
 			"(SELECT name FROM b WHERE id=1)",
 	})
 	preRow := parseToolJSON(t, preQ)["rows"].([]any)[0].([]any)
-	if v := preRow[0].(map[string]any)["value"]; v != "updated" {
+	if v := preRow[0]; v != "updated" {
 		t.Fatalf("pre-undo a.id=1 name = %v, want 'updated'", v)
 	}
-	if v := preRow[1].(map[string]any)["value"]; v != "inserted-a" {
+	if v := preRow[1]; v != "inserted-a" {
 		t.Fatalf("pre-undo a.id=2 name = %v, want 'inserted-a'", v)
 	}
-	if v := preRow[2].(map[string]any)["value"]; v != "inserted-b" {
+	if v := preRow[2]; v != "inserted-b" {
 		t.Fatalf("pre-undo b.id=1 name = %v, want 'inserted-b'", v)
 	}
 
@@ -594,9 +594,9 @@ func TestMCP_MultiStmt_Undo_HeterogeneousBatch_Works(t *testing.T) {
 			"FROM b)",
 	})
 	row := parseToolJSON(t, q)["rows"].([]any)[0].([]any)
-	originalName := row[0].(map[string]any)["value"]
-	aTwoCount := row[1].(map[string]any)["value"].(float64)
-	bCount := row[2].(map[string]any)["value"].(float64)
+	originalName := row[0]
+	aTwoCount := row[1].(float64)
+	bCount := row[2].(float64)
 	if originalName != "original" {
 		t.Errorf("a.id=1 name after undo = %v, want 'original'", originalName)
 	}

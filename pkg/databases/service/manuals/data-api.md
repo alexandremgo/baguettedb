@@ -81,7 +81,7 @@ null when it has none.
 - An action answers `{"affected_row_count": 1, "last_insert_row_id": 7}`, the rowid present when it inserted.
 
 Values come as plain JSON: text a string, a number a number, a blob a base64 string, an empty value `null`.
-JavaScript loses precision on integers beyond 2^53.
+Infinity, which JSON has no number for, comes as `"Infinity"` or `"-Infinity"`. JavaScript loses precision on integers beyond 2^53.
 
 ## Errors
 

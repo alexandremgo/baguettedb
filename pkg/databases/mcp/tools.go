@@ -55,8 +55,9 @@ func registerTools(
 			mcplib.WithDescription(
 				"Executes a single read-only SELECT statement. "+
 					"Multi-statement input is not supported. Results are capped: a larger result is refused with the "+
-					"limit named in the error, so add a LIMIT or aggregate for big tables. The full JSON1 function "+
-					"set, JSONB, and FTS5 are built in — engine capabilities, rules and your limits in "+
+					"limit named in the error, so add a LIMIT or aggregate for big tables. "+rowsShape+
+					" The full JSON1 function set, JSONB, and FTS5 are built in — engine capabilities, rules and "+
+					"your limits in "+
 					mcputil.ToolGetDocs+"(topic: 'sql'). "+sqlParamsAdvice),
 			mcplib.WithString("bdb_id", mcplib.Required(), mcplib.Description("Bdb ID")),
 			mcplib.WithString("sql", mcplib.Required(), mcplib.Description("Single SELECT statement to execute")),
@@ -71,7 +72,8 @@ func registerTools(
 			mcplib.WithDescription(
 				"Writes data: executes one or more DML statements (INSERT, UPDATE, DELETE) atomically. Multiple "+
 					"statements separated by ';' run in a single transaction; if any fails the whole request is "+
-					"rolled back. All statements share one batch_id and produce a single undo entry. The answer's "+
+					"rolled back. All statements share one batch_id and produce a single undo entry. "+rowsShape+
+					" The answer's "+
 					"affected_rows give each changed row's old and new values: for an update, of the columns that "+
 					"changed only. A text of several lines that an update changed comes as an object {truncated, "+
 					"length} that carries, on the new value, a diff of the changed lines in unified format. Any "+
@@ -652,6 +654,10 @@ func parseUserID(ctx context.Context) (uuid.UUID, error) {
 
 	return userID, nil
 }
+
+// rowsShape is the sentence of a tool description on the shape of the rows in its answer.
+const rowsShape = "Answers {columns, types, rows}: the column names, their declared types (empty for a computed " +
+	"column), and each row as a list of values in the order of columns."
 
 // sqlParamsAdvice is the sentence of a tool description on giving values apart from the SQL.
 const sqlParamsAdvice = "To keep a value out of the SQL text, write a named placeholder (:name) and give its value " +

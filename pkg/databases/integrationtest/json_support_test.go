@@ -28,8 +28,7 @@ func queryCell(t *testing.T, c *mcpclient.Client, bdbID, sql string) any {
 	if len(cells) != 1 {
 		t.Fatalf("execute_query %q: expected 1 column, got %d", sql, len(cells))
 	}
-	cell, _ := cells[0].(map[string]any)
-	return cell["value"]
+	return cells[0]
 }
 
 // TestMCP_JSON_Capabilities locks in the JSON1/JSONB surface the sql docs topic promises, so an

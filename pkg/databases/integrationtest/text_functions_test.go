@@ -52,7 +52,7 @@ func noteBody(t *testing.T, c *mcpclient.Client, bdbID string, id int) string {
 	if len(rows) != 1 {
 		t.Fatalf("read note %d: %d rows, want 1", id, len(rows))
 	}
-	body, _ := rows[0].([]any)[0].(map[string]any)["value"].(string)
+	body, _ := rows[0].([]any)[0].(string)
 	return body
 }
 
