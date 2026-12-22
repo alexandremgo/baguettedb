@@ -3,6 +3,7 @@ package domain
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"reflect"
 	"strconv"
 )
@@ -27,7 +28,7 @@ func ValuesEqual(live, recorded any) bool {
 				return nInt == l
 			}
 
-			nFloat, err := n.Float64()
+			nFloat, err := RecordedFloat(n)
 			if err == nil {
 				return nFloat == float64(l)
 			}
@@ -42,7 +43,7 @@ func ValuesEqual(live, recorded any) bool {
 
 	case float64:
 		if n, ok := recorded.(json.Number); ok {
-			nFloat, err := n.Float64()
+			nFloat, err := RecordedFloat(n)
 			if err == nil {
 				return real15(nFloat) == real15(l)
 			}
@@ -66,6 +67,16 @@ func ValuesEqual(live, recorded any) bool {
 	default:
 		return false
 	}
+}
+
+// RecordedFloat returns n, a number recorded in the change log, as a float64. The change log records infinity as a
+// number too large for a float64, 9.0e+999: it is returned as infinity, not as an error.
+func RecordedFloat(n json.Number) (float64, error) {
+	f, err := n.Float64()
+	if errors.Is(err, strconv.ErrRange) {
+		return f, nil
+	}
+	return f, err
 }
 
 // real15 formats f with 15 significant digits, the precision SQLite uses when rendering a REAL into JSON.

@@ -718,6 +718,7 @@ func TestConflictValue(t *testing.T) {
 		{json.Number("7.0"), "7"},
 		{json.Number("7.5"), "7.5"},
 		{json.Number("9007199254740993"), "9007199254740993"},
+		{json.Number("9.0e+999"), "+Inf"},
 		{int64(8), "8"},
 		{8.0, "8"},
 		{[]byte{1, 2}, "<blob, 2 bytes>"},

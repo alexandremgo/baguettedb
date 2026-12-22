@@ -288,7 +288,7 @@ func conflictValue(v any) string {
 		if n, err := v.Int64(); err == nil {
 			return strconv.FormatInt(n, 10)
 		}
-		if f, err := v.Float64(); err == nil {
+		if f, err := domain.RecordedFloat(v); err == nil {
 			return strconv.FormatFloat(f, 'g', -1, 64)
 		}
 		return v.String()
