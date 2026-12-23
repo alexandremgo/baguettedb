@@ -103,8 +103,8 @@ The MCP tools send the column names once, then each row as a list of values in t
 {"columns": ["name", "price"], "types": ["TEXT", "REAL"], "rows": [["Baguette", 1.2], ["Rye", null]]}
 ```
 
-- `types` holds each column's declared type. It is empty for a computed column: select `typeof(expression)` to know
-  the type of its value.
+- `types` holds each column's declared type. It is empty when there is none, as for a computed column or a column
+  created without a type: select `typeof(expression)` to know the type of the value.
 - Text comes as a string, a number as a number, NULL as `null`, and a BLOB as a base64 string.
 - JSON has no number for infinity: it comes as `"Infinity"` or `"-Infinity"`. To write it, put `9e999` or `-9e999` in
   the SQL, since `'Infinity'` is stored as text.

@@ -656,8 +656,8 @@ func parseUserID(ctx context.Context) (uuid.UUID, error) {
 }
 
 // rowsShape is the sentence of a tool description on the shape of the rows in its answer.
-const rowsShape = "Answers {columns, types, rows}: the column names, their declared types (empty for a computed " +
-	"column), and each row as a list of values in the order of columns."
+const rowsShape = "Answers {columns, types, rows}: the column names, their declared types (empty when there " +
+	"is none, as for a computed column), and each row as a list of values in the order of columns."
 
 // sqlParamsAdvice is the sentence of a tool description on giving values apart from the SQL.
 const sqlParamsAdvice = "To keep a value out of the SQL text, write a named placeholder (:name) and give its value " +

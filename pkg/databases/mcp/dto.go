@@ -16,7 +16,7 @@ import (
 // Columns. The names are sent once and the values are plain JSON, which keeps the answer small.
 type queryResult struct {
 	Columns []string `json:"columns"`
-	// Types holds the declared type of each column. It is empty for a computed column.
+	// Types holds the declared type of each column. It is empty when there is none, as for a computed column.
 	Types                 []string      `json:"types"`
 	Rows                  [][]any       `json:"rows"`
 	AffectedRowCount      int64         `json:"affected_row_count"`
