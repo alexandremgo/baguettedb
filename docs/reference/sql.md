@@ -95,6 +95,22 @@ one `--param name=value` per value there.
 - The right-hand side of `MATCH` stays an FTS5 query even when it comes as a value: wrap a person's words in
   `fts_all_words(:query)`.
 
+## Rows in an answer
+
+The MCP tools send the column names once, then each row as a list of values in the same order:
+
+```json
+{"columns": ["name", "price"], "types": ["TEXT", "REAL"], "rows": [["Baguette", 1.2], ["Rye", null]]}
+```
+
+- `types` holds each column's declared type. It is empty when there is none, as for a computed column or a column
+  created without a type: select `typeof(expression)` to know the type of the value.
+- Text comes as a string, a number as a number, NULL as `null`, and a BLOB as a base64 string.
+- JSON has no number for infinity: it comes as `"Infinity"` or `"-Infinity"`. To write it, put `9e999` or `-9e999` in
+  the SQL, since `'Infinity'` is stored as text.
+
+On the command line, `--json` prints each row as an object keyed by column, with the same values.
+
 ## Dates and times
 
 SQLite stores a date as text, and its own functions write UTC with nothing in the text saying so: `CURRENT_TIMESTAMP`

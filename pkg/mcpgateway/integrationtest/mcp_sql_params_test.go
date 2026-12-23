@@ -45,7 +45,7 @@ func TestMCP_SQLParams_TextArrivesAsGiven(t *testing.T) {
 	if len(rows) != 1 {
 		t.Fatalf("read by the same text = %d rows, want 1", len(rows))
 	}
-	if got := rows[0].([]any)[0].(map[string]any)["value"]; got != note {
+	if got := rows[0].([]any)[0]; got != note {
 		t.Errorf("stored note = %q, want %q", got, note)
 	}
 

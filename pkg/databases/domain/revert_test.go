@@ -2,6 +2,7 @@ package domain
 
 import (
 	"encoding/json"
+	"math"
 	"strings"
 	"testing"
 )
@@ -289,7 +290,7 @@ func TestGenerateRevertSQL_NullValue(t *testing.T) {
 }
 
 // TestToTypedValue_JSONNumber pins that a json.Number keeps its storage class on the way back into SQLite: an
-// integral literal becomes INTEGER even beyond 2^53, a real-typed literal stays REAL even when integral.
+// integral literal becomes INTEGER even beyond 2^53, a real-typed literal stays REAL even when integral or infinite.
 func TestToTypedValue_JSONNumber(t *testing.T) {
 	tests := []struct {
 		name string
@@ -299,6 +300,7 @@ func TestToTypedValue_JSONNumber(t *testing.T) {
 		{"integral literal stays integer beyond 2^53", json.Number("9007199254740993"), IntegerValue(9007199254740993)},
 		{"real literal stays real even when integral", json.Number("1.0"), RealValue(1.0)},
 		{"fractional literal", json.Number("2.5"), RealValue(2.5)},
+		{"infinity stays real", json.Number("9.0e+999"), RealValue(math.Inf(1))},
 		{"bool becomes integer", true, IntegerValue(1)},
 	}
 	for _, tt := range tests {

@@ -239,7 +239,7 @@ func toTypedValue(v any) TypedValue {
 		if n, err := val.Int64(); err == nil {
 			return IntegerValue(n)
 		}
-		if f, err := val.Float64(); err == nil {
+		if f, err := RecordedFloat(val); err == nil {
 			return RealValue(f)
 		}
 		return TextValue(val.String())

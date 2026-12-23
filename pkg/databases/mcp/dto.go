@@ -12,25 +12,18 @@ import (
 	"github.com/alexandremgo/baguettedb/pkg/databases/service"
 )
 
-// queryResult represents a query result in MCP tool responses.
+// queryResult represents a query result in MCP tool responses. A row is the list of its values, in the order of
+// Columns. The names are sent once and the values are plain JSON, which keeps the answer small.
 type queryResult struct {
-	Columns               []column      `json:"columns"`
-	Rows                  [][]value     `json:"rows"`
+	Columns []string `json:"columns"`
+	// Types holds the declared type of each column. It is empty when there is none, as for a computed column.
+	Types                 []string      `json:"types"`
+	Rows                  [][]any       `json:"rows"`
 	AffectedRowCount      int64         `json:"affected_row_count"`
 	LastInsertRowID       *int64        `json:"last_insert_row_id,omitempty"`
 	BatchID               string        `json:"batch_id,omitempty"`
 	AffectedRows          []affectedRow `json:"affected_rows,omitempty"`
 	AffectedRowsTruncated bool          `json:"affected_rows_truncated,omitempty"`
-}
-
-type column struct {
-	Name         string `json:"name"`
-	DeclaredType string `json:"decl_type"`
-}
-
-type value struct {
-	Type  string `json:"type"`
-	Value any    `json:"value"`
 }
 
 type affectedRow struct {
@@ -187,36 +180,20 @@ func withBlockersHint(hints []string, hint string) []string {
 	return append(slices.Clone(hints), hint)
 }
 
-func sqlTypeToString(t domain.SQLType) string {
-	switch t {
-	case domain.SQLNull:
-		return "null"
-	case domain.SQLInteger:
-		return "integer"
-	case domain.SQLReal:
-		return "float"
-	case domain.SQLText:
-		return "text"
-	case domain.SQLBlob:
-		return "blob"
-	default:
-		return "text"
-	}
-}
-
 // toQueryResult converts a query or write outcome to its MCP DTO. The affected rows are trimmed as trimAffectedValues
 // describes, cutting text values longer than maxValueChars characters.
 func toQueryResult(qr *domain.QueryResult, maxValueChars int) queryResult {
-	columns := make([]column, len(qr.Columns))
+	columns := make([]string, len(qr.Columns))
+	types := make([]string, len(qr.Columns))
 	for i, c := range qr.Columns {
-		columns[i] = column{Name: c.Name, DeclaredType: c.DeclaredType}
+		columns[i], types[i] = c.Name, c.DeclaredType
 	}
 
-	rows := make([][]value, len(qr.Rows))
+	rows := make([][]any, len(qr.Rows))
 	for i, row := range qr.Rows {
-		vals := make([]value, len(row))
+		vals := make([]any, len(row))
 		for j, v := range row {
-			vals[j] = value{Type: sqlTypeToString(v.Type), Value: v.Value}
+			vals[j] = appconv.JSONValue(v.Value)
 		}
 		rows[i] = vals
 	}
@@ -235,6 +212,7 @@ func toQueryResult(qr *domain.QueryResult, maxValueChars int) queryResult {
 
 	return queryResult{
 		Columns:               columns,
+		Types:                 types,
 		Rows:                  rows,
 		AffectedRowCount:      qr.AffectedRowCount,
 		LastInsertRowID:       qr.LastInsertRowID,
@@ -571,8 +549,8 @@ func toListChanges(r *domain.ListChangesResult, whole bool, maxValueChars int) l
 				ChangedAt:    e.ChangedAt,
 				TableName:    e.TableName,
 				RowID:        e.RowID,
-				OldValues:    e.OldValues,
-				NewValues:    e.NewValues,
+				OldValues:    appconv.JSONValues(e.OldValues),
+				NewValues:    appconv.JSONValues(e.NewValues),
 				ObjectType:   e.ObjectType,
 				ObjectName:   e.ObjectName,
 				DDLSubtype:   e.DDLSubtype,

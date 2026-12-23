@@ -1,6 +1,7 @@
 package dataapi
 
 import (
+	"github.com/alexandremgo/baguettedb/pkg/databases/appconv"
 	"github.com/alexandremgo/baguettedb/pkg/databases/domain"
 	"github.com/alexandremgo/baguettedb/pkg/databases/service"
 )
@@ -50,7 +51,8 @@ type runRequest struct {
 }
 
 // viewResponse is a view's run: its rows, each an object of its column values, and the cursor of the next page for a
-// paginated view. A row keeps one value per column name, the last when a name repeats; a blob is a base64 string.
+// paginated view. A row keeps one value per column name, the last when a name repeats. A blob is a base64 string, and
+// an infinite number is the text "Infinity" or "-Infinity".
 type viewResponse struct {
 	Rows       []map[string]any    `json:"rows"`
 	Pagination *paginationResponse `json:"pagination,omitempty"`
@@ -115,7 +117,7 @@ func toViewResponse(rr *service.FormulaRunResult) viewResponse {
 	for i, values := range rr.Result.Rows {
 		row := make(map[string]any, len(values))
 		for j, v := range values {
-			row[rr.Result.Columns[j].Name] = v.Value
+			row[rr.Result.Columns[j].Name] = appconv.JSONValue(v.Value)
 		}
 		resp.Rows[i] = row
 	}

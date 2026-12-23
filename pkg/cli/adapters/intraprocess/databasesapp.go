@@ -183,7 +183,8 @@ func executeError(err error) error {
 }
 
 // toQueryResult converts the databases app's result of a statement, undo, redo or revert. The values of the rows that
-// it changed are reduced to what changed, as reduceChangeValues describes.
+// it changed are reduced to what changed, as reduceChangeValues describes. An infinite number is the text "Infinity" or
+// "-Infinity", since JSON has no number for it.
 func toQueryResult(r *dbdomain.QueryResult) domain.QueryResult {
 	result := domain.QueryResult{
 		Columns:               make([]domain.Column, len(r.Columns)),
@@ -200,7 +201,7 @@ func toQueryResult(r *dbdomain.QueryResult) domain.QueryResult {
 	for i, row := range r.Rows {
 		values := make([]any, len(row))
 		for j, v := range row {
-			values[j] = v.Value
+			values[j] = appconv.JSONValue(v.Value)
 		}
 		result.Rows[i] = values
 	}
@@ -208,7 +209,7 @@ func toQueryResult(r *dbdomain.QueryResult) domain.QueryResult {
 		oldValues, newValues := reduceChangeValues(ar.Operation, ar.OldValues, ar.NewValues)
 		result.AffectedRows[i] = domain.AffectedRow{
 			TableName: ar.TableName, RowID: ar.RowID, Operation: ar.Operation,
-			OldValues: oldValues, NewValues: newValues,
+			OldValues: appconv.JSONValues(oldValues), NewValues: appconv.JSONValues(newValues),
 		}
 	}
 	return result
@@ -259,7 +260,7 @@ func (a *DatabasesApp) ListChanges(
 				oldValues, newValues = reduceChangeValues(e.Operation, e.OldValues, e.NewValues)
 			}
 			entry := domain.ChangeEntry{ID: e.ID, Operation: e.Operation, Table: e.TableName, RowID: e.RowID,
-				OldValues: oldValues, NewValues: newValues}
+				OldValues: appconv.JSONValues(oldValues), NewValues: appconv.JSONValues(newValues)}
 			if e.Kind == dbdomain.ChangeKindDDL {
 				entry.Table, entry.ObjectType, entry.Statement = e.ObjectName, e.ObjectType, e.DDLStatement
 			}

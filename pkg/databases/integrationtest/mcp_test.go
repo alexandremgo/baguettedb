@@ -446,7 +446,7 @@ func TestMCP_FTS5_NotesPattern_EndToEnd(t *testing.T) {
 	if len(rows) != 1 {
 		t.Fatalf("expected 1 MATCH row, got %d", len(rows))
 	}
-	title, _ := rows[0].([]any)[0].(map[string]any)["value"].(string)
+	title, _ := rows[0].([]any)[0].(string)
 	if title != "Sourdough" {
 		t.Errorf("matched row title = %q, want %q", title, "Sourdough")
 	}
@@ -563,7 +563,7 @@ func matchCount(t *testing.T, result *mcp.CallToolResult) int {
 	if len(rows) == 0 {
 		t.Fatal("expected at least 1 row")
 	}
-	v := rows[0].([]any)[0].(map[string]any)["value"]
+	v := rows[0].([]any)[0]
 	switch n := v.(type) {
 	case float64:
 		return int(n)
@@ -657,10 +657,8 @@ func TestMCP_ExecuteQuery_Select(t *testing.T) {
 	if len(columns) != 2 {
 		t.Fatalf("expected 2 columns, got %d", len(columns))
 	}
-	col0 := columns[0].(map[string]any)
-	col1 := columns[1].(map[string]any)
-	if col0["name"] != "id" || col1["name"] != "name" {
-		t.Errorf("columns = [%v, %v], want [id, name]", col0["name"], col1["name"])
+	if columns[0] != "id" || columns[1] != "name" {
+		t.Errorf("columns = %v, want [id name]", columns)
 	}
 
 	// Verifies rows.
@@ -671,9 +669,8 @@ func TestMCP_ExecuteQuery_Select(t *testing.T) {
 
 	row0 := rows[0].([]any)
 	row1 := rows[1].([]any)
-	// Values are domain.Value structs serialized as {Type, Value}.
-	val0Name := row0[1].(map[string]any)["value"]
-	val1Name := row1[1].(map[string]any)["value"]
+	val0Name := row0[1]
+	val1Name := row1[1]
 	if val0Name != "Paris" {
 		t.Errorf("row0 name = %v, want Paris", val0Name)
 	}
@@ -1162,7 +1159,7 @@ func TestMCP_UndoLastChange(t *testing.T) {
 	})
 	countData := parseToolJSON(t, countResult)
 	countRows := countData["rows"].([]any)
-	countVal := countRows[0].([]any)[0].(map[string]any)["value"].(float64)
+	countVal := countRows[0].([]any)[0].(float64)
 	if countVal != 0 {
 		t.Errorf("expected 0 rows after undo, got %v", countVal)
 	}
@@ -1221,7 +1218,7 @@ func TestMCP_UndoLastChange_InsertRefusedAfterForeignUpdate(t *testing.T) {
 		"bdb_id": bdbID, "sql": "SELECT name FROM items WHERE id = 1",
 	})
 	rows := parseToolJSON(t, countResult)["rows"].([]any)
-	if name := rows[0].([]any)[0].(map[string]any)["value"]; name != "cheese" {
+	if name := rows[0].([]any)[0]; name != "cheese" {
 		t.Errorf("name = %v, want cheese (a refused undo must leave Bob's edit in place)", name)
 	}
 }
@@ -1365,7 +1362,7 @@ func TestMCP_RedoLastChange(t *testing.T) {
 		"sql":    "SELECT COUNT(*) FROM items",
 	})
 	countData := parseToolJSON(t, countResult)
-	countVal := countData["rows"].([]any)[0].([]any)[0].(map[string]any)["value"].(float64)
+	countVal := countData["rows"].([]any)[0].([]any)[0].(float64)
 	if countVal != 1 {
 		t.Errorf("expected 1 row after redo, got %v", countVal)
 	}
@@ -1414,7 +1411,7 @@ func TestMCP_RevertChange_Insert(t *testing.T) {
 	clData := parseToolJSON(t, clResult)
 	clRows := clData["rows"].([]any)
 	// JSON round-trip converts int64 to float64.
-	mutationLogIDFloat := clRows[0].([]any)[0].(map[string]any)["value"].(float64)
+	mutationLogIDFloat := clRows[0].([]any)[0].(float64)
 	mutationLogID := strconv.FormatInt(int64(mutationLogIDFloat), 10)
 
 	// Reverts via MCP tool.
@@ -1433,7 +1430,7 @@ func TestMCP_RevertChange_Insert(t *testing.T) {
 	})
 	countData := parseToolJSON(t, countResult)
 	countRows := countData["rows"].([]any)
-	count := countRows[0].([]any)[0].(map[string]any)["value"].(float64)
+	count := countRows[0].([]any)[0].(float64)
 	if count != 0 {
 		t.Errorf("expected 0 rows after revert, got %v", count)
 	}
@@ -1493,7 +1490,7 @@ func TestMCP_RevertChange_ByBatchID(t *testing.T) {
 		"sql":    "SELECT COUNT(*) FROM items",
 	})
 	countData := parseToolJSON(t, countResult)
-	countVal := countData["rows"].([]any)[0].([]any)[0].(map[string]any)["value"].(float64)
+	countVal := countData["rows"].([]any)[0].([]any)[0].(float64)
 	if countVal != 0 {
 		t.Errorf("expected 0 rows after batch revert, got %v", countVal)
 	}
@@ -1580,7 +1577,7 @@ func rowCount(t *testing.T, c *mcpclient.Client, bdbID, table string) int {
 	}
 	data := parseToolJSON(t, r)
 	rows := data["rows"].([]any)
-	v := rows[0].([]any)[0].(map[string]any)["value"].(float64)
+	v := rows[0].([]any)[0].(float64)
 	return int(v)
 }
 
@@ -1632,7 +1629,7 @@ func TestMCP_UndoLastChange_PerUser_Isolation(t *testing.T) {
 	if len(rows) != 1 {
 		t.Fatalf("expected 1 row, got %d", len(rows))
 	}
-	name := rows[0].([]any)[0].(map[string]any)["value"].(string)
+	name := rows[0].([]any)[0].(string)
 	if name != "alice-row" {
 		t.Errorf("remaining row = %q, want alice-row", name)
 	}
@@ -2080,7 +2077,7 @@ func TestMCP_StackOrphanPrune_AfterRetention(t *testing.T) {
 	if rCount.IsError {
 		t.Fatalf("count undo stack entries: %v", rCount.Content)
 	}
-	got := int(parseToolJSON(t, rCount)["rows"].([]any)[0].([]any)[0].(map[string]any)["value"].(float64))
+	got := int(parseToolJSON(t, rCount)["rows"].([]any)[0].([]any)[0].(float64))
 	if got != 0 {
 		t.Errorf("orphan _undo_stack entries for batch %s: got %d, want 0 (should be pruned)", orphanBatchID, got)
 	}

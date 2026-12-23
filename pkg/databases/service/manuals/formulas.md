@@ -4,7 +4,8 @@ A formula is saved SQL with parameters, kept in a bdb under a name: members run 
 Its kind is derived from the SQL: a single SELECT is a **view** (read), run with `{{.ToolRunViewFormula}}`; one or more
 INSERT/UPDATE/DELETE statements separated by `;` are an **action** (write), run with `{{.ToolRunActionFormula}}`.
 No DDL, and reads and writes cannot mix. Running re-authorizes by statement class, so a formula grants no capability beyond what
-`{{.ToolExecuteQuery}}` / `{{.ToolExecuteData}}` already allow.
+`{{.ToolExecuteQuery}}` / `{{.ToolExecuteData}}` already allow. Over MCP, a run answers its rows in the same shape as
+those tools: `{"columns": [...], "types": [...], "rows": [[...]]}`.
 
 A formula's **verb** is derived across ALL its statements by precedence delete > insert > update (a lone
 SELECT is a view). Some display slots are pinned to a single verb (see Slots), so e.g. an add action that

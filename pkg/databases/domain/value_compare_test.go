@@ -2,6 +2,7 @@ package domain
 
 import (
 	"encoding/json"
+	"math"
 	"testing"
 )
 
@@ -22,6 +23,11 @@ func TestValuesEqual(t *testing.T) {
 		{"real at the change log's 15-digit precision", inexactThird(), json.Number("0.3"), true},
 		{"big integer exact", int64(9007199254740993), json.Number("9007199254740993"), true},
 		{"big integer off by one", int64(9007199254740993), json.Number("9007199254740992"), false},
+		{"infinity", math.Inf(1), json.Number("9.0e+999"), true},
+		{"negative infinity", math.Inf(-1), json.Number("-9.0e+999"), true},
+		{"infinity vs negative infinity", math.Inf(1), json.Number("-9.0e+999"), false},
+		{"real vs infinity", 1.5, json.Number("9.0e+999"), false},
+		{"integer vs infinity", int64(1), json.Number("9.0e+999"), false},
 		{"integer 1 vs bool true", int64(1), true, true},
 		{"integer 0 vs bool false", int64(0), false, true},
 		{"integer 1 vs bool false", int64(1), false, false},

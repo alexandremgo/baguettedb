@@ -1,6 +1,9 @@
 package mcp
 
-import "github.com/alexandremgo/baguettedb/pkg/databases/domain"
+import (
+	"github.com/alexandremgo/baguettedb/pkg/databases/appconv"
+	"github.com/alexandremgo/baguettedb/pkg/databases/domain"
+)
 
 // defaultAffectedValueMaxChars is the longest text value, in characters, an affected row carries whole when the
 // server's options leave the limit unset.
@@ -31,6 +34,8 @@ type cutValue struct {
 //   - a text of several lines that an update changed is a cutValue with its length, and on the new value its diff;
 //   - any other text longer than maxChars characters is a cutValue with its length and an excerpt.
 //
+// An infinite number is the text "Infinity" or "-Infinity".
+//
 // It does not modify oldValues and newValues. A side that has no value left is nil.
 func trimAffectedValues(operation string, oldValues, newValues map[string]any, maxChars int) (
 	trimmedOld, trimmedNew map[string]any,
@@ -43,7 +48,7 @@ func trimAffectedValues(operation string, oldValues, newValues map[string]any, m
 			trimmedNew[column] = cut
 		}
 	}
-	return trimmedOld, trimmedNew
+	return appconv.JSONValues(trimmedOld), appconv.JSONValues(trimmedNew)
 }
 
 // toCutValues converts each domain.TextCut found in values to a cutValue. It modifies values and returns it.

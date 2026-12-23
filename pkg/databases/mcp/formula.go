@@ -147,8 +147,9 @@ func registerFormulaTools(
 		mcplib.NewTool(mcputil.ToolRunViewFormula,
 			mcputil.ReadTool("Run a view formula"),
 			mcplib.WithDescription("Runs a view formula by name or UUID and returns its rows. It never changes "+
-				"data: an action is refused, run it with "+mcputil.ToolRunActionFormula+". Supply every declared "+
-				"parameter in `params` as name → value (an optional parameter may be omitted). When a "+
+				"data: an action is refused, run it with "+mcputil.ToolRunActionFormula+". "+rowsShape+
+				" Supply every declared parameter in `params` as name → value (an optional parameter may be "+
+				"omitted). When a "+
 				"`pagination` block reports has_more, run again with `cursor` set to its next_cursor. A row "+
 				"detail takes its row as `rowid`; multi-select lookup params take arrays — full passing rules in "+
 				mcputil.ToolGetDocs+"(topic: 'formulas'). Needs read permission."),
@@ -168,8 +169,9 @@ func registerFormulaTools(
 			mcputil.DestructiveTool("Run an action formula"),
 			mcplib.WithDescription("Runs an action formula by name or UUID: its statements run atomically as one "+
 				"write (one undo entry), and the answer gives the affected-row count. A view is refused, run it "+
-				"with "+mcputil.ToolRunViewFormula+". Supply every declared parameter in `params` as name → value (an "+
-				"optional parameter may be omitted). Selection params bind as `rowid` / `rowids` / "+
+				"with "+mcputil.ToolRunViewFormula+". "+rowsShape+
+				" Supply every declared parameter in `params` as name → value (an optional parameter may be "+
+				"omitted). Selection params bind as `rowid` / `rowids` / "+
 				"`parent_rowid`; group and multi-select lookup params take arrays — full passing rules in "+
 				mcputil.ToolGetDocs+"(topic: 'formulas'). Needs write permission."),
 			mcplib.WithString("bdb_id", mcplib.Required(), mcplib.Description("Bdb ID")),

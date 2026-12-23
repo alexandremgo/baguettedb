@@ -219,7 +219,7 @@ func TestMCP_UndoChangeAnyone_OwnerCanUndoOtherUsersChange(t *testing.T) {
 	data := parseToolJSON(t, q)
 	rows := data["rows"].([]any)
 	cells := rows[0].([]any)
-	count := cells[0].(map[string]any)["value"]
+	count := cells[0]
 	if count != float64(0) {
 		t.Errorf("expected 0 rows after undo_last_change_anyone, got %v", count)
 	}
@@ -282,7 +282,7 @@ func TestMCP_RedoChangeAnyone_RoundTrip(t *testing.T) {
 	if len(rows) != 1 {
 		t.Fatalf("expected 1 row after redo_last_change_anyone, got %d", len(rows))
 	}
-	name := rows[0].([]any)[0].(map[string]any)["value"]
+	name := rows[0].([]any)[0]
 	if name != "milk" {
 		t.Errorf("name = %v, want milk", name)
 	}
