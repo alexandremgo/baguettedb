@@ -6,7 +6,8 @@
 
 Each bdb is a SQLite database with a few rules of its own, on names, reserved tables, the change log and statement
 limits. Check the exact engine version with `SELECT sqlite_version()`; it is
-guaranteed to be at least 3.45, so the JSON1 function set, JSONB, and FTS5 are all built in.
+guaranteed to be at least 3.45, so the JSON1 function set, JSONB, and FTS5 are all built in, and so are the math
+functions.
 
 ## Identifier rules
 
@@ -68,6 +69,22 @@ as syntax. A word ending in a letter or a digit also matches the start of a long
 ending in punctuation is taken whole (`c++`). A text with no word in it matches no row. Like `text_patch`, it runs in
 queries and formulas, not from a view, a trigger or a schema expression. Write the FTS5 query yourself when you want
 its operators (`OR`, `NOT`, `NEAR`, a column filter).
+
+## Math functions
+
+SQLite's math functions are built in:
+
+- Rounding: `ceil`, `floor`, `trunc`, next to the usual `round` and `abs`, and `mod(x, y)`, which keeps decimals.
+- Powers and logarithms: `sqrt`, `pow(x, y)`, `exp`, `ln`, `log10`, `log2`, and `log(base, x)`. `log(x)` alone is base
+  10: write `ln(x)` for the natural logarithm.
+- Trigonometry, in radians: `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2(y, x)`, their hyperbolic forms, `pi()`,
+  and `radians(x)` / `degrees(x)` to convert.
+
+An input with no answer, such as `sqrt(-1)`, `ln(0)` or a text that is not a number, gives NULL, not an error. Dividing
+two integers drops the decimals before the function sees them: write `exp(-days / 7.0)`, not `exp(-days / 7)`.
+
+A view, a trigger, an index, a generated column or a CHECK constraint can call them. Such a bdb, once exported, needs a
+SQLite that has them too: many builds do, but not all.
 
 ## Values apart from the SQL
 
