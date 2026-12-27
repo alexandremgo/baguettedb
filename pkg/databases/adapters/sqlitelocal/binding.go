@@ -13,6 +13,7 @@ package sqlitelocal
 #cgo CFLAGS: -DSQLITE_EXTRA_SHUTDOWN=sqlcipher_extra_shutdown
 #cgo CFLAGS: -DSQLITE_TEMP_STORE=2 -DSQLITE_THREADSAFE=1
 #cgo CFLAGS: -DSQLITE_ENABLE_FTS5
+#cgo CFLAGS: -DSQLITE_ENABLE_MATH_FUNCTIONS
 #cgo CFLAGS: -I${SRCDIR}/csrc
 // SQLCipher's crypto comes from the system on macOS (CommonCrypto, in the Security framework every Mac has) and from
 // OpenSSL elsewhere, so a macOS binary needs no OpenSSL to start. Both providers implement the same algorithms: a file
@@ -21,7 +22,7 @@ package sqlitelocal
 #cgo darwin LDFLAGS: -framework Security -framework CoreFoundation
 #cgo !darwin CFLAGS: -DSQLCIPHER_CRYPTO_OPENSSL
 #cgo !darwin pkg-config: libcrypto
-// FTS5's BM25 ranking calls log() from libm; Linux requires explicit -lm at link time.
+// FTS5's BM25 ranking and the SQL math functions call libm; Linux requires explicit -lm at link time.
 // Harmless on macOS where libm is folded into libc.
 #cgo LDFLAGS: -lm
 
