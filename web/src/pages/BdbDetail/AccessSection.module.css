@@ -62,23 +62,6 @@
   color: var(--color-text-secondary);
 }
 
-.inviteLinkRow {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-}
-
-.inviteLinkInput {
-  flex: 1;
-  padding: var(--space-2);
-  font-size: var(--text-sm);
-  font-family: var(--font-mono);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  color: var(--color-text);
-}
-
 /* Invites table — overflow visible so TruncatedCell popovers are not clipped */
 
 .invitesTable {
