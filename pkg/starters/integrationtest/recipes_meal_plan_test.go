@@ -95,7 +95,7 @@ func TestRecipesTagsRoundTrip(t *testing.T) {
 		t.Errorf("tag_options = %v, want autumn, quick, soup", options.Rows)
 	}
 
-	filtered := runFormula(t, deps, userID, bdbID, "recipe-cards", map[string]any{"tag": "soup"})
+	filtered := runFormula(t, deps, userID, bdbID, "recipe-cards", map[string]any{"tag": []any{"soup"}})
 	if len(filtered.Result.Rows) != 1 || cell(t, filtered.Result, 0, "name") != "Pumpkin soup" {
 		t.Errorf("cards filtered by tag = %v, want the soup alone", filtered.Result.Rows)
 	}
@@ -113,6 +113,46 @@ func TestRecipesTagsRoundTrip(t *testing.T) {
 	stored = execSQL(t, deps, userID, bdbID, "SELECT tags FROM recipes WHERE id = 1", dbdomain.IntentQuery)
 	if tags := cell(t, stored, 0, "tags"); tags != `["soup"]` {
 		t.Errorf("tags after edit = %v, want autumn removed", tags)
+	}
+}
+
+// TestRecipeCardsFilterBySeveralTags checks that the recipe cards keep only the recipes with every picked tag, and all
+// of them, untagged ones included, when no tag is picked.
+func TestRecipeCardsFilterBySeveralTags(t *testing.T) {
+	deps, userID, bdbID := applyRecipesMealPlan(t)
+	for name, tags := range map[string][]any{
+		"Bouillon": {map[string]any{"tag": "soup"}},
+		"Minestrone": {
+			map[string]any{"tag": "soup"}, map[string]any{"tag": "vegan"}, map[string]any{"tag": "to-try"},
+		},
+		"Socca": {map[string]any{"tag": "vegan"}},
+		"Toast": nil,
+	} {
+		runFormula(t, deps, userID, bdbID, "add-recipe", map[string]any{"name": name, "tags": tags})
+	}
+
+	for _, tt := range []struct {
+		name   string
+		params map[string]any
+		want   []any
+	}{
+		{"no filter", nil, []any{"Bouillon", "Minestrone", "Socca", "Toast"}},
+		{"nothing picked", map[string]any{"tag": []any{}}, []any{"Bouillon", "Minestrone", "Socca", "Toast"}},
+		{"one tag", map[string]any{"tag": []any{"soup"}}, []any{"Bouillon", "Minestrone"}},
+		{"two tags", map[string]any{"tag": []any{"vegan", "soup"}}, []any{"Minestrone"}},
+		{"tags no recipe has together", map[string]any{"tag": []any{"soup", "quick"}}, nil},
+		{"tags and text", map[string]any{"tag": []any{"vegan"}, "search": "socca"}, []any{"Socca"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			result := runFormula(t, deps, userID, bdbID, "recipe-cards", tt.params).Result
+			var got []any
+			for i := range result.Rows {
+				got = append(got, cell(t, result, i, "name"))
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("cards = %v, want %v", got, tt.want)
+			}
+		})
 	}
 }
 

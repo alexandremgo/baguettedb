@@ -44,7 +44,7 @@ func TestNotesCaptureFindingFilesUnderResearch(t *testing.T) {
 		"sources":  "https://sqlite.org/wal.html",
 	})
 
-	research := runFormula(t, deps, userID, bdbID, "notes-feed", map[string]any{"tag": "research"})
+	research := runFormula(t, deps, userID, bdbID, "notes-feed", map[string]any{"tag": []any{"research"}})
 	if len(research.Result.Rows) != 1 {
 		t.Fatalf("research-tagged rows = %d, want only the finding", len(research.Result.Rows))
 	}
@@ -76,7 +76,7 @@ func TestNotesCaptureFindingWithoutSources(t *testing.T) {
 		"result":   "No.",
 	})
 
-	research := runFormula(t, deps, userID, bdbID, "notes-feed", map[string]any{"tag": "research"})
+	research := runFormula(t, deps, userID, bdbID, "notes-feed", map[string]any{"tag": []any{"research"}})
 	body, _ := cell(t, research.Result, 0, "body").(string)
 	if body != "No." {
 		t.Errorf("body = %q, want the bare answer without a Sources heading", body)
@@ -208,12 +208,21 @@ func TestNotesFeedFilters(t *testing.T) {
 		t.Errorf("query rows = %d, want both notes mentioning lockstep", len(hits.Result.Rows))
 	}
 	combined := runFormula(t, deps, userID, bdbID, "notes-feed",
-		map[string]any{"query": "lockstep", "tag": "research"})
+		map[string]any{"query": "lockstep", "tag": []any{"research"}})
 	if len(combined.Result.Rows) != 1 {
 		t.Fatalf("query+tag rows = %d, want only the finding", len(combined.Result.Rows))
 	}
 	if title := cell(t, combined.Result, 0, "title"); title != "How do FTS triggers stay in sync?" {
 		t.Errorf("combined filter title = %v, want the finding", title)
+	}
+
+	runFormula(t, deps, userID, bdbID, "edit-note", map[string]any{
+		"rowid": float64(plainID.(int64)), "body": "shopping for lockstep gears",
+		"tags": []any{map[string]any{"tag": "shopping"}, map[string]any{"tag": "research"}},
+	})
+	both := runFormula(t, deps, userID, bdbID, "notes-feed", map[string]any{"tag": []any{"research", "shopping"}})
+	if len(both.Result.Rows) != 1 || cell(t, both.Result, 0, "rowid") != plainID {
+		t.Errorf("rows with both tags = %v, want the only note that has them", both.Result.Rows)
 	}
 }
 
