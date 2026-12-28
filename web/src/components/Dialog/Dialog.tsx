@@ -1,6 +1,14 @@
 /** Modal dialog using the native <dialog> element. Closes on backdrop click or Escape. */
 
-import { type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useRef } from "react";
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+  type Ref,
+  useEffect,
+  useRef,
+} from "react";
 import { openDialogCount, registerOpenDialog } from "./openDialogs";
 import { setSidePanelWidth, toggleSidePanelWidth, useSidePanelWidth } from "./sidePanelWidth";
 import { useFitAboveKeyboard } from "./useFitAboveKeyboard";
@@ -80,6 +88,7 @@ export function Dialog({
     onClose();
   }
 
+  const resizeHandleRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
@@ -88,6 +97,9 @@ export function Dialog({
       // The dialogs already open are the ones this one opens over.
       dialog.dataset.depth = String(Math.min(openDialogCount(), MAX_DEPTH));
       dialog.showModal();
+      // The browser focuses the first thing that takes the focus, a side panel's resize handle. The panel takes it
+      // instead, so the handle lights up only for someone who tabs to it.
+      if (document.activeElement === resizeHandleRef.current) dialog.focus();
     } else if (!open && dialog.open) {
       dialog.close();
     }
@@ -102,6 +114,7 @@ export function Dialog({
   return (
     <dialog
       ref={dialogRef}
+      tabIndex={-1}
       className={[
         styles.dialog,
         fillHeight ? styles.fillHeight : "",
@@ -143,7 +156,7 @@ export function Dialog({
       }}
 
     >
-      {side && <ResizeHandle width={sideWidth} />}
+      {side && <ResizeHandle ref={resizeHandleRef} width={sideWidth} />}
       <div className={styles.content}>
         {title && (
           <div className={styles.header}>
@@ -167,12 +180,13 @@ export function Dialog({
 
 /** The left edge of a side panel, dragged to set its width. The arrow keys move it too, and a double click switches
  *  between the starting width and the widest. */
-function ResizeHandle({ width }: { width: number }) {
+function ResizeHandle({ ref, width }: { ref: Ref<HTMLDivElement>; width: number }) {
   // Where the drag started, and the width then: the pointer's travel to the left widens the panel by as much.
   const drag = useRef<{ x: number; width: number } | null>(null);
 
   return (
     <div
+      ref={ref}
       role="separator"
       aria-orientation="vertical"
       aria-label="Resize the panel"

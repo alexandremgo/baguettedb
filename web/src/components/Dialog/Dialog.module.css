@@ -15,6 +15,11 @@
   scrollbar-color: var(--color-border) transparent;
 }
 
+/* The dialog takes the focus when it opens, which needs no ring: it is what is in front. */
+.dialog:focus-visible {
+  box-shadow: var(--shadow-lg);
+}
+
 .dialog[open] {
   animation: dialogIn var(--duration-normal) ease-out;
 }
