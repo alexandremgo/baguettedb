@@ -112,3 +112,16 @@ func TestClient_WithRebuildTx_AcceptsAnOlderBrokenReference(t *testing.T) {
 	}
 	wantCount(t, c, "SELECT count(*) FROM loaves", 4)
 }
+
+// TestClient_WithRebuildTx_ResetsLegacyAlterTable checks that a rebuild that fails while legacy_alter_table is on
+// leaves it off on the connection, so later ALTER TABLE statements still check the views.
+func TestClient_WithRebuildTx_ResetsLegacyAlterTable(t *testing.T) {
+	c, run := newLinkedTables(t)
+	run("CREATE VIEW names AS SELECT name FROM bakeries")
+	if err := rebuild(c, "PRAGMA legacy_alter_table = ON", "not a statement"); err == nil {
+		t.Fatal("WithRebuildTx with a failing statement succeeded, want its error")
+	}
+	if _, err := c.Execute(context.Background(), "ns1", "ALTER TABLE bakeries DROP COLUMN name", nil); err == nil {
+		t.Error("dropping a column a view reads succeeded, want it refused after the failed rebuild")
+	}
+}

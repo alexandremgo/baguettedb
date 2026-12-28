@@ -288,8 +288,8 @@ func (e *ChangeLogEntry) RevertRebuildsTable() bool {
 //     the captured pre-DDL CREATE TABLE SQL, joining the post-drop table
 //     to a temp table of captured (rowid, value) pairs so the column is
 //     restored with the original constraints (NOT NULL, CHECK, UNIQUE,
-//     COLLATE, GENERATED). Dependent indexes / triggers / views replay
-//     after the rename.
+//     COLLATE, GENERATED). The snapshot's other dependent objects, the
+//     table's indexes and triggers, are created again after the rename.
 //
 //   - Truncated-snapshot fallback (snapshot.Truncated == true): the
 //     rebuild can't safely write NULL into a NOT NULL column for the rows
@@ -317,9 +317,16 @@ func revertDropColumn(entry *ChangeLogEntry, snapshot *ChangeSnapshot) (DDLUnit,
 //  4. INSERT INTO _revert_rebuild_<table> (cols...)
 //     SELECT t.col1, captured.value, t.col3 FROM t LEFT JOIN _captured_<col>
 //  5. DROP TABLE t
-//  6. ALTER TABLE _revert_rebuild_<table> RENAME TO t
-//  7. Replay dependent INDEX / VIEW / TRIGGER CREATE statements
+//  6. ALTER TABLE _revert_rebuild_<table> RENAME TO t, between a
+//     PRAGMA legacy_alter_table = ON and OFF
+//  7. Replay the INDEX / TRIGGER CREATE statements of the snapshot
 //  8. DROP TABLE _captured_<col>
+//
+// DROP TABLE deletes the table's indexes and triggers, but not the views
+// and the other tables' triggers that read it. At step 6 those read a
+// table that doesn't exist, and SQLite refuses a rename then, unless
+// legacy_alter_table is on. It stays on for the rename only, because it
+// also stops the other ALTER TABLE statements from checking the views.
 //
 // The captured CREATE TABLE body (everything after `CREATE TABLE <name>`)
 // is taken verbatim from DependentKindTable.SQL — at capture time the
@@ -387,8 +394,10 @@ func revertDropColumnRebuild(entry *ChangeLogEntry, snapshot *ChangeSnapshot) (D
 
 	stmts = append(stmts,
 		SQLStatement{SQL: "DROP TABLE " + QuoteIdentifier(table)},
+		SQLStatement{SQL: "PRAGMA legacy_alter_table = ON"},
 		SQLStatement{SQL: fmt.Sprintf("ALTER TABLE %s RENAME TO %s",
 			QuoteIdentifier(shadowTable), QuoteIdentifier(table))},
+		SQLStatement{SQL: "PRAGMA legacy_alter_table = OFF"},
 	)
 
 	for _, dep := range dependents {

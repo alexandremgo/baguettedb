@@ -352,6 +352,8 @@ func (c *Client) WithTx(
 // then leaves the rows that reference it as they are, where SQLite would otherwise delete the table's rows first and
 // apply their ON DELETE actions. SQLite ignores the setting inside a transaction, so it is changed around it.
 //
+// fn can turn legacy_alter_table on, to rename a table while views read one that doesn't exist. It is off again after.
+//
 // A row left referencing a missing one, that didn't already before fn, rolls the transaction back with
 // domain.ErrBrokenReference.
 func (c *Client) WithRebuildTx(
@@ -385,10 +387,10 @@ func (c *Client) WithRebuildTx(
 			}
 			return nil
 		})
-		if onErr := setForeignKeys(context.Background(), conn, true); onErr != nil {
-			c.logger.Warn().Err(onErr).
+		if resetErr := resetRebuildPragmas(context.Background(), conn); resetErr != nil {
+			c.logger.Warn().Err(resetErr).
 				Str("database_id", databaseID).
-				Msg("sqlitelocal: turning foreign keys back on failed")
+				Msg("sqlitelocal: restoring the connection after a rebuild failed")
 			unusable = true
 		}
 		return unusable, err
@@ -403,6 +405,17 @@ func setForeignKeys(ctx context.Context, conn *Conn, on bool) error {
 	}
 	return conn.WithInternal(func() error {
 		_, err := conn.Exec(ctx, pragma)
+		return err
+	})
+}
+
+// resetRebuildPragmas gives conn back the settings a rebuild changes. A rollback doesn't restore them.
+func resetRebuildPragmas(ctx context.Context, conn *Conn) error {
+	if err := setForeignKeys(ctx, conn, true); err != nil {
+		return err
+	}
+	return conn.WithInternal(func() error {
+		_, err := conn.Exec(ctx, "PRAGMA legacy_alter_table = OFF")
 		return err
 	})
 }

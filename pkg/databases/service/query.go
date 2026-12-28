@@ -1375,9 +1375,10 @@ func (s *QueryService) fetchChangeSnapshot(
 // applyReversalInTx applies the inverse of a batch inside the open reversal transaction and records it under
 // targetBatchID with origin, then closes the batch with stackStmts. Entries arrive newest first and are reversed run
 // by run of kind, so a DROP TABLE whose foreign-key actions deleted child rows comes back before the rows do. A DML
-// run runs its inverse SQL, which the tables' triggers record; a DDL run becomes one unit per entry and runs through
+// run runs its inverse SQL, which the tables' triggers record; each entry of a DDL run becomes a unit that runs through
 // the DDL pipeline, so the reversal is recorded exactly like user DDL: the inverse statement, its own pre-image
-// snapshot, and the shape a later reversal inverts in turn.
+// snapshot, and the shape a later reversal inverts in turn. A unit is built once the one before it ran, because it can
+// depend on the schema that one left.
 //
 // Entries whose reversal rebuilds a table are refused with errRebuildNeedsForeignKeysOff, before any write, when tx
 // enforces foreign keys.
@@ -1403,12 +1404,15 @@ func (s *QueryService) applyReversalInTx(
 			outcome.rows += len(run)
 			continue
 		}
-		units, err := s.reversalUnits(ctx, tx, databaseID, run)
-		if err != nil {
-			return outcome, err
-		}
-		if _, _, err := s.runDDLUnitsInTx(ctx, tx, databaseID, userID, units, targetBatchID, origin); err != nil {
-			return outcome, err
+		for _, entry := range run {
+			unit, err := s.reversalUnit(ctx, tx, databaseID, entry)
+			if err != nil {
+				return outcome, err
+			}
+			units := []domain.DDLUnit{unit}
+			if _, _, err := s.runDDLUnitsInTx(ctx, tx, databaseID, userID, units, targetBatchID, origin); err != nil {
+				return outcome, err
+			}
 		}
 	}
 	return outcome, closeChangeBatchInTx(ctx, tx, userID, targetBatchID, origin, stackStmts)
@@ -1443,39 +1447,46 @@ func explainExecError(err error) error {
 	return err
 }
 
-// reversalUnits builds the unit that reverses each DDL entry, in the order given, loading the pre-image snapshot for
-// the entries whose inverse needs one. A missing snapshot or an entry the generator rejects surfaces as a query
-// execution error: the batch is not reversible as recorded.
-func (s *QueryService) reversalUnits(
-	ctx context.Context, tx Tx, databaseID string, entries []*domain.ChangeLogEntry,
-) ([]domain.DDLUnit, error) {
-	units := make([]domain.DDLUnit, 0, len(entries))
-	for _, entry := range entries {
-		var snap *domain.ChangeSnapshot
-		if requiresSnapshotForRevert(entry) {
-			loaded, err := s.fetchChangeSnapshot(ctx, txQueryExecutor{tx}, databaseID, entry.ID)
-			if err != nil {
-				return nil, err
-			}
-			if loaded == nil {
-				s.dbSvc.logger.Warn().
-					Str("database_id", databaseID).
-					Int64("change_log_id", entry.ID).
-					Str("object_type", entry.ObjectType).
-					Str("object_name", entry.ObjectName).
-					Str("ddl_subtype", entry.DDLSubtype).
-					Msg("Cannot reverse destructive DDL: _change_snapshots row missing")
-				return nil, fmt.Errorf("%w: missing snapshot for change_log id %d", domain.ErrQueryExecution, entry.ID)
-			}
-			snap = loaded
-		}
-		unit, err := domain.GenerateRevertDDL(entry, snap)
+// reversalUnit builds the unit that reverses a DDL entry, loading the pre-image snapshot when its inverse needs one. A
+// missing snapshot or an entry the generator rejects surfaces as a query execution error: the batch is not reversible
+// as recorded.
+//
+// A rebuilt table gets back the indexes and triggers it has now, not those it had when the entry was logged: they can
+// have changed since.
+func (s *QueryService) reversalUnit(
+	ctx context.Context, tx Tx, databaseID string, entry *domain.ChangeLogEntry,
+) (domain.DDLUnit, error) {
+	var snap *domain.ChangeSnapshot
+	if requiresSnapshotForRevert(entry) {
+		loaded, err := s.fetchChangeSnapshot(ctx, txQueryExecutor{tx}, databaseID, entry.ID)
 		if err != nil {
-			return nil, fmt.Errorf("%w: %w", domain.ErrQueryExecution, err)
+			return domain.DDLUnit{}, err
 		}
-		units = append(units, unit)
+		if loaded == nil {
+			s.dbSvc.logger.Warn().
+				Str("database_id", databaseID).
+				Int64("change_log_id", entry.ID).
+				Str("object_type", entry.ObjectType).
+				Str("object_name", entry.ObjectName).
+				Str("ddl_subtype", entry.DDLSubtype).
+				Msg("Cannot reverse destructive DDL: _change_snapshots row missing")
+			return domain.DDLUnit{}, fmt.Errorf("%w: missing snapshot for change_log id %d",
+				domain.ErrQueryExecution, entry.ID)
+		}
+		snap = loaded
 	}
-	return units, nil
+	if entry.RevertRebuildsTable() {
+		dependents, err := readSchemaDependents(ctx, tx, entry.ObjectName)
+		if err != nil {
+			return domain.DDLUnit{}, fmt.Errorf("reading the indexes and triggers of %q: %w", entry.ObjectName, err)
+		}
+		snap.DependentObjects = append(snap.DependentObjects, dependents...)
+	}
+	unit, err := domain.GenerateRevertDDL(entry, snap)
+	if err != nil {
+		return domain.DDLUnit{}, fmt.Errorf("%w: %w", domain.ErrQueryExecution, err)
+	}
+	return unit, nil
 }
 
 // requiresSnapshotForRevert reports whether reverting the given entry
