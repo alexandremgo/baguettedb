@@ -4,22 +4,13 @@ import { type SubmitEvent, useState } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import { useAuth } from "../../auth";
+import { pageAfterSignIn } from "../../auth/returnPage";
 import { BaguetteLogo } from "../../components/BaguetteLogo";
 import { Button } from "../../components/Button";
 import { Input } from "../../components/Input";
 import { Skeleton } from "../../components/Skeleton";
 import { isTokenMode } from "../../config";
 import styles from "./SignIn.module.css";
-
-/**
- * Returns where a signed-in user goes from the sign-in page: the invite they opened before signing in, when the invite
- * page left its token for after the sign-in, or their bdbs. The invite page clears the token once it shows.
- */
-function afterSignIn(): string {
-  const inviteToken = sessionStorage.getItem("invite_token");
-  if (inviteToken) return `/invite/${inviteToken}`;
-  return "/bdbs";
-}
 
 /** Returns the message shown for a failed sign-in, in plain words when the server refused the email and password. */
 function signInError(err: unknown): string {
@@ -41,7 +32,7 @@ export function SignIn() {
     if (!email || !password) return;
     setError(null);
     setSubmitting(true);
-    // Once signed in, the page re-renders authenticated and redirects where afterSignIn says.
+    // Once signed in, the page re-renders authenticated and redirects where pageAfterSignIn says.
     try {
       await signInWithPassword(email, password);
     } catch (err) {
@@ -64,7 +55,7 @@ export function SignIn() {
   }
 
   if (isAuthenticated) {
-    return <Navigate to={afterSignIn()} replace />;
+    return <Navigate to={pageAfterSignIn()} replace />;
   }
 
   return (

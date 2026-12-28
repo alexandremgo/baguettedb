@@ -7,7 +7,7 @@
  * Mount this with `key={formula.id}` so switching formulas starts fresh.
  */
 
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { bdbCanWrite } from "../../api/bdbs";
 import { ApiError } from "../../api/client";
@@ -19,6 +19,7 @@ import { ChevronDown, ChevronRight, Columns3, Info, Rows3 } from "../icons";
 import { ExportFormulaDialog } from "../Export";
 import { Menu, type MenuItem } from "../Menu";
 import { Skeleton } from "../Skeleton";
+import { useToast } from "../Toast";
 import { QueryResultTable } from "../QueryResultTable";
 import { formulaTitle } from "./selectors";
 import { FormulaActionRunner } from "./FormulaActionRunner";
@@ -49,7 +50,9 @@ import {
   type ParamFieldValue,
 } from "./params";
 import { initialWindowOf, type DayWindow } from "../../utils/calendar";
+import { copyText } from "../../utils/clipboard";
 import { columnPresentation } from "../../utils/columnDisplay";
+import { viewLink } from "../../utils/rowLink";
 import styles from "./FormulaView.module.css";
 
 interface FormulaViewProps {
@@ -67,6 +70,10 @@ interface FormulaViewProps {
   inPanel?: boolean;
   /** Closes the panel the formula shows in: an action's bar then offers Cancel, or Close once it has run. */
   onClose?: () => void;
+  /** The rowid of the row whose details are open; null when none are. */
+  openRowId?: number | null;
+  /** Opens the details of a row, or closes them with null. */
+  onOpenRow?: (rowId: number | null) => void;
 }
 
 export function FormulaView({
@@ -77,6 +84,8 @@ export function FormulaView({
   annotation,
   inPanel = false,
   onClose,
+  openRowId = null,
+  onOpenRow,
 }: FormulaViewProps) {
   const compact = chrome === "compact";
   const promptParams = formula.params.filter(
@@ -123,8 +132,8 @@ export function FormulaView({
     initialWindowOf(formula.display?.window, new Date()),
   );
   const [selected, setSelected] = useState<Set<number>>(new Set());
-  // The clicked row's rowid while its detail modal is open; null when closed.
-  const [detailRowId, setDetailRowId] = useState<number | null>(null);
+  const detailRowId = detailView ? openRowId : null;
+  const setDetailRowId = (rowId: number | null) => onOpenRow?.(rowId);
   // The order a board or calendar reads its rows in, given as a row opens; the load order serves otherwise.
   const [detailOrder, setDetailOrder] = useState<number[] | null>(null);
   const openDetail = (rowId: number, order?: number[]) => {
@@ -205,8 +214,14 @@ export function FormulaView({
   const editAction = canWrite === true ? attached.find((f) => f.id === formula.display?.slots?.edit) : undefined;
   const detailIndex = rows.findIndex((row) => row[rowIdColumn]?.value === detailRowId);
   const detailRow = detailIndex === -1 ? undefined : rows[detailIndex];
-  // A row gone from a fresh load (deleted from its details, say) takes its details with it.
-  if (detailRowId !== null && !detailRow && query.isSuccess && !query.isFetching) setDetailRowId(null);
+  // A row gone from a fresh load (deleted from its details, say) takes its details with it. A row that was never among
+  // the loaded ones stays open: a link can open one from a later page, or from days a calendar doesn't show.
+  const loadedDetailRowId = useRef<number | null>(null);
+  const detailRowGone = detailRowId !== null && !detailRow && query.isSuccess && !query.isFetching;
+  useEffect(() => {
+    if (detailRow) loadedDetailRowId.current = detailRowId;
+    else if (detailRowGone && loadedDetailRowId.current === detailRowId) onOpenRow?.(null);
+  }, [detailRow, detailRowGone, detailRowId, onOpenRow]);
   const detailStep = (by: number) => {
     if (detailOrder && detailRowId !== null && detailOrder.includes(detailRowId)) {
       const next = detailOrder[detailOrder.indexOf(detailRowId) + by];
@@ -337,9 +352,19 @@ export function FormulaView({
         )}
       </button>
     ) : null;
+  const { toast } = useToast();
+  async function handleCopyLink() {
+    if (await copyText(viewLink(window.location.href, formula, null))) toast("Link copied", "success");
+    else toast("Couldn't copy the link", "error");
+  }
   // The caller's items join the full layout's menu only: the compact one keeps to the formula's own actions.
   const menuActions = [
-    ...(isView ? [{ label: "Export CSV", onSelect: () => setExportDialogOpen(true) }] : []),
+    ...(isView
+      ? [
+          { label: "Copy link", onSelect: () => void handleCopyLink() },
+          { label: "Export CSV", onSelect: () => setExportDialogOpen(true) },
+        ]
+      : []),
     ...(compact ? [] : menuItems),
   ];
   const actionsMenu =
@@ -605,24 +630,6 @@ export function FormulaView({
                 />
               )}
 
-              {detailView && (
-                <FormulaRowDetail
-                  bdbId={bdbId}
-                  formula={detailView}
-                  rowId={detailRowId}
-                  onClose={() => setDetailRowId(null)}
-                  canWrite={canWrite}
-                  edit={detailEdit}
-                  row={
-                    detailRow
-                      ? { view: formula, attached, columns, values: detailRow, loadedAt: query.dataUpdatedAt }
-                      : undefined
-                  }
-                  onPrev={detailStep(-1)}
-                  onNext={detailStep(1)}
-                />
-              )}
-
               {/* Compact chrome drops the counter as reading matter; it stays while more rows are
                   loadable, where it gives "Load more" its meaning. */}
               {(!compact || query.hasNextPage) && (
@@ -644,6 +651,26 @@ export function FormulaView({
                 </div>
               )}
             </div>
+          )}
+
+          {/* Outside the results: a linked row opens while they load, or when they can't. */}
+          {detailView && (
+            <FormulaRowDetail
+              bdbId={bdbId}
+              formula={detailView}
+              rowId={detailRowId}
+              onClose={() => setDetailRowId(null)}
+              canWrite={canWrite}
+              edit={detailEdit}
+              row={
+                detailRow
+                  ? { view: formula, attached, columns, values: detailRow, loadedAt: query.dataUpdatedAt }
+                  : undefined
+              }
+              onPrev={detailStep(-1)}
+              onNext={detailStep(1)}
+              link={detailRowId === null ? undefined : viewLink(window.location.href, formula, detailRowId)}
+            />
           )}
         </>
       )}

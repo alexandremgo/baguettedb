@@ -30,6 +30,10 @@ type Options struct {
 	// entries degrade to name+type and the response's `omitted` note says so. Zero or negative selects the
 	// default (20).
 	SchemaTableLimit int
+
+	// AppURL returns the address of the web app describe_bdb links views to, or an empty string while there is none.
+	// The server calls it for each answer, since a local web app can start or stop meanwhile. Nil gives no links.
+	AppURL func() string
 }
 
 // NewServer creates an MCP server with all bdbs tools registered.
@@ -44,6 +48,9 @@ func NewServer(
 	}
 	if opts.SchemaTableLimit <= 0 {
 		opts.SchemaTableLimit = defaultSchemaTableLimit
+	}
+	if opts.AppURL == nil {
+		opts.AppURL = func() string { return "" }
 	}
 
 	s := mcpserver.NewMCPServer(

@@ -10,6 +10,7 @@ import { Skeleton, SkeletonRows } from "../../components/Skeleton";
 import { ChevronLeft, History, UserPlus } from "../../components/icons";
 import { bdbCanWrite } from "../../api/bdbs";
 import { useBdb } from "../../hooks/useBdb";
+import { parseRowId } from "../../utils/rowLink";
 import { useFormulas } from "../../hooks/useFormulas";
 import { BdbTile } from "../../components/BdbTile";
 import { topLevelFormulas } from "../../components/Formula/selectors";
@@ -35,15 +36,16 @@ export function BdbDetail() {
   const { id } = useParams<{ id: string }>();
 
   // The URL holds what the page shows, so a link or a reload opens it again: ?section= one of the bdb's parts (the views
-  // when absent), ?view= the selected view, ?hidden=1 hidden formulas shown, and ?table= one table on the Tables part.
+  // when absent), ?view= the selected view, ?row= the row whose details are open in it, ?hidden=1 hidden formulas shown, and
+  // ?table= one table on the Tables part.
   const [searchParams, setSearchParams] = useSearchParams();
   const linkedTable = searchParams.get("table");
   const sectionParam = searchParams.get("section") as Section | null;
   const section: Section = linkedTable ? "tables" : sectionParam && SECTIONS.includes(sectionParam) ? sectionParam : "views";
   const showHidden = searchParams.get("hidden") === "1";
 
-  // Sets or clears URL parameters, keeping the others.
-  function updateParams(changes: Record<string, string | null>) {
+  // Sets or clears URL parameters, keeping the others. With replace, the browser's Back skips the change.
+  function updateParams(changes: Record<string, string | null>, replace = false) {
     setSearchParams((params) => {
       const next = new URLSearchParams(params);
       for (const [key, value] of Object.entries(changes)) {
@@ -51,11 +53,11 @@ export function BdbDetail() {
         else next.set(key, value);
       }
       return next;
-    });
+    }, { replace });
   }
 
   function openSection(next: Section) {
-    updateParams({ section: next === "views" ? null : next, table: null });
+    updateParams({ section: next === "views" ? null : next, table: null, row: null });
   }
 
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -226,7 +228,11 @@ export function BdbDetail() {
           <BdbViews
             bdbId={id}
             viewId={searchParams.get("view")}
-            onSelectView={(viewId) => updateParams({ view: viewId })}
+            onSelectView={(viewId) => updateParams({ view: viewId, row: null })}
+            openRowId={parseRowId(searchParams.get("row"))}
+            onOpenRow={(viewId, rowId) =>
+              updateParams({ view: viewId, row: rowId === null ? null : String(rowId) }, true)
+            }
             showHidden={showHidden}
           />
         )}

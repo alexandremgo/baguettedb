@@ -60,7 +60,8 @@ type Skill struct {
 
 // Formula is the lightweight orientation view of a formula: enough to list and route to it, without the SQL or
 // parameter schema. Kind is "view" or "action". Label is the optional human name rendered instead of Name, and
-// Hidden marks an assistant-only formula that member-facing listings omit.
+// Hidden marks an assistant-only formula that member-facing listings omit. AttachedToFormulaID is the view the formula
+// is attached to, empty for a top-level formula.
 type Formula struct {
 	ID          string `json:"id"`
 	Name        string `json:"name"`
@@ -68,4 +69,6 @@ type Formula struct {
 	Description string `json:"description"`
 	Kind        string `json:"kind"`
 	Hidden      bool   `json:"hidden,omitempty"`
+
+	AttachedToFormulaID string `json:"attached_to_formula_id,omitempty"`
 }

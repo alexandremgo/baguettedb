@@ -52,11 +52,19 @@ func setupMCPClientWithKeys(
 	t *testing.T, userID string, dbApp service.DatabasesApp, keys formulaKeysLister,
 ) (*mcpclient.Client, *service.BdbService) {
 	t.Helper()
+	return setupMCPClientWithOptions(t, userID, dbApp, keys, bdbsmcp.Options{})
+}
+
+// setupMCPClientWithOptions wires the bdbs MCP server as setupMCPClientWithKeys does, tuned by opts.
+func setupMCPClientWithOptions(
+	t *testing.T, userID string, dbApp service.DatabasesApp, keys formulaKeysLister, opts bdbsmcp.Options,
+) (*mcpclient.Client, *service.BdbService) {
+	t.Helper()
 
 	bdbSvc := newBdbService(&testAuthApp{}, quota.Fixed(quota.Limits{MaxBdbs: 100, MaxMembersPerBdb: 100}))
 
 	dbRef := &bdbsmcp.DatabasesAppRef{App: dbApp}
-	mcpSrv := bdbsmcp.NewServer(bdbSvc, dbRef, keys, bdbsmcp.Options{}, testLogger)
+	mcpSrv := bdbsmcp.NewServer(bdbSvc, dbRef, keys, opts, testLogger)
 
 	tv, err := authhttp.NewTokenValidator(context.Background(), testJWKS.JWKSURL(), testJWKS.Issuer(), "", testLogger)
 	if err != nil {

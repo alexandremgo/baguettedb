@@ -23,6 +23,9 @@ Before working in a bdb:
 4. Read bdb docs sql before writing SQL, a formula's included (bdb q, bdb sql data, bdb sql schema), and
    bdb docs formulas before writing a formula (bdb formulas create).
 
+While bdb serve runs, bdb bdbs describe also prints the link to each view in the web app: give it to the user when a
+page helps more than text. Add &row=<rowid> to open one row, by the rowid a view with a detail view returns.
+
 Every change to a bdb's tables and rows is logged: bdb changes <bdb> lists them, and bdb changes undo <bdb>
 reverts your last one. Formulas and skills are not in that log: bdb formulas delete removes a formula, and a skill
 is deleted in the web app (bdb serve). When the user wants to keep a workflow, a naming convention or a rule, offer

@@ -8,15 +8,16 @@
  * recursively: each drill level opens a panel in the same place, with a back button.
  */
 
-import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Column, Value } from "../../api/databases";
 import type { Formula } from "../../api/formulas";
 import { roleColumn, runFormula } from "../../api/formulas";
+import { copyText } from "../../utils/clipboard";
 import { columnPresentation } from "../../utils/columnDisplay";
 import { Button } from "../Button";
 import { Dialog } from "../Dialog";
-import { ChevronDown, ChevronLeft, ChevronUp } from "../icons";
+import { Check, ChevronDown, ChevronLeft, ChevronUp, Link2, X } from "../icons";
 import { QueryResultTable } from "../QueryResultTable";
 import { SkeletonRows } from "../Skeleton";
 import { useFormulas } from "../../hooks/useFormulas";
@@ -61,6 +62,8 @@ interface FormulaRowDetailProps {
   /** Open the row before or after this one in the view; null at either end. */
   onPrev?: (() => void) | null;
   onNext?: (() => void) | null;
+  /** The link that opens these details, offered as a copy button; unset for details with no link of their own. */
+  link?: string;
   /** Set for details opened from within other details: shows a back button that closes these. */
   onBack?: () => void;
 }
@@ -89,6 +92,7 @@ export function FormulaRowDetail({
   row,
   onPrev,
   onNext,
+  link,
   onBack,
 }: FormulaRowDetailProps) {
   // A calendar detail's visible days, bound to its window pair like a top-level calendar's.
@@ -313,30 +317,33 @@ export function FormulaRowDetail({
         )
       }
       headerEnd={
-        (onPrev !== undefined || onNext !== undefined) && (
-          <>
-            <button
-              type="button"
-              className={styles.headerButton}
-              aria-label="Previous row"
-              title="Previous row (↑)"
-              disabled={!onPrev}
-              onClick={() => onPrev?.()}
-            >
-              <ChevronUp size={18} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className={styles.headerButton}
-              aria-label="Next row"
-              title="Next row (↓)"
-              disabled={!onNext}
-              onClick={() => onNext?.()}
-            >
-              <ChevronDown size={18} aria-hidden="true" />
-            </button>
-          </>
-        )
+        <>
+          {link !== undefined && <CopyLinkButton key={link} link={link} />}
+          {(onPrev !== undefined || onNext !== undefined) && (
+            <>
+              <button
+                type="button"
+                className={styles.headerButton}
+                aria-label="Previous row"
+                title="Previous row (↑)"
+                disabled={!onPrev}
+                onClick={() => onPrev?.()}
+              >
+                <ChevronUp size={18} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className={styles.headerButton}
+                aria-label="Next row"
+                title="Next row (↓)"
+                disabled={!onNext}
+                onClick={() => onNext?.()}
+              >
+                <ChevronDown size={18} aria-hidden="true" />
+              </button>
+            </>
+          )}
+        </>
       }
     >
       {row && rowId !== null && canWrite !== null ? (
@@ -366,6 +373,31 @@ export function FormulaRowDetail({
         />
       )}
     </Dialog>
+  );
+}
+
+/** Copies link when clicked. The answer shows on the button itself: a toast would sit behind the panel. */
+function CopyLinkButton({ link }: { link: string }) {
+  const [copied, setCopied] = useState<boolean | null>(null);
+  const label = copied === null ? "Copy link" : copied ? "Link copied" : "Couldn't copy the link";
+  const Icon = copied === null ? Link2 : copied ? Check : X;
+
+  useEffect(() => {
+    if (copied === null) return;
+    const timer = setTimeout(() => setCopied(null), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
+  return (
+    <button
+      type="button"
+      className={styles.headerButton}
+      aria-label={label}
+      title={label}
+      onClick={() => void copyText(link).then(setCopied)}
+    >
+      <Icon size={16} aria-hidden="true" />
+    </button>
   );
 }
 
