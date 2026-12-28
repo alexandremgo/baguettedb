@@ -69,7 +69,7 @@ formulas:
   # Views first: attached formulas further down resolve their parents by name.
   - name: notes-feed
     label: Notes
-    description: The home feed as note cards — pinned notes first, then most recently updated, with a first-line title fallback for quick captures; filterable by full-text search and by tag.
+    description: The home feed as note cards — pinned notes first, then most recently updated, with a first-line title fallback for quick captures; filterable by full-text search and by tags.
     sql: |-
       SELECT n.id AS rowid, n.pinned,
              -- Raw title and body ride along under the edit params' names, so the edit dialog seeds
@@ -109,7 +109,9 @@ formulas:
         -- fts_all_words quotes them: raw, "pain-de-mie" or "c++" would be read as FTS5 syntax and fail.
         AND (:query IS NULL OR TRIM(:query) = ''
              OR n.id IN (SELECT rowid FROM notes_fts WHERE notes_fts MATCH fts_all_words(:query)))
-        AND (:tag IS NULL OR EXISTS (SELECT 1 FROM json_each(n.tags) WHERE value = :tag))
+        -- Several tags narrow the list: only what has every picked one stays, and no pick keeps everything.
+        AND NOT EXISTS (SELECT 1 FROM json_each(:tag) picked
+                        WHERE picked.value NOT IN (SELECT value FROM json_each(n.tags)))
       ORDER BY n.pinned DESC, n.updated_at DESC, n.id DESC
       LIMIT :limit
     params:
@@ -122,6 +124,7 @@ formulas:
         type: text
         source: lookup
         optional: true
+        multiple: true
         lookup:
           table: tag_options
           label_column: tag
@@ -358,7 +361,7 @@ skills:
       When asked to research something and save the outcome, run the `capture-finding` formula:
       `question` is the question asked, `result` is the distilled answer, `sources` is one source per
       line (the formula appends them under a `## Sources` heading). It files a regular note tagged
-      `research` — the feed's `tag` filter set to `research` lists exactly the findings. Store the
+      `research` — the feed's `tag` filter set to `["research"]` lists exactly the findings. Store the
       conclusion, not the conversation — the transcript is deliberately not kept. A finding is a note
       like any other: search, pins, links, and edits all apply.
 
@@ -374,9 +377,9 @@ skills:
       ## Finding
 
       One view: `notes-feed` (pinned first, then recent), with optional `query` and `tag` filters that
-      compose. `query` is words, taken literally: every word has to be found, a word also matching the
-      start of a longer one, and punctuation is safe (`pain-de-mie`, `c++`). Search operators don't apply
-      there — for those, query `notes_fts` directly (see the searching skill). For tag facets query
+      compose. `tag` is a list, and a note needs every tag in it. `query` is words, taken literally:
+      every word has to be found, a word also matching the start of a longer one, and punctuation is safe
+      (`pain-de-mie`, `c++`). Search operators don't apply there — for those, query `notes_fts` directly (see the searching skill). For tag facets query
       directly: existing tags via
       `SELECT DISTINCT value FROM notes, json_each(notes.tags)`, notes carrying one via
       `WHERE EXISTS (SELECT 1 FROM json_each(tags) WHERE value = :tag)`.

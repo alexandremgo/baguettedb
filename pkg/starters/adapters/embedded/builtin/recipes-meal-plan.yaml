@@ -81,7 +81,7 @@ formulas:
   # Display slots are applied after all formulas exist, so slot refs resolve by name.
   - name: recipe-cards
     label: Recipes
-    description: The recipe box as cards — name, yield, tags, and ingredients at a glance, with when it was last cooked; filter by text or by tag.
+    description: The recipe box as cards — name, yield, tags, and ingredients at a glance, with when it was last cooked; filter by text or by tags.
     sql: |-
       SELECT r.id AS rowid, r.name,
              -- Paragraph breaks (two newlines) between the segments, or markdown runs them together.
@@ -106,7 +106,9 @@ formulas:
              OR COALESCE(r.ingredients, '') LIKE '%' || :search || '%'
              OR COALESCE(r.source, '') LIKE '%' || :search || '%'
              OR r.tags LIKE '%' || :search || '%')
-        AND (:tag IS NULL OR EXISTS (SELECT 1 FROM json_each(r.tags) WHERE value = :tag))
+        -- Several tags narrow the list: only what has every picked one stays, and no pick keeps everything.
+        AND NOT EXISTS (SELECT 1 FROM json_each(:tag) picked
+                        WHERE picked.value NOT IN (SELECT value FROM json_each(r.tags)))
       ORDER BY r.name
     params:
       - name: search
@@ -118,6 +120,7 @@ formulas:
         type: text
         source: lookup
         optional: true
+        multiple: true
         lookup:
           table: tag_options
           label_column: tag
