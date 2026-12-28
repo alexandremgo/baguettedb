@@ -25,6 +25,8 @@ Before working in a bdb:
 
 While bdb serve runs, bdb bdbs describe also prints the link to each view in the web app: give it to the user when a
 page helps more than text. Add &row=<rowid> to open one row, by the rowid a view with a detail view returns.
+&p.<parameter>=<value> filters the view, as running it with that parameter does: URL-encode the value, and repeat the
+parameter for several picks. &day=YYYY-MM-DD picks the days a calendar shows.
 
 Every change to a bdb's tables and rows is logged: bdb changes <bdb> lists them, and bdb changes undo <bdb>
 reverts your last one. Formulas and skills are not in that log: bdb formulas delete removes a formula, and a skill

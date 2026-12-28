@@ -66,6 +66,11 @@ interface BdbViewsProps {
   /** The view to show, by ID; the first view when it is unset or names no view. */
   viewId: string | null;
   onSelectView: (id: string) => void;
+  /** The filters the view runs with, and the day whose range a calendar shows, as FormulaView takes them. */
+  filters: string;
+  day: string | null;
+  onFilter: (viewId: string, filters: string) => void;
+  onDay: (viewId: string, day: string | null) => void;
   /** The rowid of the row whose details are open in the view; null when none are. */
   openRowId: number | null;
   /** Opens the details of a row of the view viewId, or closes them with null. */
@@ -77,6 +82,10 @@ export function BdbViews({
   bdbId,
   viewId,
   onSelectView,
+  filters,
+  day,
+  onFilter,
+  onDay,
   openRowId,
   onOpenRow,
   showHidden,
@@ -104,6 +113,9 @@ export function BdbViews({
   const views = shown.filter((f) => f.kind === "view");
   const actions = shown.filter((f) => f.kind !== "view");
   const selected = views.find((f) => f.id === viewId) ?? views[0] ?? null;
+  // The filters, the day and the row belong to the view asked for, not to the first one shown in place of a view that is
+  // gone.
+  const asked = viewId === null || viewId === selected?.id;
   const addRef = selected?.display?.slots?.add;
   const addAction =
     bdb && bdbCanWrite(bdb) && addRef
@@ -291,8 +303,11 @@ export function BdbViews({
             bdbId={bdbId}
             formula={selected}
             chrome="compact"
-            // The row belongs to the view asked for, not to the first one shown in place of a view that is gone.
-            openRowId={viewId === null || viewId === selected.id ? openRowId : null}
+            filters={asked ? filters : ""}
+            onFilter={(next) => onFilter(selected.id, next)}
+            day={asked ? day : null}
+            onDay={(next) => onDay(selected.id, next)}
+            openRowId={asked ? openRowId : null}
             onOpenRow={(rowId) => onOpenRow(selected.id, rowId)}
           />
         </AddOpenerContext.Provider>

@@ -166,7 +166,9 @@ func registerBdbTools(s *mcpserver.MCPServer, bdbSvc *service.BdbService, dbRef 
 				"parameters live in "+mcputil.ToolGetFormula+"; `data_api_keys` names the Data API keys apps run "+
 				"a formula with, for the owner and editors; a view's `url` opens it in the web app, for the user "+
 				"to click: give it as is, or with &"+weblink.RowParam+"=<rowid> added to open one row, by the "+
-				"`rowid` the view returns, when the view has a detail view). "+
+				"`rowid` the view returns, when the view has a detail view; &"+weblink.FilterPrefix+
+				"<parameter>=<value> filters it, as running it with that parameter does, the value URL-encoded and "+
+				"the parameter repeated for several picks; &"+weblink.DayParam+"=YYYY-MM-DD picks a calendar's days). "+
 				"When a bdb is too large, schemas or "+
 				"table-targeted skill bodies fall back to summaries and the `omitted` field says what "+
 				"to call instead. "+

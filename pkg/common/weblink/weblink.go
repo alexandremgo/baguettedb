@@ -7,8 +7,17 @@ import (
 	"github.com/alexandremgo/baguettedb/pkg/common/apptypes"
 )
 
-// RowParam is the query parameter that opens the details of one row in a linked view, by the row's rowid.
-const RowParam = "row"
+// Query parameters that open a linked view on something in particular.
+const (
+	// RowParam opens the details of one row, by the row's rowid.
+	RowParam = "row"
+
+	// FilterPrefix starts the name of a parameter that sets one of the view's filters, before the filter's own name.
+	FilterPrefix = "p."
+
+	// DayParam shows the range holding a day, written YYYY-MM-DD, in a calendar.
+	DayParam = "day"
+)
 
 // View returns the link to the formula f of the bdb bdbID in the web app at appURL. It is empty when there is nothing
 // to open: no web app (an empty appURL), an action, or a view attached to another one, which only opens from its rows.
