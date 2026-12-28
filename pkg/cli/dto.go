@@ -8,6 +8,7 @@ import (
 
 	"github.com/alexandremgo/baguettedb/pkg/cli/domain"
 	"github.com/alexandremgo/baguettedb/pkg/common/apptypes"
+	"github.com/alexandremgo/baguettedb/pkg/common/weblink"
 )
 
 // bdbJSON is a bdb as --json prints it.
@@ -64,6 +65,7 @@ type bdbDescriptionJSON struct {
 	Tables   []tableDetailJSON     `json:"tables"`
 	Skills   []apptypes.Skill      `json:"skills"`
 	Formulas []formulaListItemJSON `json:"formulas"`
+	URLHelp  string                `json:"url_help,omitempty"`
 }
 
 // tableDetailJSON is a table in a bdb's description: its columns and foreign keys, or the error reading them.
@@ -90,6 +92,9 @@ func toBdbDescriptionJSON(
 	}
 	for i := range out.Formulas {
 		out.Formulas[i].URL = urls[out.Formulas[i].ID]
+	}
+	if len(urls) > 0 {
+		out.URLHelp = weblink.Help
 	}
 	for i, t := range d.Tables {
 		out.Tables[i] = tableDetailJSON{

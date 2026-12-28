@@ -19,6 +19,14 @@ const (
 	DayParam = "day"
 )
 
+// Help tells an agent what it can add to the link of a view. It goes with the links in an answer, where the agent reads
+// it as it writes one: a tool's description may be long, or an old copy that the client kept.
+const Help = "A view's url opens it in the web app, for the user to click. To open one row, add &" + RowParam +
+	"=<rowid>, with a rowid the view returns, when it has a detail view. To filter, add &" + FilterPrefix +
+	"<parameter>=<value> for a parameter of the view, URL-encoded, once per value when it takes several: &" +
+	FilterPrefix + "tag=soup&" + FilterPrefix + "tag=vegan. To pick the days a calendar shows, add &" + DayParam +
+	"=YYYY-MM-DD."
+
 // View returns the link to the formula f of the bdb bdbID in the web app at appURL. It is empty when there is nothing
 // to open: no web app (an empty appURL), an action, or a view attached to another one, which only opens from its rows.
 //

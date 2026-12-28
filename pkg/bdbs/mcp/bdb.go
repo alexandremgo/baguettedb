@@ -3,6 +3,7 @@ package mcp
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -114,13 +115,15 @@ type bdbOverview struct {
 	Role        string `json:"role"`
 	// Owner is the bdb owner's display name, set only when the caller is not the owner — it marks the bdb as
 	// someone else's ("Emma's Workout"), which is a routing signal names alone don't carry.
-	Owner     string         `json:"owner,omitempty"`
-	Tables    []tableDetail  `json:"tables"`
-	Skills    []skillEntry   `json:"skills"`
-	Formulas  []formulaEntry `json:"formulas"`
-	Omitted   []string       `json:"omitted,omitempty"`
-	DeletedAt *time.Time     `json:"deleted_at,omitempty"`
-	PurgeAt   *time.Time     `json:"purge_at,omitempty"`
+	Owner    string         `json:"owner,omitempty"`
+	Tables   []tableDetail  `json:"tables"`
+	Skills   []skillEntry   `json:"skills"`
+	Formulas []formulaEntry `json:"formulas"`
+	// URLHelp says what can be added to the formulas' URLs, absent when none has one.
+	URLHelp   string     `json:"url_help,omitempty"`
+	Omitted   []string   `json:"omitted,omitempty"`
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
+	PurgeAt   *time.Time `json:"purge_at,omitempty"`
 }
 
 // bdbSummary is the per-bdb entry in the list_bdbs response. Tables and skills are deliberately lightweight —
@@ -165,10 +168,7 @@ func registerBdbTools(s *mcpserver.MCPServer, bdbSvc *service.BdbService, dbRef 
 				"alike), and formulas (name, description and kind — 'view' or 'action' — their SQL and "+
 				"parameters live in "+mcputil.ToolGetFormula+"; `data_api_keys` names the Data API keys apps run "+
 				"a formula with, for the owner and editors; a view's `url` opens it in the web app, for the user "+
-				"to click: give it as is, or with &"+weblink.RowParam+"=<rowid> added to open one row, by the "+
-				"`rowid` the view returns, when the view has a detail view; &"+weblink.FilterPrefix+
-				"<parameter>=<value> filters it, as running it with that parameter does, the value URL-encoded and "+
-				"the parameter repeated for several picks; &"+weblink.DayParam+"=YYYY-MM-DD picks a calendar's days). "+
+				"to click, and `url_help` says how to link to one row or to a filtered view). "+
 				"When a bdb is too large, schemas or "+
 				"table-targeted skill bodies fall back to summaries and the `omitted` field says what "+
 				"to call instead. "+
@@ -409,6 +409,10 @@ func describeBdbHandler(bdbSvc *service.BdbService, dbRef *DatabasesAppRef, form
 				DataAPIKeys: toFormulaDataAPIKeys(keysByFormula[f.ID]),
 			})
 		}
+		var urlHelp string
+		if slices.ContainsFunc(formulaEntries, func(f formulaEntry) bool { return f.URL != "" }) {
+			urlHelp = weblink.Help
+		}
 
 		overview := bdbOverview{
 			ID:          matched.ID.String(),
@@ -419,6 +423,7 @@ func describeBdbHandler(bdbSvc *service.BdbService, dbRef *DatabasesAppRef, form
 			Tables:      tableEntries,
 			Skills:      skillEntries,
 			Formulas:    formulaEntries,
+			URLHelp:     urlHelp,
 			Omitted:     omitted,
 			DeletedAt:   matched.DeletedAt,
 			PurgeAt:     matched.PurgeAt(),

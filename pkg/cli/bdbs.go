@@ -227,9 +227,7 @@ func printDescription(
 		if err := writeTable(&out, []string{"VIEW", "URL"}, rows); err != nil {
 			return err
 		}
-		fmt.Fprintf(&out, "Add &%s=<rowid> to open one row, in a view that has a detail view, "+
-			"&%s<parameter>=<value> to\nfilter a view by one of its parameters, and &%s=YYYY-MM-DD to pick the days a "+
-			"calendar shows.\n", weblink.RowParam, weblink.FilterPrefix, weblink.DayParam)
+		out.WriteString(weblink.Help + "\n")
 	}
 	_, err := io.WriteString(w, out.String())
 	return err

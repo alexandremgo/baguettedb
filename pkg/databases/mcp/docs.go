@@ -18,7 +18,8 @@ func registerDocsTool(s *mcpserver.MCPServer, docsSvc *service.DocsService) {
 			mcputil.ReadTool("Read the docs"),
 			mcplib.WithDescription("Returns the full built-in reference documentation for one topic: "+
 				"'formulas' — the formula-authoring manual (naming, params and their sources, display modes, "+
-				"slots, nested details); 'sql' — SQL capabilities and engine rules (identifier rules, the "+
+				"slots, nested details, links to a view); 'sql' — SQL capabilities and engine rules "+
+				"(identifier rules, the "+
 				"reserved '_' prefix, JSON1/JSONB, FTS5, change-log semantics including the no-BLOB rule, "+
 				"statement limits); 'data-api' — the Data API an app calls with a Data API key to run a bdb's "+
 				"formulas (endpoints, the key, cross-origin calls, parameter values, answers, error codes, "+

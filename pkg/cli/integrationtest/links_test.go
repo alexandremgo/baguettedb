@@ -28,6 +28,7 @@ func TestRun_ViewLinks(t *testing.T) {
 	type description struct {
 		ID       string          `json:"id"`
 		Formulas []linkedFormula `json:"formulas"`
+		URLHelp  string          `json:"url_help"`
 	}
 	describe := func() (text string, d description) {
 		t.Helper()
@@ -54,6 +55,12 @@ func TestRun_ViewLinks(t *testing.T) {
 			t.Errorf("%s: bdbs describe has a LINKS section = %t, want %t", step, got, served)
 		}
 		overMCP := callToolJSON[description](t, c, "describe_bdb", map[string]any{"bdb_id": d.ID})
+		for source, help := range map[string]string{"--json": d.URLHelp, "MCP": overMCP.URLHelp} {
+			if (help != "") != served || !strings.Contains(text, help) {
+				t.Errorf("%s: the help on links in %s = %q, want it only when served, as the text has it", step, source,
+					help)
+			}
+		}
 		attachedTo := map[string]string{}
 		for _, f := range d.Formulas {
 			attachedTo[f.ID] = f.AttachedTo

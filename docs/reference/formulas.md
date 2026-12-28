@@ -541,6 +541,25 @@ are set. To change one part (e.g. reorder `row_actions`), read the current displ
 resend all of it with that part changed. A formula referenced by a slot of its parent's display resists
 changes that break the slot's shape: clear the slot first.
 
+## Links to a view
+
+`describe_bdb` gives the `url` that opens each view in the web app, when there is one: hand it to the user when
+a page helps more than text. An action has none, nor a view attached to another one. Add to it, joined with `&`:
+
+- `row=<rowid>` opens one row's details, by the `rowid` the view returns, in a view that has a `detail` slot.
+- `p.<parameter>=<value>` filters the view by one of its prompt or lookup parameters, as running it with that value
+  does. The value is URL-encoded, a boolean is `true` or `false`, and a multi-select repeats the parameter, once per
+  value.
+- `day=YYYY-MM-DD` shows the days around that one, in a calendar.
+
+For instance, a view `recipe-cards` filtered on two tags:
+
+```
+<url>&p.tag=soup&p.tag=to%20try
+```
+
+A link gives no access: whoever opens it signs in, and has to be a member of the bdb.
+
 ## Data API keys
 
 A bdb's owner can let an app of theirs run some of its formulas with a **Data API key**. Keys are created, changed
