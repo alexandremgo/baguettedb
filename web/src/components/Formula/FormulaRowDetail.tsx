@@ -8,18 +8,18 @@
  * recursively: each drill level opens a panel in the same place, with a back button.
  */
 
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Column, Value } from "../../api/databases";
 import type { Formula } from "../../api/formulas";
 import { roleColumn, runFormula } from "../../api/formulas";
-import { copyText } from "../../utils/clipboard";
 import { columnPresentation } from "../../utils/columnDisplay";
 import { Button } from "../Button";
 import { Dialog } from "../Dialog";
 import { Check, ChevronDown, ChevronLeft, ChevronUp, Link2, X } from "../icons";
 import { QueryResultTable } from "../QueryResultTable";
 import { SkeletonRows } from "../Skeleton";
+import { useCopy } from "../../hooks/useCopy";
 import { useFormulas } from "../../hooks/useFormulas";
 import { useLaneLayout } from "../../hooks/useLaneLayout";
 import { promptParamsOf } from "./actions";
@@ -378,15 +378,9 @@ export function FormulaRowDetail({
 
 /** Copies link when clicked. The answer shows on the button itself: a toast would sit behind the panel. */
 function CopyLinkButton({ link }: { link: string }) {
-  const [copied, setCopied] = useState<boolean | null>(null);
+  const { copied, copy } = useCopy();
   const label = copied === null ? "Copy link" : copied ? "Link copied" : "Couldn't copy the link";
   const Icon = copied === null ? Link2 : copied ? Check : X;
-
-  useEffect(() => {
-    if (copied === null) return;
-    const timer = setTimeout(() => setCopied(null), 2000);
-    return () => clearTimeout(timer);
-  }, [copied]);
 
   return (
     <button
@@ -394,7 +388,7 @@ function CopyLinkButton({ link }: { link: string }) {
       className={styles.headerButton}
       aria-label={label}
       title={label}
-      onClick={() => void copyText(link).then(setCopied)}
+      onClick={() => copy(link)}
     >
       <Icon size={16} aria-hidden="true" />
     </button>

@@ -51,30 +51,32 @@
   }
 }
 
-/* A block keeps its text as it is while copying: the button in its corner says when it has, and the text sits clear
-   of the button. The hover tip of the inline snippet would be cut off by the block's scrolling, so it has none. */
+/* A block keeps its text as it is while copying: the button beside it says how it went. The button takes its room from
+   the text, which scrolls, so neither ever covers the other. */
 .blockWrap {
-  position: relative;
+  display: flex;
+  align-items: flex-start;
   margin-top: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-secondary);
 }
 
 .block {
-  display: block;
+  flex: 1;
+  min-width: 0;
   margin: 0;
-  padding: var(--space-3) 4.5rem var(--space-3) var(--space-3);
+  padding: var(--space-3);
+  font-family: "SF Mono", "Fira Code", Menlo, monospace;
+  font-size: var(--text-xs);
   white-space: pre;
-  word-break: normal;
   overflow-x: auto;
-}
-
-.block::after {
-  content: none;
+  cursor: pointer;
 }
 
 .copyButton {
-  position: absolute;
-  top: var(--space-2);
-  right: var(--space-2);
+  flex: none;
+  margin: var(--space-2) var(--space-2) var(--space-2) 0;
   padding: var(--space-1) var(--space-2);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
