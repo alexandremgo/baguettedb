@@ -25,11 +25,14 @@ function copySelected(text: string): boolean {
   // Read-only, so a phone doesn't open its keyboard.
   field.readOnly = true;
   field.style.position = "fixed";
+  field.style.top = "0";
   field.style.opacity = "0";
   // An open dialog keeps the rest of the page from taking the focus, so the field goes inside it, the innermost one
   // when they are nested.
   const dialogs = document.querySelectorAll("dialog:modal");
   (dialogs[dialogs.length - 1] ?? document.body).append(field);
+  // The page stays where it is: a popover closes when it scrolls.
+  field.focus({ preventScroll: true });
   field.select();
   try {
     return document.execCommand("copy");
@@ -37,6 +40,6 @@ function copySelected(text: string): boolean {
     return false;
   } finally {
     field.remove();
-    if (focused instanceof HTMLElement) focused.focus();
+    if (focused instanceof HTMLElement) focused.focus({ preventScroll: true });
   }
 }

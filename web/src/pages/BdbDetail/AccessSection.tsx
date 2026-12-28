@@ -6,6 +6,7 @@ import type { Bdb } from "../../api/bdbs";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { Card } from "../../components/Card";
+import { CopyableCode } from "../../components/CopyableCode";
 import { Dialog, PanelBar } from "../../components/Dialog";
 import { Select } from "../../components/Select";
 import { Table } from "../../components/Table";
@@ -42,7 +43,6 @@ export function AccessSection({ bdb, canManage }: AccessSectionProps) {
   const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
   const [inviteRole, setInviteRole] = useState("editor");
   const [generatedInviteUrl, setGeneratedInviteUrl] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
 
   const { toast } = useToast();
   const { data: invites = [] } = useBdbInvites(canManage ? bdb.id : undefined);
@@ -65,18 +65,9 @@ export function AccessSection({ bdb, canManage }: AccessSectionProps) {
     );
   }
 
-  function handleCopyLink() {
-    if (!generatedInviteUrl) return;
-    navigator.clipboard.writeText(generatedInviteUrl).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    });
-  }
-
   function handleCloseInviteDialog() {
     setInviteDialogOpen(false);
     setGeneratedInviteUrl(null);
-    setCopied(false);
     setInviteRole("editor");
   }
 
@@ -255,18 +246,7 @@ export function AccessSection({ bdb, canManage }: AccessSectionProps) {
         ) : (
           <div className={styles.inviteResult}>
             <p className={styles.inviteResultLabel}>Share this link:</p>
-            <div className={styles.inviteLinkRow}>
-              <input
-                type="text"
-                readOnly
-                value={generatedInviteUrl}
-                className={styles.inviteLinkInput}
-                onFocus={(e) => e.target.select()}
-              />
-              <Button size="sm" variant="secondary" onClick={handleCopyLink}>
-                {copied ? "Copied!" : "Copy"}
-              </Button>
-            </div>
+            <CopyableCode text={generatedInviteUrl} block />
           </div>
         )}
       </Dialog>

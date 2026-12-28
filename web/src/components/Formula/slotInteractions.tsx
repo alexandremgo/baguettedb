@@ -15,7 +15,9 @@ import { Dialog } from "../Dialog";
 import { ChevronLeft } from "../icons";
 import type { MenuItem } from "../Menu";
 import { useToast } from "../Toast";
+import { copyLabel } from "../../hooks/useCopy";
 import { useRevertChangeBatch, useRunFormula } from "../../hooks/useFormulas";
+import { copyText } from "../../utils/clipboard";
 import { columnPresentation } from "../../utils/columnDisplay";
 import { clearDraft } from "../../utils/drafts";
 import { isDestructive, promptParamsOf, selectionParams } from "./actions";
@@ -114,7 +116,7 @@ export function useSlotInteractions({
   const [checking, setChecking] = useState(false);
   // Long text given up for the row's current version, kept so it can still be copied.
   const [setAside, setSetAside] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<boolean | null>(null);
   // Counts the dialogs opened and closed, so a check that outlives its dialog can tell.
   const dialogGeneration = useRef(0);
 
@@ -239,7 +241,7 @@ export function useSlotInteractions({
     setConflict(null);
     setChecking(false);
     setSetAside(null);
-    setCopied(false);
+    setCopied(null);
   }
 
   function closeDialog() {
@@ -267,7 +269,7 @@ export function useSlotInteractions({
   function takeCurrentVersion(current: FormFields, keepMine: boolean) {
     if (!dialog || !draft) return;
     setSetAside(keepMine ? longTextOf(promptParamsOf(dialog.action), fields) : null);
-    setCopied(false);
+    setCopied(null);
     setFields(current);
     setDialog({ ...dialog, draft: rebaseFormDraft(draft, current) });
     setConflict(null);
@@ -503,13 +505,10 @@ export function useSlotInteractions({
                   variant="ghost"
                   // The answer shows on the button itself: a toast would sit behind the dialog.
                   onClick={() =>
-                    navigator.clipboard
-                      .writeText(setAside)
-                      .then(() => setCopied(true))
-                      .catch(() => toast("Couldn't copy", "error"))
+                    void copyText(setAside).then(setCopied)
                   }
                 >
-                  {copied ? "Copied" : "Copy my text"}
+                  {copyLabel(copied, "Copy my text")}
                 </Button>
               }
             >

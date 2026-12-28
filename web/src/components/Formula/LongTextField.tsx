@@ -7,6 +7,7 @@
 
 import { useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import type { FormulaParam } from "../../api/formulas";
+import { copyText } from "../../utils/clipboard";
 import { clearDraft, readDraft } from "../../utils/drafts";
 import { Button } from "../Button";
 import { DraftNotice } from "./DraftNotice";
@@ -260,10 +261,7 @@ export function LongTextField({
                 size="sm"
                 variant="ghost"
                 onClick={() =>
-                  navigator.clipboard
-                    .writeText(setAside)
-                    .then(() => setCopied(true))
-                    .catch(() => setError("Couldn't copy"))
+                  void copyText(setAside).then((done) => (done ? setCopied(true) : setError("Couldn't copy")))
                 }
               >
                 {copied ? "Copied" : "Copy my text"}

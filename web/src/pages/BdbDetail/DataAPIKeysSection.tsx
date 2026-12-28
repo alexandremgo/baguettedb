@@ -30,6 +30,7 @@ import {
 } from "../../hooks/useDataAPIKeys";
 import { useFormulas, useFormulasWithColumns } from "../../hooks/useFormulas";
 import { useManual } from "../../hooks/useManual";
+import { copyText } from "../../utils/clipboard";
 import { dataAPIBaseURL, dataAPIInstructions } from "../../utils/dataApi";
 import { formatDate } from "../../utils/date";
 import styles from "./DataAPIKeysSection.module.css";
@@ -103,12 +104,11 @@ export function DataAPIKeysSection({ bdbId, bdbName }: DataAPIKeysSectionProps) 
       return;
     }
     const withColumns = keyFormulas(key).map((f) => ({ ...f, result_columns: columnsById.get(f.id) }));
-    navigator.clipboard
-      .writeText(dataAPIInstructions(bdbId, bdbName, key.name, withColumns, manual.data, formulas))
-      .then(
-        () => toast("Instructions copied: paste them to your coding agent.", "success"),
-        () => toast("Couldn't copy the instructions", "error"),
-      );
+    const instructions = dataAPIInstructions(bdbId, bdbName, key.name, withColumns, manual.data, formulas);
+    void copyText(instructions).then((copied) => {
+      if (copied) toast("Instructions copied: paste them to your coding agent.", "success");
+      else toast("Couldn't copy the instructions", "error");
+    });
   }
 
   function openCreate() {

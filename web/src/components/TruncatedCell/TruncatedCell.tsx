@@ -4,7 +4,8 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { showAnchoredPopover } from "../../utils/anchoredPopover";
-import { Check, Copy, X } from "../icons";
+import { copyLabel, useCopy } from "../../hooks/useCopy";
+import { Check, CircleAlert, Copy, X } from "../icons";
 import styles from "./TruncatedCell.module.css";
 
 interface TruncatedCellProps {
@@ -25,9 +26,10 @@ export function TruncatedCell({
   className,
 }: TruncatedCellProps) {
   const [open, setOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const { copied, copy } = useCopy();
   const rootRef = useRef<HTMLSpanElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
+  const CopyIcon = copied === null ? Copy : copied ? Check : CircleAlert;
   const isTruncated = children.length > maxLength;
 
   useLayoutEffect(() => {
@@ -64,16 +66,6 @@ export function TruncatedCell({
       document.removeEventListener("scroll", handleScroll, true);
     };
   }, [open]);
-
-  async function handleCopy() {
-    try {
-      await navigator.clipboard.writeText(children);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch {
-      // Clipboard API may fail in insecure contexts.
-    }
-  }
 
   if (!isTruncated && !copyable) {
     return <span className={className}>{children}</span>;
@@ -113,10 +105,10 @@ export function TruncatedCell({
             {copyable && (
               <button
                 className={[styles.iconBtn, copied ? styles.iconBtnActive : ""].filter(Boolean).join(" ")}
-                onClick={handleCopy}
-                title={copied ? "Copied!" : "Copy to clipboard"}
+                onClick={() => copy(children)}
+                title={copyLabel(copied, "Copy to clipboard")}
               >
-                {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+                <CopyIcon size={14} aria-hidden="true" />
               </button>
             )}
             <button className={styles.iconBtn} onClick={() => setOpen(false)} title="Close">

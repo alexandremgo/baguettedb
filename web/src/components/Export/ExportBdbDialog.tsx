@@ -9,6 +9,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { downloadDatabaseExport } from "../../api/exports";
 import { useExportStatus } from "../../hooks/useExportStatus";
 import { Button } from "../Button";
+import { CopyableCode } from "../CopyableCode";
 import { Dialog, PanelBar } from "../Dialog";
 import styles from "./ExportDialog.module.css";
 
@@ -29,7 +30,6 @@ export function ExportBdbDialog({
   const [passphrase, setPassphrase] = useState<string | null>(null);
   const [filename, setFilename] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
 
   const queryClient = useQueryClient();
   const { data: status } = useExportStatus(bdbId, open);
@@ -47,7 +47,6 @@ export function ExportBdbDialog({
     setPassphrase(null);
     setFilename(null);
     setErrorMessage(null);
-    setCopied(false);
     onClose();
   }
 
@@ -66,14 +65,6 @@ export function ExportBdbDialog({
         setExporting(false);
         queryClient.invalidateQueries({ queryKey: ["export-status", bdbId] });
       });
-  }
-
-  function handleCopy() {
-    if (!passphrase) return;
-    navigator.clipboard.writeText(passphrase).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    });
   }
 
   return (
@@ -132,18 +123,7 @@ export function ExportBdbDialog({
               {filename ? `Downloaded ${filename}.` : "Download complete."} This
               passphrase opens the file and is shown only once. Copy it now:
             </p>
-            <div className={styles.passphraseRow}>
-              <input
-                type="text"
-                readOnly
-                value={passphrase}
-                className={styles.passphraseInput}
-                onFocus={(e) => e.target.select()}
-              />
-              <Button size="sm" variant="secondary" onClick={handleCopy}>
-                {copied ? "Copied!" : "Copy"}
-              </Button>
-            </div>
+            <CopyableCode text={passphrase} block />
             <p className={styles.hint}>
               Open with an SQLCipher-aware tool (e.g. DB Browser for SQLCipher)
               and enter the passphrase when prompted.
