@@ -78,6 +78,10 @@ func (p *programmableExecutor) WithTx(ctx context.Context, _ string, _ bool, fn 
 	return fn(ctx, p)
 }
 
+func (p *programmableExecutor) WithRebuildTx(ctx context.Context, id string, fn func(context.Context, Tx) error) error {
+	return p.WithTx(ctx, id, true, fn)
+}
+
 // Exec satisfies Tx so the double can stand in as a transaction handle. A handle is bound to one database, so the
 // statement is recorded like any other call without a database id.
 func (p *programmableExecutor) Exec(

@@ -81,6 +81,11 @@ func (s *stubExecutor) WithTx(ctx context.Context, _ string, _ bool, fn func(ctx
 	return fn(ctx, nil)
 }
 
+func (s *stubExecutor) WithRebuildTx(ctx context.Context, _ string, fn func(ctx context.Context, tx Tx) error) error {
+	s.record(ctx)
+	return fn(ctx, nil)
+}
+
 func TestBoundedExecutor_AppliesDeadline(t *testing.T) {
 	stub := &stubExecutor{result: &domain.QueryResult{}}
 	exec := NewBoundedExecutor(stub, 50*time.Millisecond)

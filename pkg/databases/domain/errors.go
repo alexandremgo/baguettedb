@@ -139,6 +139,10 @@ var (
 	// ErrQueryExecution indicates that the SQL statement failed to execute.
 	ErrQueryExecution = errors.New("query execution failed")
 
+	// ErrBrokenReference refuses a change that would leave a row referencing a missing one, which a foreign key
+	// forbids.
+	ErrBrokenReference = fmt.Errorf("%w: FOREIGN KEY constraint failed", ErrQueryExecution)
+
 	// ErrUniqueViolation indicates that a statement failed a UNIQUE constraint.
 	// Returned by errors.Is on a *QueryExecutionError whose Code is
 	// SQLITE_CONSTRAINT_UNIQUE (2067).

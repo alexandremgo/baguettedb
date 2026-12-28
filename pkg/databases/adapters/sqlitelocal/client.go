@@ -343,59 +343,155 @@ func (c *Client) WithConn(ctx context.Context, databaseID string, fn func(h serv
 func (c *Client) WithTx(
 	ctx context.Context, databaseID string, internal bool, fn func(ctx context.Context, tx service.Tx) error,
 ) error {
-	var rollbackErr error
-	err := c.cache.Use(ctx, databaseID, func(conn *Conn) error {
-		txnExec := func(c2 context.Context, sql string) error {
-			return conn.WithInternal(func() error {
-				_, e := conn.Exec(c2, sql)
-				return e
-			})
-		}
-
-		if err := txnExec(ctx, beginWrite); err != nil {
-			return fmt.Errorf("begin: %w", err)
-		}
-
-		runFn := func() error {
-			return fn(ctx, &connTx{conn: conn})
-		}
-		var fnErr error
-		if internal {
-			fnErr = conn.WithInternal(runFn)
-		} else {
-			fnErr = runFn()
-		}
-
-		if fnErr != nil {
-			if rbErr := txnExec(context.Background(), "ROLLBACK"); rbErr != nil {
-				rollbackErr = rbErr
-				c.logger.Warn().Err(rbErr).
-					Str("database_id", databaseID).
-					Msg("sqlitelocal: ROLLBACK failed in WithTx")
-			}
-			return fnErr
-		}
-
-		if err := txnExec(ctx, "COMMIT"); err != nil {
-			if rbErr := txnExec(context.Background(), "ROLLBACK"); rbErr != nil {
-				rollbackErr = rbErr
-				c.logger.Warn().Err(rbErr).
-					Str("database_id", databaseID).
-					Msg("sqlitelocal: ROLLBACK failed after COMMIT error")
-			}
-			return fmt.Errorf("commit: %w", err)
-		}
-
-		return nil
+	return c.useForTx(ctx, databaseID, func(conn *Conn) (bool, error) {
+		return c.runTx(ctx, conn, databaseID, internal, fn)
 	})
-	if rollbackErr != nil {
+}
+
+// WithRebuildTx runs fn like WithTx, in internal mode, on a connection whose foreign keys are off: dropping a table
+// then leaves the rows that reference it as they are, where SQLite would otherwise delete the table's rows first and
+// apply their ON DELETE actions. SQLite ignores the setting inside a transaction, so it is changed around it.
+//
+// A row left referencing a missing one, that didn't already before fn, rolls the transaction back with
+// domain.ErrBrokenReference.
+func (c *Client) WithRebuildTx(
+	ctx context.Context, databaseID string, fn func(ctx context.Context, tx service.Tx) error,
+) error {
+	return c.useForTx(ctx, databaseID, func(conn *Conn) (unusable bool, err error) {
+		if err := setForeignKeys(ctx, conn, false); err != nil {
+			return true, fmt.Errorf("turning foreign keys off: %w", err)
+		}
+		unusable, err = c.runTx(ctx, conn, databaseID, true, func(ctx context.Context, tx service.Tx) error {
+			before, err := brokenReferences(ctx, tx)
+			if err != nil {
+				return err
+			}
+			if err := fn(ctx, tx); err != nil {
+				return err
+			}
+			after, err := brokenReferences(ctx, tx)
+			if err != nil {
+				return err
+			}
+
+			alreadyBroken := make(map[brokenReference]struct{}, len(before))
+			for _, ref := range before {
+				alreadyBroken[ref] = struct{}{}
+			}
+			for _, ref := range after {
+				if _, found := alreadyBroken[ref]; !found {
+					return fmt.Errorf("%w: row %d of table %q", domain.ErrBrokenReference, ref.rowID, ref.table)
+				}
+			}
+			return nil
+		})
+		if onErr := setForeignKeys(context.Background(), conn, true); onErr != nil {
+			c.logger.Warn().Err(onErr).
+				Str("database_id", databaseID).
+				Msg("sqlitelocal: turning foreign keys back on failed")
+			unusable = true
+		}
+		return unusable, err
+	})
+}
+
+// setForeignKeys turns the enforcement of foreign keys on conn on or off. It has no effect inside a transaction.
+func setForeignKeys(ctx context.Context, conn *Conn, on bool) error {
+	pragma := "PRAGMA foreign_keys = OFF"
+	if on {
+		pragma = "PRAGMA foreign_keys = ON"
+	}
+	return conn.WithInternal(func() error {
+		_, err := conn.Exec(ctx, pragma)
+		return err
+	})
+}
+
+// brokenReference is a row that references a missing one: its table and rowid, 0 in a table WITHOUT ROWID, and the
+// table it references.
+type brokenReference struct {
+	table  string
+	rowID  int64
+	parent string
+}
+
+// brokenReferences checks every foreign key of the database, and returns the ones that point to a row that doesn't
+// exist. It finds them even while foreign keys are off.
+func brokenReferences(ctx context.Context, tx service.Tx) ([]brokenReference, error) {
+	result, err := tx.ExecInternal(ctx, "PRAGMA foreign_key_check", nil)
+	if err != nil {
+		return nil, fmt.Errorf("checking foreign keys: %w", err)
+	}
+	refs := make([]brokenReference, len(result.Rows))
+	for i, row := range result.Rows {
+		refs[i].table, _ = row[0].Value.(string)
+		refs[i].rowID, _ = row[1].Value.(int64)
+		refs[i].parent, _ = row[2].Value.(string)
+	}
+	return refs, nil
+}
+
+// useForTx runs fn on database's connection, and evicts the connection when fn reports it unusable, so the next caller
+// opens a clean one.
+func (c *Client) useForTx(
+	ctx context.Context, databaseID string, fn func(conn *Conn) (unusable bool, err error),
+) error {
+	var unusable bool
+	err := c.cache.Use(ctx, databaseID, func(conn *Conn) (err error) {
+		unusable, err = fn(conn)
+		return err
+	})
+	if unusable {
 		if evictErr := c.cache.Evict(databaseID); evictErr != nil {
 			c.logger.Warn().Err(evictErr).
 				Str("database_id", databaseID).
-				Msg("sqlitelocal: evicting connection after ROLLBACK failure")
+				Msg("sqlitelocal: evicting an unusable connection")
 		}
 	}
 	return err
+}
+
+// runTx runs fn inside a write transaction on conn, as WithTx describes.
+// unusable reports that the transaction could not be rolled back, which leaves it open on conn.
+func (c *Client) runTx(
+	ctx context.Context, conn *Conn, databaseID string, internal bool,
+	fn func(ctx context.Context, tx service.Tx) error,
+) (unusable bool, err error) {
+	txnExec := func(ctx context.Context, sql string) error {
+		return conn.WithInternal(func() error {
+			_, err := conn.Exec(ctx, sql)
+			return err
+		})
+	}
+	rollback := func() {
+		if err := txnExec(context.Background(), "ROLLBACK"); err != nil {
+			unusable = true
+			c.logger.Warn().Err(err).
+				Str("database_id", databaseID).
+				Msg("sqlitelocal: ROLLBACK failed")
+		}
+	}
+
+	if err := txnExec(ctx, beginWrite); err != nil {
+		return false, fmt.Errorf("begin: %w", err)
+	}
+	runFn := func() error {
+		return fn(ctx, &connTx{conn: conn})
+	}
+	if internal {
+		err = conn.WithInternal(runFn)
+	} else {
+		err = runFn()
+	}
+	if err != nil {
+		rollback()
+		return unusable, err
+	}
+	if err := txnExec(ctx, "COMMIT"); err != nil {
+		rollback()
+		return unusable, fmt.Errorf("commit: %w", err)
+	}
+	return false, nil
 }
 
 // connTx satisfies service.Tx by delegating to executeStatement on the

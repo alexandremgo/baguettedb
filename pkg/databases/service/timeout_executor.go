@@ -93,3 +93,12 @@ func (e *BoundedExecutor) WithTx(
 	defer cancel()
 	return e.inner.WithTx(ctx, databaseID, internal, fn)
 }
+
+// WithRebuildTx caps the entire transaction at e.max, as WithTx does.
+func (e *BoundedExecutor) WithRebuildTx(
+	ctx context.Context, databaseID string, fn func(ctx context.Context, tx Tx) error,
+) error {
+	ctx, cancel := e.bound(ctx)
+	defer cancel()
+	return e.inner.WithRebuildTx(ctx, databaseID, fn)
+}

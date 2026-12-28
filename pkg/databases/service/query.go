@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -998,6 +999,35 @@ type reversalOutcome struct {
 	rows    int
 }
 
+// reversalTx is the transaction a reversal runs in. foreignKeysOff says whether it can rebuild a table, which drops it,
+// without touching the rows that reference it.
+type reversalTx struct {
+	Tx
+
+	foreignKeysOff bool
+}
+
+// errRebuildNeedsForeignKeysOff stops a reversal that has a table to rebuild in a transaction that enforces foreign
+// keys.
+var errRebuildNeedsForeignKeysOff = errors.New("a table rebuild needs foreign keys off")
+
+// withReversalTx runs fn, a whole reversal, in a transaction. What to reverse is only known inside it, and foreign keys
+// can only be turned off before it: a reversal that turns out to rebuild a table is rolled back, before it wrote
+// anything, and starts over with foreign keys off.
+func (s *QueryService) withReversalTx(
+	ctx context.Context, databaseID string, fn func(ctx context.Context, tx reversalTx) error,
+) error {
+	err := s.executor.WithTx(ctx, databaseID, true, func(ctx context.Context, tx Tx) error {
+		return fn(ctx, reversalTx{Tx: tx})
+	})
+	if !errors.Is(err, errRebuildNeedsForeignKeysOff) {
+		return err
+	}
+	return s.executor.WithRebuildTx(ctx, databaseID, func(ctx context.Context, tx Tx) error {
+		return fn(ctx, reversalTx{Tx: tx, foreignKeysOff: true})
+	})
+}
+
 // revert reverses the entries load selects. The load, the conflict check, and the inverse run inside one transaction;
 // the reversal is recorded under a fresh batch with origin revert, which lands on the caller's undo stack — capped
 // after the commit like any other push — while the caller's redo stack is cleared.
@@ -1007,7 +1037,7 @@ func (s *QueryService) revert(
 	revertBatchID := uuid.New().String()
 	moves := []domain.SQLStatement{redoStackClearStmt(userID), undoStackPushStmt(revertBatchID, userID)}
 	var outcome reversalOutcome
-	err := s.executor.WithTx(ctx, databaseID, true, func(ctx context.Context, tx Tx) error {
+	err := s.withReversalTx(ctx, databaseID, func(ctx context.Context, tx reversalTx) error {
 		exec := txQueryExecutor{tx}
 		entries, err := load(ctx, exec, databaseID)
 		if err != nil {
@@ -1038,7 +1068,7 @@ func (s *QueryService) undo(
 ) (*domain.QueryResult, error) {
 	undoBatchID := uuid.New().String()
 	var outcome reversalOutcome
-	err := s.executor.WithTx(ctx, databaseID, true, func(ctx context.Context, tx Tx) error {
+	err := s.withReversalTx(ctx, databaseID, func(ctx context.Context, tx reversalTx) error {
 		exec := txQueryExecutor{tx}
 		position, batchID, err := peek(ctx, exec, databaseID, domain.UndoStackTable)
 		if err != nil {
@@ -1073,7 +1103,7 @@ func (s *QueryService) redo(
 ) (*domain.QueryResult, error) {
 	redoBatchID := uuid.New().String()
 	var outcome reversalOutcome
-	err := s.executor.WithTx(ctx, databaseID, true, func(ctx context.Context, tx Tx) error {
+	err := s.withReversalTx(ctx, databaseID, func(ctx context.Context, tx reversalTx) error {
 		exec := txQueryExecutor{tx}
 		position, undoBatchID, err := peek(ctx, exec, databaseID, domain.RedoStackTable)
 		if err != nil {
@@ -1348,9 +1378,12 @@ func (s *QueryService) fetchChangeSnapshot(
 // run runs its inverse SQL, which the tables' triggers record; a DDL run becomes one unit per entry and runs through
 // the DDL pipeline, so the reversal is recorded exactly like user DDL: the inverse statement, its own pre-image
 // snapshot, and the shape a later reversal inverts in turn.
+//
+// Entries whose reversal rebuilds a table are refused with errRebuildNeedsForeignKeysOff, before any write, when tx
+// enforces foreign keys.
 func (s *QueryService) applyReversalInTx(
 	ctx context.Context,
-	tx Tx,
+	tx reversalTx,
 	databaseID string,
 	entries []*domain.ChangeLogEntry,
 	userID uuid.UUID,
@@ -1359,6 +1392,9 @@ func (s *QueryService) applyReversalInTx(
 	stackStmts []domain.SQLStatement,
 ) (reversalOutcome, error) {
 	outcome := reversalOutcome{batchID: targetBatchID}
+	if !tx.foreignKeysOff && slices.ContainsFunc(entries, (*domain.ChangeLogEntry).RevertRebuildsTable) {
+		return outcome, errRebuildNeedsForeignKeysOff
+	}
 	for run := range domain.KindRuns(entries) {
 		if run[0].Kind.IsDML() {
 			if err := runDMLInverseInTx(ctx, tx, run); err != nil {

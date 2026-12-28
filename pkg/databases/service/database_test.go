@@ -182,6 +182,11 @@ func (m *mockQueryExecutor) WithTx(
 ) error {
 	return fn(ctx, nil)
 }
+func (m *mockQueryExecutor) WithRebuildTx(
+	ctx context.Context, _ string, fn func(ctx context.Context, tx Tx) error,
+) error {
+	return fn(ctx, nil)
+}
 
 // mockBdbsApp implements BdbsApp for testing.
 type mockBdbsApp struct {

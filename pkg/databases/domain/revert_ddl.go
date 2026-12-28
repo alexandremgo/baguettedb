@@ -276,6 +276,12 @@ func revertRenameTo(entry *ChangeLogEntry) (DDLUnit, error) {
 	return unit, nil
 }
 
+// RevertRebuildsTable reports whether reversing the entry drops its table and makes it again, to give a dropped column
+// back with its constraints and its position.
+func (e *ChangeLogEntry) RevertRebuildsTable() bool {
+	return e.Kind == ChangeKindDDL && e.DDLSubtype == DDLSubtypeDropColumn
+}
+
 // revertDropColumn inverts ALTER TABLE t DROP COLUMN c. Two paths:
 //
 //   - Full table-rebuild (default): drops the table and recreates it from
