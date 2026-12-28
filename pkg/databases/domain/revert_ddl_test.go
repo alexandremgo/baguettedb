@@ -497,7 +497,9 @@ func TestGenerateRevertDDL_DropColumn_RebuildSequenceOrder(t *testing.T) {
 		`CREATE TABLE "_revert_rebuild_items"`,
 		`INSERT INTO "_revert_rebuild_items" (rowid, "id", "name", "qty")`,
 		`DROP TABLE "items"`,
+		`PRAGMA legacy_alter_table = ON`,
 		`ALTER TABLE "_revert_rebuild_items" RENAME TO "items"`,
+		`PRAGMA legacy_alter_table = OFF`,
 		`CREATE INDEX idx_items_qty ON items(qty)`,
 		`DROP TABLE "_captured_qty"`,
 	}

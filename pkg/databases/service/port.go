@@ -105,6 +105,11 @@ type queryExecutor interface {
 	// fn receives the (possibly timeout-bounded) ctx so callers can pass
 	// it through to tx.Exec without remembering to use the outer ctx.
 	WithTx(ctx context.Context, databaseID string, internal bool, fn func(ctx context.Context, tx Tx) error) error
+
+	// WithRebuildTx runs fn like an internal WithTx, with foreign keys off, for statements that drop a table and make
+	// it again: the rows that reference it stay as they are. It commits only when no row references a missing one that
+	// didn't before, and otherwise rolls back with domain.ErrBrokenReference.
+	WithRebuildTx(ctx context.Context, databaseID string, fn func(ctx context.Context, tx Tx) error) error
 }
 
 // Tx is the handle yielded inside a WithTx callback. Each Exec call

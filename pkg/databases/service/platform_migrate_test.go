@@ -83,6 +83,12 @@ func (f *fakePlatformExecutor) WithTx(
 	return fn(ctx, f)
 }
 
+func (f *fakePlatformExecutor) WithRebuildTx(
+	ctx context.Context, _ string, fn func(ctx context.Context, tx Tx) error,
+) error {
+	return fn(ctx, f)
+}
+
 // Exec satisfies the Tx interface so the fake executor can stand in for both
 // queryExecutor and Tx. Routes back to the fake's recording / user_version
 // tracking; no real transaction semantics, which is fine for these tests —
