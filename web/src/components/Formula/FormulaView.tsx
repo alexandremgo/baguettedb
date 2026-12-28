@@ -19,6 +19,7 @@ import { ChevronDown, ChevronRight, Columns3, Info, Rows3 } from "../icons";
 import { ExportFormulaDialog } from "../Export";
 import { Menu, type MenuItem } from "../Menu";
 import { Skeleton } from "../Skeleton";
+import { useToast } from "../Toast";
 import { QueryResultTable } from "../QueryResultTable";
 import { formulaTitle } from "./selectors";
 import { FormulaActionRunner } from "./FormulaActionRunner";
@@ -49,7 +50,9 @@ import {
   type ParamFieldValue,
 } from "./params";
 import { initialWindowOf, type DayWindow } from "../../utils/calendar";
+import { copyText } from "../../utils/clipboard";
 import { columnPresentation } from "../../utils/columnDisplay";
+import { viewLink } from "../../utils/rowLink";
 import styles from "./FormulaView.module.css";
 
 interface FormulaViewProps {
@@ -349,9 +352,19 @@ export function FormulaView({
         )}
       </button>
     ) : null;
+  const { toast } = useToast();
+  async function handleCopyLink() {
+    if (await copyText(viewLink(window.location.href, formula, null))) toast("Link copied", "success");
+    else toast("Couldn't copy the link", "error");
+  }
   // The caller's items join the full layout's menu only: the compact one keeps to the formula's own actions.
   const menuActions = [
-    ...(isView ? [{ label: "Export CSV", onSelect: () => setExportDialogOpen(true) }] : []),
+    ...(isView
+      ? [
+          { label: "Copy link", onSelect: () => void handleCopyLink() },
+          { label: "Export CSV", onSelect: () => setExportDialogOpen(true) },
+        ]
+      : []),
     ...(compact ? [] : menuItems),
   ];
   const actionsMenu =
@@ -656,6 +669,7 @@ export function FormulaView({
               }
               onPrev={detailStep(-1)}
               onNext={detailStep(1)}
+              link={detailRowId === null ? undefined : viewLink(window.location.href, formula, detailRowId)}
             />
           )}
         </>

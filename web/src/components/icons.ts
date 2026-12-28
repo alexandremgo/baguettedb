@@ -30,6 +30,7 @@ export {
   Info,
   KeyRound,
   LayoutGrid,
+  Link2,
   ListTodo,
   LogOut,
   Menu as MenuIcon,
