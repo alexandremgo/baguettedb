@@ -10,7 +10,7 @@ import { Skeleton, SkeletonRows } from "../../components/Skeleton";
 import { ChevronLeft, History, UserPlus } from "../../components/icons";
 import { bdbCanWrite } from "../../api/bdbs";
 import { useBdb } from "../../hooks/useBdb";
-import { parseRowId } from "../../utils/rowLink";
+import { parseRowId, readFilters, writeFilters } from "../../utils/rowLink";
 import { useFormulas } from "../../hooks/useFormulas";
 import { BdbTile } from "../../components/BdbTile";
 import { topLevelFormulas } from "../../components/Formula/selectors";
@@ -30,34 +30,42 @@ import styles from "./BdbDetail.module.css";
 /** What the page shows below its header: the views, or one of the bdb's other parts, picked from the header. */
 type Section = "views" | "tables" | "skills" | "access" | "changes";
 
+interface UpdateOptions {
+  /** The view's filters, as a query string; empty clears them. */
+  filters?: string;
+  replace?: boolean;
+}
+
 const SECTIONS: Section[] = ["views", "tables", "skills", "access", "changes"];
 
 export function BdbDetail() {
   const { id } = useParams<{ id: string }>();
 
   // The URL holds what the page shows, so a link or a reload opens it again: ?section= one of the bdb's parts (the views
-  // when absent), ?view= the selected view, ?row= the row whose details are open in it, ?hidden=1 hidden formulas shown, and
-  // ?table= one table on the Tables part.
+  // when absent), ?view= the selected view, ?p.<name>= each of its filters, ?day= the days its calendar shows, ?row= the
+  // row whose details are open in it, ?hidden=1 hidden formulas shown, and ?table= one table on the Tables part.
   const [searchParams, setSearchParams] = useSearchParams();
   const linkedTable = searchParams.get("table");
   const sectionParam = searchParams.get("section") as Section | null;
   const section: Section = linkedTable ? "tables" : sectionParam && SECTIONS.includes(sectionParam) ? sectionParam : "views";
   const showHidden = searchParams.get("hidden") === "1";
 
-  // Sets or clears URL parameters, keeping the others. With replace, the browser's Back skips the change.
-  function updateParams(changes: Record<string, string | null>, replace = false) {
+  // Sets or clears URL parameters, and the view's filters when given, keeping the others. With replace, the browser's
+  // Back skips the change.
+  function updateParams(changes: Record<string, string | null>, { filters, replace = false }: UpdateOptions = {}) {
     setSearchParams((params) => {
       const next = new URLSearchParams(params);
       for (const [key, value] of Object.entries(changes)) {
         if (value === null) next.delete(key);
         else next.set(key, value);
       }
+      if (filters !== undefined) writeFilters(next, filters);
       return next;
     }, { replace });
   }
 
   function openSection(next: Section) {
-    updateParams({ section: next === "views" ? null : next, table: null, row: null });
+    updateParams({ section: next === "views" ? null : next, table: null, day: null, row: null }, { filters: "" });
   }
 
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -228,10 +236,14 @@ export function BdbDetail() {
           <BdbViews
             bdbId={id}
             viewId={searchParams.get("view")}
-            onSelectView={(viewId) => updateParams({ view: viewId, row: null })}
+            onSelectView={(viewId) => updateParams({ view: viewId, day: null, row: null }, { filters: "" })}
+            filters={readFilters(searchParams)}
+            day={searchParams.get("day")}
+            onFilter={(viewId, filters) => updateParams({ view: viewId }, { filters, replace: true })}
+            onDay={(viewId, day) => updateParams({ view: viewId, day }, { replace: true })}
             openRowId={parseRowId(searchParams.get("row"))}
             onOpenRow={(viewId, rowId) =>
-              updateParams({ view: viewId, row: rowId === null ? null : String(rowId) }, true)
+              updateParams({ view: viewId, row: rowId === null ? null : String(rowId) }, { replace: true })
             }
             showHidden={showHidden}
           />

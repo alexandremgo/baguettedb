@@ -7,7 +7,7 @@
  * Mount this with `key={formula.id}` so switching formulas starts fresh.
  */
 
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, startTransition, useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { bdbCanWrite } from "../../api/bdbs";
 import { ApiError } from "../../api/client";
@@ -29,6 +29,7 @@ import { FormulaCardsView } from "./FormulaCardsView";
 import { FormulaChecklistView } from "./FormulaChecklistView";
 import { FormulaTableView } from "./FormulaTableView";
 import { FilterChips } from "./FilterChips";
+import { fieldsFromQuery, filterQuery } from "./filterQuery";
 import { FormulaParamForm } from "./FormulaParamForm";
 import type { RecordEdit } from "./cells";
 import { FormulaRowDetail } from "./FormulaRowDetail";
@@ -41,15 +42,15 @@ import { STACKED_BREAKPOINT_QUERY } from "./LaneBoard";
 import {
   buildExportParams,
   buildRunParams,
-  defaultFields,
   defaultedSelects,
   emptyParamField,
   filterIsSet,
+  missingVisibleRequired,
   visibleParams,
   windowRunParams,
   type ParamFieldValue,
 } from "./params";
-import { initialWindowOf, type DayWindow } from "../../utils/calendar";
+import { fromISODay, initialWindowOf, windowOf, type DayWindow } from "../../utils/calendar";
 import { copyText } from "../../utils/clipboard";
 import { columnPresentation } from "../../utils/columnDisplay";
 import { viewLink } from "../../utils/rowLink";
@@ -70,6 +71,14 @@ interface FormulaViewProps {
   inPanel?: boolean;
   /** Closes the panel the formula shows in: an action's bar then offers Cancel, or Close once it has run. */
   onClose?: () => void;
+  /** The filters the view runs with, as filterQuery writes them; empty for none. */
+  filters?: string;
+  /** Runs the view with other filters, by changing filters. */
+  onFilter?: (filters: string) => void;
+  /** The day whose range a calendar shows, as an ISO day; null for the range it opens on. */
+  day?: string | null;
+  /** Moves a calendar to the range holding a day, or with null back to the one it opens on. */
+  onDay?: (day: string | null) => void;
   /** The rowid of the row whose details are open; null when none are. */
   openRowId?: number | null;
   /** Opens the details of a row, or closes them with null. */
@@ -84,6 +93,10 @@ export function FormulaView({
   annotation,
   inPanel = false,
   onClose,
+  filters = "",
+  onFilter,
+  day = null,
+  onDay,
   openRowId = null,
   onOpenRow,
 }: FormulaViewProps) {
@@ -117,21 +130,36 @@ export function FormulaView({
   // An untouched filter panel holds the params' declared defaults — the view's run binds them when
   // the fields are omitted, so showing them keeps the visible filter state truthful.
   const [fields, setFields] = useState<Record<string, ParamFieldValue>>(() =>
-    defaultFields(promptParams),
-  );
-  // The params committed by the last Run (or {} for an auto-running view). null means "not run yet".
-  const [committedParams, setCommittedParams] = useState<Record<
-    string,
-    unknown
-  > | null>(autoRun ? {} : null);
-  // Bumped on each Run so re-running with identical params still refetches fresh rows.
-  const [runNonce, setRunNonce] = useState(0);
-  // A calendar's visible days, bound to the view's window pair on every run; it opens on the display
-  // config's own range, or on the week around today, and the header moves it.
-  const [calendarWindow, setCalendarWindow] = useState<DayWindow>(() =>
-    initialWindowOf(formula.display?.window, new Date()),
+    fieldsFromQuery(promptParams, filters),
   );
   const [selected, setSelected] = useState<Set<number>>(new Set());
+  // The form follows the filters when they change from outside, as when the bdb is opened again from the sidebar.
+  const [shownFilters, setShownFilters] = useState(filters);
+  if (filters !== shownFilters) {
+    setShownFilters(filters);
+    setFields(fieldsFromQuery(promptParams, filters));
+    setSelected(new Set());
+  }
+  // The last Run: the filters it ran with, and its count, so running again with the same ones still refetches fresh rows.
+  const [lastRun, setLastRun] = useState({ filters: "", count: 0 });
+  const runCount = lastRun.filters === filters ? lastRun.count : 0;
+  // The params the view runs with, or null while it waits for a required filter: a view opened with filters runs at once
+  // when they fill the required ones, and one without waits for Run, unless it has none to fill.
+  const filtered = fieldsFromQuery(promptParams, filters);
+  const committedParams =
+    runCount > 0 || (filters !== "" && !missingVisibleRequired(promptParams, filtered))
+      ? buildRunParams(promptParams, filtered)
+      : autoRun
+        ? {}
+        : null;
+  // A calendar's visible days, bound to the view's window pair on every run; it opens on the display
+  // config's own range, or on the week around today, and the header moves it.
+  const [initialWindow] = useState<DayWindow>(() => initialWindowOf(formula.display?.window, new Date()));
+  const calendarWindow = useMemo(() => {
+    const date = day === null ? undefined : fromISODay(day);
+    return date ? windowOf(formula.display?.window, date) : initialWindow;
+  }, [day, formula.display?.window, initialWindow]);
+  const moveCalendar = (next: DayWindow) => onDay?.(next.start === initialWindow.start ? null : next.start);
   const detailRowId = detailView ? openRowId : null;
   const setDetailRowId = (rowId: number | null) => onOpenRow?.(rowId);
   // The order a board or calendar reads its rows in, given as a row opens; the load order serves otherwise.
@@ -157,7 +185,7 @@ export function FormulaView({
       bdbId,
       formula.id,
       committedParams,
-      runNonce,
+      runCount,
       calendarWindow,
     ],
     queryFn: ({ pageParam }) => {
@@ -184,9 +212,14 @@ export function FormulaView({
   });
 
   function runWith(values: Record<string, ParamFieldValue>) {
-    setCommittedParams(buildRunParams(promptParams, values));
-    setRunNonce((nonce) => nonce + 1);
+    const next = filterQuery(promptParams, values);
     setSelected(new Set());
+    // Both changes have to show at the same time. The router applies a URL change as a transition, so the count is
+    // changed in one too: applied first, it would run the view again with the filters of the previous Run.
+    startTransition(() => {
+      setLastRun((last) => ({ filters: next, count: last.count + 1 }));
+      onFilter?.(next);
+    });
   }
 
   function handleRun() {
@@ -589,7 +622,7 @@ export function FormulaView({
                   onOpenDetail={openDetail}
                   reorderDisabled={activeFilterCount > 0}
                   window={calendarWindow}
-                  onWindowChange={setCalendarWindow}
+                  onWindowChange={moveCalendar}
                   layout={laneLayout}
                 />
               ) : display?.mode === "table" ? (
