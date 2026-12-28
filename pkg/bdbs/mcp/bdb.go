@@ -15,6 +15,7 @@ import (
 	"github.com/alexandremgo/baguettedb/pkg/common/apptypes"
 	"github.com/alexandremgo/baguettedb/pkg/common/authz"
 	"github.com/alexandremgo/baguettedb/pkg/common/mcputil"
+	"github.com/alexandremgo/baguettedb/pkg/common/weblink"
 )
 
 // tableSummary is the lightweight table representation used by list_bdbs: just name + type (plus the virtual-table
@@ -69,6 +70,9 @@ type formulaEntry struct {
 	Kind        string `json:"kind"`
 	// Hidden marks an assistant-only formula: members don't see it in the app's formula list.
 	Hidden bool `json:"hidden,omitempty"`
+	// URL opens the view in the web app. Absent for an action, for a view attached to another one, and when no web
+	// app is known.
+	URL string `json:"url,omitempty"`
 	// DataAPIKeys names the Data API keys apps run the formula with, shown to the bdb's owner and editors.
 	DataAPIKeys []formulaDataAPIKey `json:"data_api_keys,omitempty"`
 }
@@ -160,7 +164,10 @@ func registerBdbTools(s *mcpserver.MCPServer, bdbSvc *service.BdbService, dbRef 
 				"foreign keys), skills with their full bodies inlined (bdb-level and table-targeted "+
 				"alike), and formulas (name, description and kind — 'view' or 'action' — their SQL and "+
 				"parameters live in "+mcputil.ToolGetFormula+"; `data_api_keys` names the Data API keys apps run "+
-				"a formula with, for the owner and editors). When a bdb is too large, schemas or "+
+				"a formula with, for the owner and editors; a view's `url` opens it in the web app, for the user "+
+				"to click: give it as is, or with &"+weblink.RowParam+"=<rowid> added to open one row, by the "+
+				"`rowid` the view returns, when the view has a detail view). "+
+				"When a bdb is too large, schemas or "+
 				"table-targeted skill bodies fall back to summaries and the `omitted` field says what "+
 				"to call instead. "+
 				"Always call this orientation tool once you have decided which bdb to work in — right "+
@@ -386,6 +393,7 @@ func describeBdbHandler(bdbSvc *service.BdbService, dbRef *DatabasesAppRef, form
 				keysByFormula = nil
 			}
 		}
+		appURL := opts.AppURL()
 		formulaEntries := make([]formulaEntry, 0, len(formulas))
 		for _, f := range formulas {
 			formulaEntries = append(formulaEntries, formulaEntry{
@@ -395,6 +403,7 @@ func describeBdbHandler(bdbSvc *service.BdbService, dbRef *DatabasesAppRef, form
 				Description: f.Description,
 				Kind:        f.Kind,
 				Hidden:      f.Hidden,
+				URL:         weblink.View(appURL, matched.ID.String(), f),
 				DataAPIKeys: toFormulaDataAPIKeys(keysByFormula[f.ID]),
 			})
 		}

@@ -17,8 +17,9 @@ const servedFileName = "serve.json"
 
 // servedJSON is a domain.ServedInstance as the file holds it.
 type servedJSON struct {
-	URL string `json:"url"`
-	PID int    `json:"pid"`
+	URL    string `json:"url"`
+	AppURL string `json:"app_url,omitempty"`
+	PID    int    `json:"pid"`
 }
 
 // ServedFile records the bdb serve running on a data directory, for other commands to find it.

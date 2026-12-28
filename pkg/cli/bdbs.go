@@ -14,6 +14,7 @@ import (
 
 	"github.com/alexandremgo/baguettedb/pkg/cli/domain"
 	"github.com/alexandremgo/baguettedb/pkg/common/apptypes"
+	"github.com/alexandremgo/baguettedb/pkg/common/weblink"
 )
 
 // newBdbsCmd builds the bdbs command group, whose commands list, describe, create, update, export and import the
@@ -119,7 +120,8 @@ func newBdbsDescribeCmd(flags *globalFlags, open localOpener) *cobra.Command {
 		Long: "describe prints what to read before working in a bdb: its tables with their columns and foreign keys, " +
 			"its skills in full (the bdb-level ones first), which say how the bdb is meant to be used, and its " +
 			"formulas, whose parameters and SQL formulas show prints, with, to the bdb's owner and editors, the " +
-			"Data API keys apps run each with. " + bdbArgHelp,
+			"Data API keys apps run each with. While bdb serve runs on the data directory, it also gives the link " +
+			"that opens each view in the web app. " + bdbArgHelp,
 		Args: usageArgs(argsByUsage),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runLocal(cmd, flags, open, func(l *local) error {
@@ -131,10 +133,11 @@ func newBdbsDescribeCmd(flags *globalFlags, open localOpener) *cobra.Command {
 				if len(d.Formulas) > 0 {
 					keysByFormula = dataAPIKeys(cmd, l, d.Bdb)
 				}
+				urls := viewURLs(l.appURL(), d)
 				if asJSON {
-					return writeJSON(cmd.OutOrStdout(), toBdbDescriptionJSON(d, keysByFormula))
+					return writeJSON(cmd.OutOrStdout(), toBdbDescriptionJSON(d, keysByFormula, urls))
 				}
-				return printDescription(cmd.OutOrStdout(), d, keysByFormula)
+				return printDescription(cmd.OutOrStdout(), d, keysByFormula, urls)
 			})
 		},
 	}
@@ -142,10 +145,24 @@ func newBdbsDescribeCmd(flags *globalFlags, open localOpener) *cobra.Command {
 	return cmd
 }
 
+// viewURLs returns the links that open the views of d in the web app at appURL, by formula ID: none for a formula with
+// nothing to open.
+func viewURLs(appURL string, d domain.BdbDescription) map[string]string {
+	urls := map[string]string{}
+	for _, f := range d.Formulas {
+		if link := weblink.View(appURL, d.ID.String(), f); link != "" {
+			urls[f.ID] = link
+		}
+	}
+	return urls
+}
+
 // printDescription writes d to w: a heading with the account's role, the description and the owner, then a section
 // each for the tables with their columns and foreign keys, the skills in full, and the formulas with their Data API
-// keys from keysByFormula.
-func printDescription(w io.Writer, d domain.BdbDescription, keysByFormula map[string][]domain.DataAPIKey) error {
+// keys from keysByFormula. The links in urls, by formula ID, make a last section, left out when there are none.
+func printDescription(
+	w io.Writer, d domain.BdbDescription, keysByFormula map[string][]domain.DataAPIKey, urls map[string]string,
+) error {
 	var out strings.Builder
 	fmt.Fprintf(&out, "%s  (%s)\n", d.Name, d.Role)
 	if d.Description != "" {
@@ -197,6 +214,20 @@ func printDescription(w io.Writer, d domain.BdbDescription, keysByFormula map[st
 		out.WriteString("No formulas.\n")
 	} else if err := writeFormulaList(&out, d.Formulas, keysByFormula); err != nil {
 		return err
+	}
+
+	if len(urls) > 0 {
+		var rows [][]string
+		for _, f := range d.Formulas {
+			if link := urls[f.ID]; link != "" {
+				rows = append(rows, []string{f.Name, link})
+			}
+		}
+		out.WriteString("\nLINKS\n")
+		if err := writeTable(&out, []string{"VIEW", "URL"}, rows); err != nil {
+			return err
+		}
+		out.WriteString("Add &" + weblink.RowParam + "=<rowid> to open one row, in a view that has a detail view.\n")
 	}
 	_, err := io.WriteString(w, out.String())
 	return err

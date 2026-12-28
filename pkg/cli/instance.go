@@ -17,6 +17,8 @@ import (
 	"github.com/spf13/cobra"
 
 	authmodule "github.com/alexandremgo/baguettedb/pkg/auth"
+	bdbsmodule "github.com/alexandremgo/baguettedb/pkg/bdbs"
+	"github.com/alexandremgo/baguettedb/pkg/cli/adapters/datadir"
 	"github.com/alexandremgo/baguettedb/pkg/cli/adapters/intraprocess"
 	"github.com/alexandremgo/baguettedb/pkg/cli/domain"
 	"github.com/alexandremgo/baguettedb/pkg/cli/service"
@@ -27,6 +29,7 @@ import (
 	"github.com/alexandremgo/baguettedb/pkg/databases/adapters/filekek"
 	"github.com/alexandremgo/baguettedb/pkg/instance"
 	"github.com/alexandremgo/baguettedb/pkg/mcpgateway"
+	"github.com/alexandremgo/baguettedb/pkg/webui"
 )
 
 // serverName is the name the local instance reports to MCP clients, distinct from a hosted instance.
@@ -77,6 +80,7 @@ func openInstance(
 		ImplicitOwner:  true,
 		Gateway:        gatewayOptions(localPreamble(dataDir, as)),
 	}
+	opts.Bdbs.AppURL = runningAppURL(dataDir, logger)
 	if guard != nil {
 		opts.GatewayServerOptions = []mcpserver.ServerOption{mcpserver.WithToolHandlerMiddleware(guard.toolMiddleware)}
 	}
@@ -127,7 +131,9 @@ func openServedInstance(
 	if v, ok := os.LookupEnv("BAGUETTEDB_APP_BASE_URL"); !ok || v == "" {
 		cfg.AppBaseURL = publicURL
 	}
+	appURL := servedAppURL(publicURL)
 	inst, err := newInstance(ctx, cfg, logger, instance.Options{
+		Bdbs:      bdbsmodule.SetupOptions{AppURL: func() string { return appURL }},
 		Auth:      authmodule.SetupOptions{TokenHint: servedTokenHint, SessionCookieName: sessionCookieName(dataDir)},
 		Databases: dbmodule.SetupOptions{NewerPlatformSchemaMessage: newerBdbServed},
 		Middlewares: []func(http.Handler) http.Handler{
@@ -141,6 +147,32 @@ func openServedInstance(
 		return nil, err
 	}
 	return inst, watchOpened(inst, guard, cfg)
+}
+
+// servedAppURL returns the address of the web app of an instance served at publicURL: BAGUETTEDB_APP_BASE_URL when the
+// environment sets it, publicURL when this binary has the web app, and an empty string otherwise.
+func servedAppURL(publicURL string) string {
+	if v := os.Getenv("BAGUETTEDB_APP_BASE_URL"); v != "" {
+		return v
+	}
+	if webui.Embedded() {
+		return publicURL
+	}
+	return ""
+}
+
+// runningAppURL returns a function that gives the address of the web app of the bdb serve running on dataDir, and an
+// empty string while there is none. It looks on every call, since a server can start or stop at any time. A record of
+// the server that can't be read counts as no server, with a warning in logger.
+func runningAppURL(dataDir string, logger zerolog.Logger) func() string {
+	served := datadir.NewServedFile(dataDir)
+	return func() string {
+		running, _, err := served.Current()
+		if err != nil {
+			logger.Warn().Err(err).Msg("could not look for a running server, so views have no links")
+		}
+		return running.AppURL
+	}
 }
 
 // newInstance composes the local instance as instance.New does, refusing an instance store a newer version of bdb
@@ -209,6 +241,9 @@ type local struct {
 
 	// email is the email of the account the commands act as.
 	email string
+
+	// appURL returns the address of the web app served on the data directory, or an empty string when none is.
+	appURL func() string
 }
 
 // localOpener opens the local instance on dataDir, acting as the account with email as, or the owner when as is
@@ -249,7 +284,8 @@ func openLocal(ctx context.Context, dataDir, as string, logger zerolog.Logger) (
 		owner:    service.NewOwnerService(auth, inst.Owner.ID),
 		close:    inst.Close,
 
-		email: email,
+		email:  email,
+		appURL: runningAppURL(dataDir, logger),
 	}, nil
 }
 

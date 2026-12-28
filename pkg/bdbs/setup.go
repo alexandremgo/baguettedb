@@ -71,6 +71,11 @@ type SetupOptions struct {
 	// If nil, the module uses quota.Fixed over the config values.
 	QuotaResolver quota.Resolver
 
+	// AppURL returns the address of the web app that MCP answers link to, or an empty string while there is none. The
+	// server calls it for each answer, since a local web app can start or stop while the instance runs. When nil, the
+	// configured AppBaseURL is used.
+	AppURL func() string
+
 	// ExtraRoutes registers additional routes on the bdbs router after all
 	// built-in routes are mounted. Receives the router and shared dependencies
 	// so extensions can mount both public and authenticated routes.
@@ -134,11 +139,17 @@ func Setup(
 		opts.ExtraRoutes(router, extDeps)
 	}
 
+	appURL := opts.AppURL
+	if appURL == nil {
+		appURL = func() string { return cfg.AppBaseURL }
+	}
+
 	// Creates MCP server with deferred databases app injection.
 	dbRef := &bdbsmcp.DatabasesAppRef{}
 	mcpSrv := bdbsmcp.NewServer(bdbSvc, dbRef, st.dataAPIKeySvc, bdbsmcp.Options{
 		SkillBodyBudgetBytes: cfg.MCPDescribeBdbSkillBodyBudgetBytes,
 		SchemaTableLimit:     cfg.MCPDescribeBdbSchemaTableLimit,
+		AppURL:               appURL,
 	}, logger)
 
 	// Prepares the soft-delete purge runner; SetDatabasesApp starts it once the databases dependency it sweeps

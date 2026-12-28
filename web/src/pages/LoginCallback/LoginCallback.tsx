@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../auth";
+import { pageAfterSignIn } from "../../auth/returnPage";
 import styles from "./LoginCallback.module.css";
 
 export function LoginCallback() {
@@ -29,13 +30,9 @@ export function LoginCallback() {
 
     handleCallback(code)
       .then(() => {
-        const inviteToken = sessionStorage.getItem("invite_token");
-        if (inviteToken) {
-          sessionStorage.removeItem("invite_token");
-          navigate(`/invite/${inviteToken}`, { replace: true });
-        } else {
-          navigate("/bdbs", { replace: true });
-        }
+        const page = pageAfterSignIn();
+        sessionStorage.removeItem("invite_token");
+        navigate(page, { replace: true });
       })
       .catch((err) => setError(err instanceof Error ? err.message : "Login failed"));
   }, [validationError, code, handleCallback, navigate]);

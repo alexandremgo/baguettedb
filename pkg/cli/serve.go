@@ -97,7 +97,7 @@ func newServeCmd(flags *globalFlags, open localOpener) *cobra.Command {
 			}
 			defer inst.Close()
 
-			record := domain.ServedInstance{URL: baseURL, PID: os.Getpid()}
+			record := domain.ServedInstance{URL: baseURL, AppURL: servedAppURL(baseURL), PID: os.Getpid()}
 			if err := served.Record(record); err != nil {
 				return errors.Join(err, ln.Close())
 			}

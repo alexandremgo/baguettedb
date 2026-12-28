@@ -86,6 +86,9 @@ func Formulas(formulas []*domain.Formula) []apptypes.Formula {
 			Kind:        string(f.Kind),
 			Hidden:      f.Hidden,
 		}
+		if f.AttachedToFormulaID != nil {
+			out[i].AttachedToFormulaID = f.AttachedToFormulaID.String()
+		}
 	}
 	return out
 }

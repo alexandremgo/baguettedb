@@ -66,6 +66,10 @@ interface BdbViewsProps {
   /** The view to show, by ID; the first view when it is unset or names no view. */
   viewId: string | null;
   onSelectView: (id: string) => void;
+  /** The rowid of the row whose details are open in the view; null when none are. */
+  openRowId: number | null;
+  /** Opens the details of a row of the view viewId, or closes them with null. */
+  onOpenRow: (viewId: string, rowId: number | null) => void;
   showHidden: boolean;
 }
 
@@ -73,6 +77,8 @@ export function BdbViews({
   bdbId,
   viewId,
   onSelectView,
+  openRowId,
+  onOpenRow,
   showHidden,
 }: BdbViewsProps) {
   const { data: formulas, isLoading, error } = useFormulas(bdbId);
@@ -285,6 +291,9 @@ export function BdbViews({
             bdbId={bdbId}
             formula={selected}
             chrome="compact"
+            // The row belongs to the view asked for, not to the first one shown in place of a view that is gone.
+            openRowId={viewId === null || viewId === selected.id ? openRowId : null}
+            onOpenRow={(rowId) => onOpenRow(selected.id, rowId)}
           />
         </AddOpenerContext.Provider>
       ) : (

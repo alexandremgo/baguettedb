@@ -76,10 +76,10 @@ type tableDetailJSON struct {
 	DescribeError string                 `json:"describe_error,omitempty"`
 }
 
-// toBdbDescriptionJSON converts d to its JSON shape, each formula with its Data API keys from keysByFormula, with empty
-// arrays rather than null.
+// toBdbDescriptionJSON converts d to its JSON shape, each formula with its Data API keys from keysByFormula and its
+// link from urls, with empty arrays rather than null.
 func toBdbDescriptionJSON(
-	d domain.BdbDescription, keysByFormula map[string][]domain.DataAPIKey,
+	d domain.BdbDescription, keysByFormula map[string][]domain.DataAPIKey, urls map[string]string,
 ) bdbDescriptionJSON {
 	out := bdbDescriptionJSON{
 		bdbJSON:  toBdbJSON(d.Bdb),
@@ -87,6 +87,9 @@ func toBdbDescriptionJSON(
 		Tables:   make([]tableDetailJSON, len(d.Tables)),
 		Skills:   d.Skills,
 		Formulas: toFormulaListJSON(d.Formulas, keysByFormula),
+	}
+	for i := range out.Formulas {
+		out.Formulas[i].URL = urls[out.Formulas[i].ID]
 	}
 	for i, t := range d.Tables {
 		out.Tables[i] = tableDetailJSON{
@@ -399,9 +402,11 @@ type updatedFormulaJSON struct {
 	Note string `json:"note,omitempty"`
 }
 
-// formulaListItemJSON is a formula as formulas list --json prints it, with the Data API keys apps run it with.
+// formulaListItemJSON is a formula as formulas list --json prints it, with the Data API keys apps run it with. In a
+// bdb's description, URL is the link that opens it in the web app.
 type formulaListItemJSON struct {
 	apptypes.Formula
+	URL         string           `json:"url,omitempty"`
 	DataAPIKeys []dataAPIKeyJSON `json:"data_api_keys,omitempty"`
 }
 
