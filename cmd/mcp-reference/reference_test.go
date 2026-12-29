@@ -146,7 +146,7 @@ func TestRun_WritesEveryReferenceFile(t *testing.T) {
 	if err := run(dir); err != nil {
 		t.Fatalf("run: %v", err)
 	}
-	for _, name := range []string{"mcp-tools.md", "formulas.md", "sql.md", "agent-instructions.md"} {
+	for _, name := range []string{"mcp-tools.md", "formulas.md", "sql.md", "agent-instructions.md", "starters.md"} {
 		content, err := os.ReadFile(filepath.Join(dir, name))
 		if err != nil {
 			t.Fatalf("reading %s: %v", name, err)

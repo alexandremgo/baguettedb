@@ -111,8 +111,9 @@ tool's behavior or registration in `pkg/bdbs/mcp` or `pkg/databases/mcp` must be
 ## Reference docs
 
 `docs/reference/` is generated from the code: the MCP tool reference from the tool registrations of every module,
-the two manuals `get_docs` serves, and the gateway's agent instructions. Regenerate after touching a tool
-description or input schema, an embedded manual or the instructions; CI fails when the committed files are stale.
+the manuals `get_docs` serves, the gateway's agent instructions, and the starters. Regenerate after touching a tool
+description or input schema, an embedded manual, the instructions or a starter; CI fails when the committed files are
+stale.
 
 ```bash
 make docs-reference

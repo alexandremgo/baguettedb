@@ -1,5 +1,6 @@
 // Command mcp-reference renders the reference documentation under docs/reference from the code: the MCP tool
-// registrations of every module, the embedded manuals served by get_docs, and the gateway's agent instructions.
+// registrations of every module, the embedded manuals served by get_docs, the gateway's agent instructions, and the
+// starters embedded in the binary.
 // The output is committed and checked by CI, so the reference cannot drift from the tools an instance exposes.
 package main
 
@@ -119,6 +120,12 @@ func renderAll(tools []mcplib.Tool) (map[string]string, error) {
 	}
 
 	files["agent-instructions.md"] = renderInstructionsDoc()
+
+	startersDoc, err := renderStartersDoc()
+	if err != nil {
+		return nil, err
+	}
+	files["starters.md"] = startersDoc
 	return files, nil
 }
 

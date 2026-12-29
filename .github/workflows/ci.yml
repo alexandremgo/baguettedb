@@ -60,8 +60,8 @@ jobs:
           # Pinned so a new release can't turn CI red on unchanged code; bump it together with the local install.
           version: v2.15.0
 
-      # docs/reference/ is generated from the MCP tool registrations, the embedded manuals and the gateway
-      # instructions; a change to any of them must ship with the regenerated files.
+      # docs/reference/ is generated from the MCP tool registrations, the embedded manuals, the gateway
+      # instructions and the starters; a change to any of them must ship with the regenerated files.
       - name: Check generated reference docs
         run: |
           make docs-reference
