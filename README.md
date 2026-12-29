@@ -6,7 +6,7 @@
 [![Release](https://img.shields.io/github/v/release/alexandremgo/baguettedb)](https://github.com/alexandremgo/baguettedb/releases)
 
 [Website](https://baguettedb.com) · [Install](https://baguettedb.com/docs/install/) ·
-[Documentation](https://baguettedb.com/docs/) ·
+[First steps](https://baguettedb.com/docs/first-steps/) · [Concepts](https://baguettedb.com/docs/concepts/) ·
 [Releases](https://github.com/alexandremgo/baguettedb/releases)
 
 <picture>
