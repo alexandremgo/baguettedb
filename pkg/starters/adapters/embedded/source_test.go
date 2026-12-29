@@ -235,10 +235,10 @@ func TestSortByCuratedOrder(t *testing.T) {
 	}
 }
 
-// TestCuratedOrderNamesRealStarters guards the one failure mode the ordering has: a key in
-// curatedOrder that matches no manifest is not an error, so a typo silently drops that starter into
-// the unlisted tail, in the wrong place, with every other test still green.
-func TestCuratedOrderNamesRealStarters(t *testing.T) {
+// TestCuratedOrderNamesEveryStarter checks that curatedOrder and the embedded starters hold the same keys. A typo in
+// the order, or a new starter left out of it, isn't an error at run time: the starter only shows last, where nobody
+// chose to put it.
+func TestCuratedOrderNamesEveryStarter(t *testing.T) {
 	src, err := NewSource()
 	if err != nil {
 		t.Fatalf("NewSource() error = %v", err)
@@ -248,13 +248,11 @@ func TestCuratedOrderNamesRealStarters(t *testing.T) {
 		t.Fatalf("List() error = %v", err)
 	}
 
-	keys := make(map[string]bool, len(manifests))
-	for _, m := range manifests {
-		keys[m.Key] = true
+	got := make([]string, len(manifests))
+	for i, m := range manifests {
+		got[i] = m.Key
 	}
-	for _, key := range curatedOrder {
-		if !keys[key] {
-			t.Errorf("curatedOrder names %q, which no manifest carries", key)
-		}
+	if !slices.Equal(got, curatedOrder) {
+		t.Errorf("the catalog lists %v, want curatedOrder %v", got, curatedOrder)
 	}
 }

@@ -18,18 +18,20 @@ import (
 //go:embed builtin/*.yaml
 var builtinFS embed.FS
 
-// curatedOrder is the catalog order: the keys listed here lead, in this order, and any starter not named
-// falls in behind them keeping the loader's lexical-by-filename order. Notes leads because it is the one to
-// pick when you don't yet know what you want.
+// curatedOrder is the catalog order, naming every starter. The ones that show several agents working in one place lead,
+// then Notes, the one to pick when you don't yet know what you want, then the everyday topics and the narrower ones.
+// A starter missing here falls in behind the others, in the loader's lexical-by-filename order.
 var curatedOrder = []string{
+	"ai-memory",
+	"kanban",
 	"notes",
 	"shopping-pantry",
 	"recipes-meal-plan",
-	"media-diary",
-	"places",
 	"workouts",
 	"shared-expenses",
-	"ai-memory",
+	"places",
+	"media-diary",
+	"drinks",
 }
 
 // sortByCuratedOrder reorders manifests in place so the keys named in order come first, in that order,
