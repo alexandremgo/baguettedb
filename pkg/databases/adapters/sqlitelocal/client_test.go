@@ -966,3 +966,28 @@ func TestClient_ExecuteWithRowCap(t *testing.T) {
 		t.Fatalf("no cap: rows = %d, err = %v, want 3 rows", len(res.Rows), err)
 	}
 }
+
+// TestClient_CommitRefusedByAForeignKey checks that a transaction whose commit breaks a deferred foreign key fails with
+// a query execution error, as a refused statement does, and leaves nothing behind.
+func TestClient_CommitRefusedByAForeignKey(t *testing.T) {
+	c, run := newLinkedTables(t)
+	const orphan = "INSERT INTO deferred VALUES (1, 9)"
+	run("CREATE TABLE deferred (id INTEGER, bakery INTEGER REFERENCES bakeries(id) DEFERRABLE INITIALLY DEFERRED)")
+	for name, write := range map[string]func() error{
+		"WithTx": func() error {
+			return c.WithTx(context.Background(), "ns1", false, func(ctx context.Context, tx service.Tx) error {
+				_, err := tx.Exec(ctx, orphan, nil)
+				return err
+			})
+		},
+		"ExecuteTransaction": func() error {
+			_, err := c.ExecuteTransaction(context.Background(), "ns1", []domain.SQLStatement{{SQL: orphan}})
+			return err
+		},
+	} {
+		if err := write(); !errors.Is(err, domain.ErrQueryExecution) {
+			t.Errorf("%s of a loaf without its bakery = %v, want ErrQueryExecution", name, err)
+		}
+		wantCount(t, c, "SELECT count(*) FROM deferred", 0)
+	}
+}

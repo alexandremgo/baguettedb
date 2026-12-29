@@ -749,12 +749,12 @@ func TestBuildBulkInsert_DropsTheRowIDColumnWhenARowCarriesNone(t *testing.T) {
 		{RowID: 1, Values: map[string]any{"name": "a"}},
 		{RowID: 0, Values: map[string]any{"name": "b"}},
 	}
-	stmt, err := buildBulkInsert("items", rows)
+	stmts, err := buildBulkInsert("items", rows)
 	if err != nil {
 		t.Fatalf("buildBulkInsert: %v", err)
 	}
 	want := `INSERT INTO "items" ("name") VALUES (?), (?)`
-	if stmt.SQL != want {
-		t.Errorf("sql = %q, want %q", stmt.SQL, want)
+	if len(stmts) != 1 || stmts[0].SQL != want {
+		t.Errorf("statements = %v, want only %q", stmts, want)
 	}
 }

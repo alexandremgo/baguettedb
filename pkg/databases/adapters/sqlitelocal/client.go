@@ -502,7 +502,7 @@ func (c *Client) runTx(
 	}
 	if err := txnExec(ctx, "COMMIT"); err != nil {
 		rollback()
-		return unusable, fmt.Errorf("commit: %w", err)
+		return unusable, wrapExecError(err)
 	}
 	return false, nil
 }
@@ -600,7 +600,7 @@ func (c *Client) executeTransaction(
 						Str("database_id", databaseID).
 						Msg("sqlitelocal: ROLLBACK failed after COMMIT error")
 				}
-				return fmt.Errorf("commit: %w", err)
+				return wrapExecError(err)
 			}
 
 			results = out
