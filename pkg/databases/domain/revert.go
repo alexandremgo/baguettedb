@@ -91,7 +91,7 @@ func generateRevertDelete(entry *ChangeLogEntry) (string, []TypedValue, error) {
 // change log entries, opportunistically collapsing homogeneous runs into
 // one statement to avoid N round-trips on bulk undo.
 //
-// Collapsed shapes:
+// Collapsed shapes, each split when it holds more values than SQLite takes in one statement:
 //   - All INSERT-revert on the same table → one DELETE FROM t WHERE rowid IN (?, ?, …).
 //   - All DELETE-revert on the same table with the same column set → one
 //     INSERT INTO t (cols) VALUES (?,?,?), (?,?,?), …
@@ -101,8 +101,8 @@ func generateRevertDelete(entry *ChangeLogEntry) (string, []TypedValue, error) {
 // Heterogeneous batches (mixed ops or mixed tables, or DELETE-revert
 // with non-uniform column sets) also fall back to per-row.
 //
-// Returns one SQLStatement per row in the fallback case, or one
-// collapsed SQLStatement otherwise. Empty entries returns nil, nil.
+// Returns one SQLStatement per row in the fallback case, or the
+// collapsed SQLStatements otherwise. Empty entries returns nil, nil.
 func GenerateBatchRevertSQL(entries []*ChangeLogEntry) ([]SQLStatement, error) {
 	if len(entries) == 0 {
 		return nil, nil
@@ -110,7 +110,7 @@ func GenerateBatchRevertSQL(entries []*ChangeLogEntry) ([]SQLStatement, error) {
 	if collapsed, ok, err := tryCollapseRevert(entries); err != nil {
 		return nil, err
 	} else if ok {
-		return []SQLStatement{collapsed}, nil
+		return collapsed, nil
 	}
 	out := make([]SQLStatement, len(entries))
 	for i, e := range entries {
@@ -123,45 +123,40 @@ func GenerateBatchRevertSQL(entries []*ChangeLogEntry) ([]SQLStatement, error) {
 	return out, nil
 }
 
-// tryCollapseRevert returns a single collapsed revert SQLStatement when
+// tryCollapseRevert returns the collapsed revert SQLStatements when
 // all entries share (table, op) and the op is INSERT-revert (rowid-only)
 // or DELETE-revert with a uniform column set across entries. Returns
 // ok=false otherwise; callers fall back to per-row revert.
-func tryCollapseRevert(entries []*ChangeLogEntry) (SQLStatement, bool, error) {
+func tryCollapseRevert(entries []*ChangeLogEntry) ([]SQLStatement, bool, error) {
 	first := entries[0]
 	for _, e := range entries[1:] {
 		if e.TableName != first.TableName || e.Operation != first.Operation {
-			return SQLStatement{}, false, nil
+			return nil, false, nil
 		}
 	}
 	switch first.Operation {
 	case ChangeOpInsert:
 		// One DELETE WHERE rowid IN (?, ?, …) for the whole batch.
-		placeholders := make([]string, len(entries))
-		args := make([]TypedValue, len(entries))
+		rowIDs := make([]TypedValue, len(entries))
 		for i, e := range entries {
-			placeholders[i] = "?"
-			args[i] = TextValue(e.RowID)
+			rowIDs[i] = TextValue(e.RowID)
 		}
-		sql := fmt.Sprintf("DELETE FROM %s WHERE rowid IN (%s)",
-			QuoteIdentifier(first.TableName),
-			strings.Join(placeholders, ", "))
-		return SQLStatement{SQL: sql, Args: args}, true, nil
+		return checkForeignKeysAtCommit(deleteRows(first.TableName, rowIDs)), true, nil
 
 	case ChangeOpDelete:
 		// One multi-VALUES INSERT for the whole batch — only valid if
 		// every entry has the same column set.
 		if len(first.OldValues) == 0 {
-			return SQLStatement{}, false, nil
+			return nil, false, nil
 		}
 		keys := sortedKeys(first.OldValues)
 		for _, e := range entries[1:] {
 			if len(e.OldValues) != len(keys) {
-				return SQLStatement{}, false, nil
+				return nil, false, nil
 			}
 			for _, k := range keys {
 				if _, ok := e.OldValues[k]; !ok {
-					return SQLStatement{}, false, nil
+					return nil, false, nil
 				}
 			}
 		}
@@ -180,27 +175,20 @@ func tryCollapseRevert(entries []*ChangeLogEntry) (SQLStatement, bool, error) {
 		for _, k := range keys {
 			columns = append(columns, QuoteIdentifier(k))
 		}
-		rowPlaceholders := "(" + strings.Repeat("?, ", len(columns)-1) + "?)"
-		valueGroups := make([]string, len(entries))
-		args := make([]TypedValue, 0, len(entries)*len(columns))
+		rows := make([][]TypedValue, len(entries))
 		for i, e := range entries {
-			valueGroups[i] = rowPlaceholders
 			if restoreRowID {
-				args = append(args, TextValue(e.RowID))
+				rows[i] = append(rows[i], TextValue(e.RowID))
 			}
 			for _, k := range keys {
-				args = append(args, toTypedValue(e.OldValues[k]))
+				rows[i] = append(rows[i], toTypedValue(e.OldValues[k]))
 			}
 		}
-		sql := fmt.Sprintf("INSERT INTO %s (%s) VALUES %s",
-			QuoteIdentifier(first.TableName),
-			strings.Join(columns, ", "),
-			strings.Join(valueGroups, ", "))
-		return SQLStatement{SQL: sql, Args: args}, true, nil
+		return checkForeignKeysAtCommit(insertRows(first.TableName, columns, rows)), true, nil
 
 	default:
 		// UPDATE-revert can't collapse — each row has its own SET clause.
-		return SQLStatement{}, false, nil
+		return nil, false, nil
 	}
 }
 

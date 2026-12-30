@@ -185,11 +185,11 @@ func revertDropTable(entry *ChangeLogEntry, snapshot *ChangeSnapshot) (DDLUnit, 
 	stmts := []SQLStatement{{SQL: createSQL}}
 
 	if len(snapshot.RowPayload) > 0 {
-		insert, err := buildBulkInsert(entry.ObjectName, snapshot.RowPayload)
+		inserts, err := buildBulkInsert(entry.ObjectName, snapshot.RowPayload)
 		if err != nil {
 			return DDLUnit{}, fmt.Errorf("bulk insert: %w", err)
 		}
-		stmts = append(stmts, insert)
+		stmts = append(stmts, inserts...)
 	}
 
 	for _, dep := range indexes {
@@ -375,13 +375,7 @@ func revertDropColumnRebuild(entry *ChangeLogEntry, snapshot *ChangeSnapshot) (D
 			QuoteIdentifier(tempTable), sanitizeColumnType(col.Type))},
 	}
 
-	if len(snapshot.RowPayload) > 0 {
-		captured, err := buildCapturedValuesInsert(tempTable, col.Name, snapshot.RowPayload)
-		if err != nil {
-			return DDLUnit{}, fmt.Errorf("captured values insert: %w", err)
-		}
-		stmts = append(stmts, captured)
-	}
+	stmts = append(stmts, buildCapturedValuesInsert(tempTable, col.Name, snapshot.RowPayload)...)
 
 	// CREATE the shadow table.
 	stmts = append(stmts, SQLStatement{SQL: shadowCreateSQL})
@@ -500,12 +494,12 @@ func buildShadowPopulateSQL(table, shadowTable, tempTable, capturedCol string, p
 
 // --- helpers ---
 
-// buildBulkInsert emits a single multi-VALUES INSERT that replays a uniform set of captured rows. Each row keeps its
+// buildBulkInsert emits the multi-VALUES INSERTs that replay a uniform set of captured rows. Each row keeps its
 // captured rowid, so change-log entries recorded against it stay addressable, unless a row carries no rowid or a
 // column claims a rowid alias; the remaining column order is the sorted union of value-map keys, applied to every row.
-func buildBulkInsert(table string, rows []SnapshotRow) (SQLStatement, error) {
-	if len(rows) == 0 {
-		return SQLStatement{}, errors.New("buildBulkInsert: empty rows")
+func buildBulkInsert(table string, rows []SnapshotRow) ([]SQLStatement, error) {
+	if len(rows) == 0 || len(rows[0].Values) == 0 {
+		return nil, errors.New("buildBulkInsert: no rows or no columns")
 	}
 	cols := sortedKeys(rows[0].Values)
 	restoreRowID := !shadowsRowID(cols)
@@ -519,80 +513,43 @@ func buildBulkInsert(table string, rows []SnapshotRow) (SQLStatement, error) {
 			continue
 		}
 		if len(r.Values) != len(cols) {
-			return SQLStatement{}, fmt.Errorf("row %d has %d cols, expected %d", i, len(r.Values), len(cols))
+			return nil, fmt.Errorf("row %d has %d cols, expected %d", i, len(r.Values), len(cols))
 		}
 		for _, c := range cols {
 			if _, ok := r.Values[c]; !ok {
-				return SQLStatement{}, fmt.Errorf("row %d missing column %q", i, c)
+				return nil, fmt.Errorf("row %d missing column %q", i, c)
 			}
 		}
 	}
 
-	var b strings.Builder
-	b.WriteString("INSERT INTO ")
-	b.WriteString(QuoteIdentifier(table))
-	b.WriteString(" (")
+	quoted := make([]string, 0, len(cols)+1)
 	if restoreRowID {
-		b.WriteString("rowid, ")
+		quoted = append(quoted, "rowid")
 	}
-	for i, c := range cols {
-		if i > 0 {
-			b.WriteString(", ")
-		}
-		b.WriteString(QuoteIdentifier(c))
+	for _, c := range cols {
+		quoted = append(quoted, QuoteIdentifier(c))
 	}
-	b.WriteString(") VALUES ")
-
-	args := make([]TypedValue, 0, len(rows)*(len(cols)+1))
+	values := make([][]TypedValue, len(rows))
 	for i, r := range rows {
-		if i > 0 {
-			b.WriteString(", ")
-		}
-		b.WriteString("(")
 		if restoreRowID {
-			b.WriteString("?, ")
-			args = append(args, IntegerValue(r.RowID))
+			values[i] = append(values[i], IntegerValue(r.RowID))
 		}
-		for j, c := range cols {
-			if j > 0 {
-				b.WriteString(", ")
-			}
-			b.WriteString("?")
-			args = append(args, toTypedValue(r.Values[c]))
+		for _, c := range cols {
+			values[i] = append(values[i], toTypedValue(r.Values[c]))
 		}
-		b.WriteString(")")
 	}
-
-	return SQLStatement{SQL: b.String(), Args: args}, nil
+	return checkForeignKeysAtCommit(insertRows(table, quoted, values)), nil
 }
 
-// buildCapturedValuesInsert emits the multi-VALUES INSERT that populates
+// buildCapturedValuesInsert emits the multi-VALUES INSERTs that populate
 // the _captured_<col> temp table from a DROP COLUMN snapshot's RowPayload.
-func buildCapturedValuesInsert(tempTable, colName string, rows []SnapshotRow) (SQLStatement, error) {
-	if len(rows) == 0 {
-		return SQLStatement{}, errors.New("buildCapturedValuesInsert: empty rows")
-	}
-	var b strings.Builder
-	b.WriteString("INSERT INTO ")
-	b.WriteString(QuoteIdentifier(tempTable))
-	b.WriteString(" (rowid, value) VALUES ")
-
-	args := make([]TypedValue, 0, len(rows)*2)
+func buildCapturedValuesInsert(tempTable, colName string, rows []SnapshotRow) []SQLStatement {
+	values := make([][]TypedValue, len(rows))
 	for i, r := range rows {
-		if i > 0 {
-			b.WriteString(", ")
-		}
-		b.WriteString("(?, ?)")
-		args = append(args, IntegerValue(r.RowID))
-		val, ok := r.Values[colName]
-		if !ok {
-			args = append(args, NullValue())
-			continue
-		}
-		args = append(args, toTypedValue(val))
+		// A row without the column gives nil, which is NULL.
+		values[i] = []TypedValue{IntegerValue(r.RowID), toTypedValue(r.Values[colName])}
 	}
-
-	return SQLStatement{SQL: b.String(), Args: args}, nil
+	return insertRows(tempTable, []string{"rowid", "value"}, values)
 }
 
 // buildSkillTargetInsert parses a captured DependentKindSkillTarget payload
