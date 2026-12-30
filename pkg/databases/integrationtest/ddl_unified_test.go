@@ -72,12 +72,12 @@ func TestUnifiedDDL_AddColumn_CapturesNoSnapshot(t *testing.T) {
 		DDLType: domain.DDLAlterTable,
 		Tables:  []string{"items"},
 	}
-	_, warnings, err := qs.ExecuteDDLRequestForTesting(ctx, databaseID, userID, []domain.ClassifiedStatement{stmt})
+	_, losses, err := qs.ExecuteDDLRequestForTesting(ctx, databaseID, userID, []domain.ClassifiedStatement{stmt})
 	if err != nil {
 		t.Fatalf("unified DDL: %v", err)
 	}
-	if len(warnings) != 0 {
-		t.Errorf("expected no snapshot warnings, got %d", len(warnings))
+	if len(losses) != 0 {
+		t.Errorf("expected no data losses, got %d", len(losses))
 	}
 
 	row := readSingleChangeLogRow(t, client, databaseID)
@@ -130,12 +130,12 @@ func TestUnifiedDDL_DropColumn_CapturesRowPayload(t *testing.T) {
 		DDLType: domain.DDLAlterTable,
 		Tables:  []string{"items"},
 	}
-	_, warnings, err := qs.ExecuteDDLRequestForTesting(ctx, databaseID, userID, []domain.ClassifiedStatement{stmt})
+	_, losses, err := qs.ExecuteDDLRequestForTesting(ctx, databaseID, userID, []domain.ClassifiedStatement{stmt})
 	if err != nil {
 		t.Fatalf("unified DDL: %v", err)
 	}
-	if len(warnings) != 0 {
-		t.Errorf("expected no snapshot warnings (cap=10000 > 5 rows), got %d", len(warnings))
+	if len(losses) != 0 {
+		t.Errorf("expected no data losses (cap=10000 > 5 rows), got %d", len(losses))
 	}
 
 	row := readSingleChangeLogRow(t, client, databaseID)
@@ -215,17 +215,16 @@ func TestUnifiedDDL_DropColumn_TruncatesAtCap(t *testing.T) {
 		DDLType: domain.DDLAlterTable,
 		Tables:  []string{"events"},
 	}
-	_, warnings, err := qs.ExecuteDDLRequestForTesting(ctx, databaseID, userID, []domain.ClassifiedStatement{stmt})
+	_, losses, err := qs.ExecuteDDLRequestForTesting(ctx, databaseID, userID, []domain.ClassifiedStatement{stmt})
 	if err != nil {
 		t.Fatalf("unified DDL: %v", err)
 	}
 
-	if len(warnings) != 1 {
-		t.Fatalf("expected 1 snapshot warning, got %d", len(warnings))
+	if len(losses) != 1 {
+		t.Fatalf("expected 1 data loss, got %d", len(losses))
 	}
-	w := warnings[0]
-	if !w.Truncated || w.Captured != maxRows || w.Total != 8 || w.Lost != 5 || w.Statement != 1 {
-		t.Errorf("warning shape wrong: %+v (want Truncated=true Captured=%d Total=8 Lost=5 Statement=1)", w, maxRows)
+	if want := (domain.DataLoss{Table: "events", Column: "payload", Rows: 8, Restorable: maxRows}); losses[0] != want {
+		t.Errorf("loss = %+v, want %+v", losses[0], want)
 	}
 
 	row := readSingleChangeLogRow(t, client, databaseID)
@@ -281,12 +280,12 @@ func TestUnifiedDDL_DropTable_CapturesEverything(t *testing.T) {
 		DDLType: domain.DDLDropTable,
 		Tables:  []string{"groceries"},
 	}
-	_, warnings, err := qs.ExecuteDDLRequestForTesting(ctx, databaseID, userID, []domain.ClassifiedStatement{stmt})
+	_, losses, err := qs.ExecuteDDLRequestForTesting(ctx, databaseID, userID, []domain.ClassifiedStatement{stmt})
 	if err != nil {
 		t.Fatalf("unified DDL: %v", err)
 	}
-	if len(warnings) != 0 {
-		t.Errorf("expected no warnings, got %d", len(warnings))
+	if len(losses) != 0 {
+		t.Errorf("expected no data losses, got %d", len(losses))
 	}
 
 	row := readSingleChangeLogRow(t, client, databaseID)

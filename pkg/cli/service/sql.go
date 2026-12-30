@@ -26,6 +26,10 @@ type statementExecutor interface {
 		ctx context.Context, bdbID uuid.UUID, sql string, intent domain.Intent, params map[string]string,
 	) (domain.QueryResult, error)
 
+	// ExecuteSchema runs sql, schema changes, in the bdb bdbID. A drop that loses more rows than an undo restores is
+	// refused (*domain.DataLossError) unless confirmDataLoss accepts it.
+	ExecuteSchema(ctx context.Context, bdbID uuid.UUID, sql string, confirmDataLoss bool) (domain.QueryResult, error)
+
 	// ExecuteJSON is Execute with the values given as a JSON object keyed by placeholder name, each bound as JSON
 	// types it.
 	ExecuteJSON(
@@ -54,6 +58,22 @@ func (s *SQLService) Run(
 		return domain.Bdb{}, domain.QueryResult{}, err
 	}
 	result, err := s.statements.Execute(ctx, b.ID, sql, intent, params)
+	if err != nil {
+		return b, domain.QueryResult{}, fmt.Errorf("in %s: %w", b.Name, err)
+	}
+	return b, result, nil
+}
+
+// RunSchema runs sql, schema changes, in the bdb ref names, and returns the bdb with the result. A drop that loses more
+// rows than an undo restores returns a *domain.DataLossError unless confirmDataLoss accepts it.
+func (s *SQLService) RunSchema(
+	ctx context.Context, ref, sql string, confirmDataLoss bool,
+) (domain.Bdb, domain.QueryResult, error) {
+	b, err := s.bdbs.Resolve(ctx, ref)
+	if err != nil {
+		return domain.Bdb{}, domain.QueryResult{}, err
+	}
+	result, err := s.statements.ExecuteSchema(ctx, b.ID, sql, confirmDataLoss)
 	if err != nil {
 		return b, domain.QueryResult{}, fmt.Errorf("in %s: %w", b.Name, err)
 	}

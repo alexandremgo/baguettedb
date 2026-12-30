@@ -400,3 +400,33 @@ func TestRun_SQL_UnopenableFile(t *testing.T) {
 			exitFailure)
 	}
 }
+
+// TestRun_SQL_Schema_DataLoss checks that sql schema refuses a drop that loses more rows than an undo restores, naming
+// the flag that accepts it, and runs it with that flag.
+func TestRun_SQL_Schema_DataLoss(t *testing.T) {
+	clearDataDirEnv(t)
+	t.Setenv("BAGUETTEDB_QUOTA_SNAPSHOT_MAX_ROWS", "3")
+	dataDir := filepath.Join(t.TempDir(), "data")
+	run := func(args ...string) (int, string) {
+		t.Helper()
+		code, _, stderr := runCLI(t, append([]string{"bdb", "--data-dir", dataDir, "--log-level", "error"}, args...)...)
+		return code, stderr
+	}
+	for _, args := range [][]string{
+		{"bdbs", "create", "Bakery"}, {"sql", "schema", "Bakery", "CREATE TABLE loaves (id INTEGER PRIMARY KEY)"},
+		{"sql", "data", "Bakery", "INSERT INTO loaves VALUES (1), (2), (3), (4), (5)"},
+	} {
+		if code, stderr := run(args...); code != 0 {
+			t.Fatalf("%v = %d %s, want 0", args, code, stderr)
+		}
+	}
+	code, stderr := run("sql", "schema", "Bakery", "DROP TABLE loaves")
+	for _, want := range []string{"in Bakery", "loses 2 of its 5 rows for good", "--confirm-data-loss"} {
+		if code == 0 || !strings.Contains(stderr, want) {
+			t.Errorf("unconfirmed drop = %d %q, want an error with %q", code, stderr, want)
+		}
+	}
+	if code, stderr := run("sql", "schema", "Bakery", "DROP TABLE loaves", "--confirm-data-loss"); code != 0 {
+		t.Errorf("confirmed drop = %d %s, want 0", code, stderr)
+	}
+}

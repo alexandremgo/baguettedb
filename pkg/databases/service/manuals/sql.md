@@ -235,6 +235,11 @@ brought back by undoing a `DROP COLUMN` is rebuilt behind the scenes and recorde
 that re-adds data (a restored column or table) included: once the bdb is full the write is refused with a clear
 error: delete rows or drop tables first.
 
+Dropping a table or a column saves at most {{.SnapshotMaxRows}} of its rows for the undo; the others are lost for good.
+A drop that would lose rows is refused, with how many, and nothing in the request runs. To go ahead, once the bdb's
+owner agrees to lose them, send the same request again with `confirm_data_loss` set to true (`--confirm-data-loss` on
+the command line). To keep a copy of the rows, export the bdb before that.
+
 ## Triggers and undo
 
 The rows a trigger writes are part of the batch that fired it, so undo, redo and revert write them back as

@@ -6,23 +6,12 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+	"github.com/rs/zerolog"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/alexandremgo/baguettedb/pkg/databases/domain"
 )
-
-// SnapshotWarning reports a truncated pre-image capture: a destructive DDL statement touched more rows than the
-// snapshot cap, so a reversal restores only the captured rows. Carries the raw counts (captured / total / lost) and
-// the 1-based index of the statement whose capture was truncated, which tells the statements of a multi-statement
-// request apart.
-type SnapshotWarning struct {
-	Truncated bool
-	Captured  int
-	Total     int
-	Lost      int
-	Statement int
-}
 
 // executeDDLRequest runs a request of N>=1 user DDL statements through the DDL pipeline inside one transaction —
 // pre-image capture, execution, _change_log and _change_snapshots writes, trigger regeneration, and the batch close
@@ -33,14 +22,15 @@ type SnapshotWarning struct {
 // execution, so one whose meaning changed since classification is still refused; the pipeline's own reads and
 // writes on platform tables go through ExecInternal.
 //
-// On success the returned snapshotWarnings slice has one entry per truncated statement (empty when nothing was
-// truncated).
+// The returned losses have one entry per drop that removed more rows than an undo restores. Without confirmDataLoss,
+// such a request is rolled back whole and returns them as a *domain.DataLossError.
 func (s *QueryService) executeDDLRequest(
 	ctx context.Context,
 	databaseID string,
 	userID uuid.UUID,
 	stmts []domain.ClassifiedStatement,
-) (*domain.QueryResult, []SnapshotWarning, error) {
+	confirmDataLoss bool,
+) (*domain.QueryResult, []domain.DataLoss, error) {
 	ctx, span := tracer.Start(ctx, "QueryService.executeDDLRequest",
 		trace.WithAttributes(
 			attribute.String("database_id", databaseID),
@@ -52,14 +42,17 @@ func (s *QueryService) executeDDLRequest(
 
 	batchID := uuid.NewString()
 	var result *domain.QueryResult
-	var warnings []SnapshotWarning
+	var losses []domain.DataLoss
 	err := s.executor.WithTx(ctx, databaseID, false, func(ctx context.Context, tx Tx) error {
 		units, err := s.userDDLUnits(tx, stmts)
 		if err != nil {
 			return err
 		}
-		result, warnings, err = s.executeDDLRequestInTx(ctx, tx, databaseID, userID, units, batchID,
+		result, losses, err = s.executeDDLRequestInTx(ctx, tx, userID, units, batchID,
 			domain.ChangeOriginChange, undoStackPushAndRedoClearStmts(batchID, userID))
+		if err == nil && len(losses) > 0 && !confirmDataLoss {
+			return &domain.DataLossError{Losses: losses}
+		}
 		return err
 	})
 	if err != nil {
@@ -71,7 +64,8 @@ func (s *QueryService) executeDDLRequest(
 	postCommitCtx := context.WithoutCancel(ctx)
 	s.cleanupStack(postCommitCtx, databaseID, domain.UndoStackTable, userID)
 	s.dbSvc.RefreshStoredSize(postCommitCtx, databaseID)
-	return result, warnings, nil
+	s.logDataLosses(zerolog.InfoLevel, databaseID, batchID, losses)
+	return result, losses, nil
 }
 
 // executeDDLRequestInTx runs a DDL batch inside the transaction tx: the units in order, then the batch close. The
@@ -84,37 +78,47 @@ func (s *QueryService) executeDDLRequest(
 func (s *QueryService) executeDDLRequestInTx(
 	ctx context.Context,
 	tx Tx,
-	databaseID string,
 	userID uuid.UUID,
 	units []domain.DDLUnit,
 	batchID string,
 	origin string,
 	stackStmts []domain.SQLStatement,
-) (*domain.QueryResult, []SnapshotWarning, error) {
-	result, warnings, err := s.runDDLUnitsInTx(ctx, tx, databaseID, userID, units, batchID, origin)
+) (*domain.QueryResult, []domain.DataLoss, error) {
+	result, losses, err := s.runDDLUnitsInTx(ctx, tx, userID, units, batchID, origin)
 	if err != nil {
 		return nil, nil, err
 	}
 	if err := closeChangeBatchInTx(ctx, tx, userID, batchID, origin, stackStmts); err != nil {
 		return nil, nil, err
 	}
-	return result, warnings, nil
+	return result, losses, nil
+}
+
+// logDataLosses logs each of the losses of a batch at level.
+func (s *QueryService) logDataLosses(level zerolog.Level, databaseID, batchID string, losses []domain.DataLoss) {
+	for _, l := range losses {
+		s.dbSvc.logger.WithLevel(level).
+			Str("database_id", databaseID).
+			Str("batch_id", batchID).
+			Int("rows", l.Rows).
+			Int("restorable_rows", l.Restorable).
+			Msg("a drop removed more rows than an undo restores")
+	}
 }
 
 // runDDLUnitsInTx performs units in order inside tx and records each one under batchID with origin: the pre-image is
 // captured (snapshot + metadata), the unit's statements run, the _change_log DDL row is written, and the optional
 // _change_snapshots row is written for destructive shapes. Per-table change-log triggers are regenerated once at the
-// end for every table whose shape changed. The result is the last unit's, carrying batchID; snapshotWarnings has one
-// entry per truncated capture.
+// end for every table whose shape changed. The result is the last unit's, carrying batchID; the losses have
+// one entry per drop that removed more rows than an undo restores.
 func (s *QueryService) runDDLUnitsInTx(
 	ctx context.Context,
 	tx Tx,
-	databaseID string,
 	userID uuid.UUID,
 	units []domain.DDLUnit,
 	batchID string,
 	origin string,
-) (*domain.QueryResult, []SnapshotWarning, error) {
+) (*domain.QueryResult, []domain.DataLoss, error) {
 	if err := rejectRenameToInMultiStmt(units); err != nil {
 		return nil, nil, err
 	}
@@ -140,7 +144,7 @@ func (s *QueryService) runDDLUnitsInTx(
 	tablesToRegen := map[string]struct{}{}
 	dropped := map[string]struct{}{}
 	var lastResult *domain.QueryResult
-	var warnings []SnapshotWarning
+	var losses []domain.DataLoss
 
 	for i, unit := range units {
 		// A fresh trigger that writes a regular table skips undo and redo replays, which write its rows back
@@ -194,23 +198,12 @@ func (s *QueryService) runDDLUnitsInTx(
 				return nil, nil, fmt.Errorf("statement %d: %w", i+1, err)
 			}
 			if snap.Truncated {
-				captured := len(snap.RowPayload)
-				lost := snap.RowCountTotal - captured
-				warnings = append(warnings, SnapshotWarning{
-					Truncated: true,
-					Captured:  captured,
-					Total:     snap.RowCountTotal,
-					Lost:      lost,
-					Statement: i + 1,
+				losses = append(losses, domain.DataLoss{
+					Table:      unit.Shape.Tables[0],
+					Column:     unit.Alter.ColumnName,
+					Rows:       snap.RowCountTotal,
+					Restorable: len(snap.RowPayload),
 				})
-				s.dbSvc.logger.Warn().
-					Str("database_id", databaseID).
-					Str("batch_id", batchID).
-					Int("stmt.index", i+1).
-					Int("snapshot.captured_rows", captured).
-					Int("snapshot.total_rows", snap.RowCountTotal).
-					Int("snapshot.lost_rows", lost).
-					Msg("DDL pre-image snapshot truncated at cap; lost rows cannot be restored by undo")
 			}
 		}
 	}
@@ -230,8 +223,8 @@ func (s *QueryService) runDDLUnitsInTx(
 		lastResult = &domain.QueryResult{}
 	}
 	lastResult.BatchID = batchID
-	span.SetAttributes(attribute.Int("snapshot.truncated_count", len(warnings)))
-	return lastResult, warnings, nil
+	span.SetAttributes(attribute.Int("snapshot.truncated_count", len(losses)))
+	return lastResult, losses, nil
 }
 
 // closeChangeBatchInTx ends a change batch inside tx: it stamps batchID and origin on every __pending__ DML row the
@@ -505,13 +498,13 @@ func isVirtualTableInTx(ctx context.Context, tx Tx, tableName string) (bool, err
 	return isVirtualTable(ctx, txQueryExecutor{tx}, "", tableName)
 }
 
-// ExecuteDDLRequestForTesting exposes executeDDLRequest for integration
-// tests that need direct access to the snapshot-warning return value.
+// ExecuteDDLRequestForTesting exposes executeDDLRequest, with data losses confirmed, for integration tests that need
+// direct access to the losses it returns.
 func (s *QueryService) ExecuteDDLRequestForTesting(
 	ctx context.Context,
 	databaseID string,
 	userID uuid.UUID,
 	stmts []domain.ClassifiedStatement,
-) (*domain.QueryResult, []SnapshotWarning, error) {
-	return s.executeDDLRequest(ctx, databaseID, userID, stmts)
+) (*domain.QueryResult, []domain.DataLoss, error) {
+	return s.executeDDLRequest(ctx, databaseID, userID, stmts, true)
 }

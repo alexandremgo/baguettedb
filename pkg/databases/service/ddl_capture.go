@@ -11,6 +11,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/alexandremgo/baguettedb/pkg/common/authz"
+	"github.com/alexandremgo/baguettedb/pkg/common/quota"
 	"github.com/alexandremgo/baguettedb/pkg/databases/domain"
 )
 
@@ -265,41 +266,28 @@ func captureSchemaObject(
 	return &snap, nil
 }
 
-// SnapshotPolicy describes how a destructive-DDL pre-image capture
-// should be bounded. v1 always uses SnapshotModeTruncate; a future
-// SnapshotModeRejectWithConfirmation can be added without changing the
-// call site or response envelope.
+// SnapshotPolicy bounds a destructive-DDL pre-image capture: at most Cap of the table's Total rows are saved.
 type SnapshotPolicy struct {
 	Cap   int
 	Total int
-	Mode  SnapshotMode
 }
 
-// SnapshotMode enumerates the policy responses when row count > cap.
-type SnapshotMode int
+// snapshotMaxRows returns how many rows of a dropped table or column are saved under limits.
+func snapshotMaxRows(limits quota.Limits) int {
+	if limits.SnapshotMaxRows <= 0 {
+		return domain.DefaultSnapshotMaxRows
+	}
+	return limits.SnapshotMaxRows
+}
 
-// SnapshotMode values.
-const (
-	SnapshotModeTruncate SnapshotMode = iota
-	// SnapshotModeRejectWithConfirmation is reserved for future use; v1
-	// always returns SnapshotModeTruncate.
-)
-
-// evaluateSnapshotPolicy reads the source table's row count and the
-// per-role snapshot cap, and decides how to bound the capture. The
-// decision lives in this dedicated function so a future "reject with
-// confirmation token" mode is a one-branch swap — no call-site or
-// response-envelope changes required.
+// evaluateSnapshotPolicy reads the source table's row count and the per-role snapshot cap.
 func (s *QueryService) evaluateSnapshotPolicy(
 	ctx context.Context,
 	tx Tx,
 	tableName string,
 ) (SnapshotPolicy, error) {
 	roles := authz.RolesFromContext(ctx)
-	maxRows := s.quotaResolver(roles).SnapshotMaxRows
-	if maxRows <= 0 {
-		maxRows = domain.DefaultSnapshotMaxRows
-	}
+	maxRows := snapshotMaxRows(s.quotaResolver(roles))
 
 	r, err := tx.ExecInternal(ctx, domain.FormatCaptureRowCountSQL(tableName), nil)
 	if err != nil {
@@ -314,7 +302,6 @@ func (s *QueryService) evaluateSnapshotPolicy(
 	return SnapshotPolicy{
 		Cap:   maxRows,
 		Total: total,
-		Mode:  SnapshotModeTruncate,
 	}, nil
 }
 

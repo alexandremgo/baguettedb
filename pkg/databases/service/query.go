@@ -101,7 +101,19 @@ func (s *QueryService) Execute(
 	if len(args) > 0 {
 		argsPerStmt = [][]domain.TypedValue{args}
 	}
-	return s.execute(ctx, userID, bdbID, sql, statementArgs{perStmt: argsPerStmt}, intent)
+	return s.execute(ctx, userID, bdbID, sql, statementArgs{perStmt: argsPerStmt}, intent, false)
+}
+
+// ExecuteSchema is Execute for schema changes, with confirmDataLoss accepting the ones that lose data for good: the
+// drop of a table or a column with more rows than an undo can restore. Without it, such a request returns a
+// *domain.DataLossError and changes nothing.
+func (s *QueryService) ExecuteSchema(
+	ctx context.Context,
+	userID, bdbID uuid.UUID,
+	sql string,
+	confirmDataLoss bool,
+) (*domain.QueryResult, error) {
+	return s.execute(ctx, userID, bdbID, sql, statementArgs{}, domain.IntentSchema, confirmDataLoss)
 }
 
 // ExecuteNamed is Execute for values given by placeholder name: params maps a name, without its sigil ("x" for ":x"),
@@ -119,7 +131,7 @@ func (s *QueryService) ExecuteNamed(
 	if params == nil {
 		params = map[string]domain.TypedValue{}
 	}
-	return s.execute(ctx, userID, bdbID, sql, statementArgs{named: params}, intent)
+	return s.execute(ctx, userID, bdbID, sql, statementArgs{named: params}, intent, false)
 }
 
 // statementArgs carries the bound values of a request in one of two forms: perStmt holds one positional slice per
@@ -141,7 +153,7 @@ func (s *QueryService) ExecuteStatements(
 	argsPerStmt [][]domain.TypedValue,
 	intent domain.OperationIntent,
 ) (*domain.QueryResult, error) {
-	return s.execute(ctx, userID, bdbID, sql, statementArgs{perStmt: argsPerStmt}, intent)
+	return s.execute(ctx, userID, bdbID, sql, statementArgs{perStmt: argsPerStmt}, intent, false)
 }
 
 // execute runs the shared authorize → resolve → classify → execute path with the request's bound args.
@@ -169,6 +181,7 @@ func (s *QueryService) execute(
 	sql string,
 	args statementArgs,
 	intent domain.OperationIntent,
+	confirmDataLoss bool,
 ) (*domain.QueryResult, error) {
 	ctx, span := tracer.Start(ctx, "QueryService.Execute",
 		trace.WithAttributes(
@@ -199,7 +212,7 @@ func (s *QueryService) execute(
 		runCtx, cancel = context.WithTimeout(ctx, s.requestTimeout)
 		defer cancel()
 	}
-	result, err := s.classifyAndRun(runCtx, userID, bdbID, db, sql, args, intent)
+	result, err := s.classifyAndRun(runCtx, userID, bdbID, db, sql, args, intent, confirmDataLoss)
 	if err != nil {
 		// Attributes the failure to the budget only when it fired while the caller's own ctx was still live: a client
 		// disconnect or an inherited shorter deadline must not masquerade as the query timeout.
@@ -220,6 +233,7 @@ func (s *QueryService) classifyAndRun(
 	sql string,
 	given statementArgs,
 	intent domain.OperationIntent,
+	confirmDataLoss bool,
 ) (*domain.QueryResult, error) {
 	databaseID := db.ID.String()
 
@@ -356,7 +370,7 @@ func (s *QueryService) classifyAndRun(
 	// touched table regen'd once at end-of-tx from its post-DDL schema
 	// (no prediction; the txn isolates concurrent writers).
 	if headType == domain.StatementDDL {
-		result, _, err := s.executeDDLRequest(ctx, databaseID, userID, stmts)
+		result, _, err := s.executeDDLRequest(ctx, databaseID, userID, stmts, confirmDataLoss)
 		if err != nil {
 			return nil, err
 		}
@@ -1410,9 +1424,11 @@ func (s *QueryService) applyReversalInTx(
 				return outcome, err
 			}
 			units := []domain.DDLUnit{unit}
-			if _, _, err := s.runDDLUnitsInTx(ctx, tx, databaseID, userID, units, targetBatchID, origin); err != nil {
+			_, losses, err := s.runDDLUnitsInTx(ctx, tx, userID, units, targetBatchID, origin)
+			if err != nil {
 				return outcome, err
 			}
+			s.logDataLosses(zerolog.WarnLevel, databaseID, targetBatchID, losses)
 		}
 	}
 	return outcome, closeChangeBatchInTx(ctx, tx, userID, targetBatchID, origin, stackStmts)
