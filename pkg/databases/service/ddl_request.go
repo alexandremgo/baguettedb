@@ -100,7 +100,7 @@ func (s *QueryService) logDataLosses(databaseID, batchID string, losses []domain
 			Str("database_id", databaseID).
 			Str("batch_id", batchID).
 			Int("rows", l.Rows).
-			Int("restorable_rows", l.Restorable).
+			Int("saved_rows", l.Saved).
 			Msg("a confirmed drop removed more rows than can be restored")
 	}
 }
@@ -108,8 +108,12 @@ func (s *QueryService) logDataLosses(databaseID, batchID string, losses []domain
 // runDDLUnitsInTx performs units in order inside tx and records each one under batchID with origin: the pre-image is
 // captured (snapshot + metadata), the unit's statements run, the _change_log DDL row is written, and the optional
 // _change_snapshots row is written for destructive shapes. Per-table change-log triggers are regenerated once at the
-// end for every table whose shape changed. The result is the last unit's, carrying batchID; the losses have
-// one entry per drop that removed more rows than an undo restores.
+// end for every table whose shape changed.
+//
+// The result has the batch ID and no row count. SQLite only counts the rows of inserts, updates and deletes: after a
+// schema change, it still gives the count of the last write.
+//
+// The losses have one entry for each drop that removed more rows than it saved.
 func (s *QueryService) runDDLUnitsInTx(
 	ctx context.Context,
 	tx Tx,
@@ -142,10 +146,17 @@ func (s *QueryService) runDDLUnitsInTx(
 
 	tablesToRegen := map[string]struct{}{}
 	dropped := map[string]struct{}{}
-	var lastResult *domain.QueryResult
 	var losses []domain.DataLoss
 
 	for i, unit := range units {
+		if unit.Shape.DDLType == domain.DDLAlterTable {
+			named, err := withRealNamesInTx(ctx, tx, unit)
+			if err != nil {
+				return nil, nil, fmt.Errorf("statement %d: %w", i+1, err)
+			}
+			unit = named
+		}
+
 		// A fresh trigger that writes a regular table skips undo and redo replays, which write its rows back
 		// themselves. Checked here rather than up front so a virtual table an earlier statement created counts.
 		if fresh && unit.Shape.DDLType == domain.DDLCreateTrigger {
@@ -168,11 +179,9 @@ func (s *QueryService) runDDLUnitsInTx(
 
 		// 2. Perform the unit with the support work its recorded shape calls for (pre-drop triggers for ALTER,
 		//    skill cascades for DROP / RENAME, regen tracking for CREATE).
-		r, err := s.runDDLUnit(ctx, tx, i, unit, tablesToRegen, dropped)
-		if err != nil {
+		if err := s.runDDLUnit(ctx, tx, i, unit, tablesToRegen, dropped); err != nil {
 			return nil, nil, err
 		}
-		lastResult = r
 
 		// Column names aren't visible at prepare time, so a fresh CREATE's columns are validated from the engine's
 		// post-execute schema; a violation rolls back the whole request and the table never becomes visible.
@@ -198,10 +207,10 @@ func (s *QueryService) runDDLUnitsInTx(
 			}
 			if snap.Truncated {
 				losses = append(losses, domain.DataLoss{
-					Table:      unit.Shape.Tables[0],
-					Column:     unit.Alter.ColumnName,
-					Rows:       snap.RowCountTotal,
-					Restorable: len(snap.RowPayload),
+					Table:  unit.Shape.Tables[0],
+					Column: unit.Alter.ColumnName,
+					Rows:   snap.RowCountTotal,
+					Saved:  len(snap.RowPayload),
 				})
 			}
 		}
@@ -218,12 +227,8 @@ func (s *QueryService) runDDLUnitsInTx(
 		}
 	}
 
-	if lastResult == nil {
-		lastResult = &domain.QueryResult{}
-	}
-	lastResult.BatchID = batchID
 	span.SetAttributes(attribute.Int("snapshot.truncated_count", len(losses)))
-	return lastResult, losses, nil
+	return &domain.QueryResult{BatchID: batchID, DataLoss: losses}, losses, nil
 }
 
 // closeChangeBatchInTx ends a change batch inside tx: it stamps batchID and origin on every __pending__ DML row the
@@ -280,6 +285,46 @@ func virtualTablesInTx(ctx context.Context, tx Tx) (func(name string) bool, erro
 		_, ok := virtual[strings.ToLower(name)]
 		return ok
 	}, nil
+}
+
+// withRealNamesInTx returns the ALTER TABLE unit with the real names of its table and column, as the schema has them.
+//
+// SQLite ignores the case of names: ALTER TABLE LOAVES changes the table loaves. The change log does not, so it must
+// record loaves.
+//
+// When the schema has no such table or column, the name stays as the user wrote it.
+func withRealNamesInTx(ctx context.Context, tx Tx, unit domain.DDLUnit) (domain.DDLUnit, error) {
+	table, err := realNameInTx(ctx, tx, unit.Alter.TableName,
+		"SELECT name FROM sqlite_master WHERE type = 'table' AND name = ? COLLATE NOCASE")
+	if err != nil {
+		return unit, err
+	}
+	unit.Alter.TableName = table
+	unit.Shape.Tables = []string{table}
+	if unit.Alter.Subtype == domain.AlterTableAddColumn || unit.Alter.ColumnName == "" {
+		return unit, nil
+	}
+	unit.Alter.ColumnName, err = realNameInTx(ctx, tx, unit.Alter.ColumnName,
+		"SELECT name FROM pragma_table_info(?2) WHERE name = ?1 COLLATE NOCASE", table)
+	return unit, err
+}
+
+// realNameInTx runs query to find the real name of name, and returns it. It returns name when the query finds nothing.
+//
+// query gets name as its first parameter, and args as the next ones.
+func realNameInTx(ctx context.Context, tx Tx, name, query string, args ...string) (string, error) {
+	values := []domain.TypedValue{domain.TextValue(name)}
+	for _, arg := range args {
+		values = append(values, domain.TextValue(arg))
+	}
+	r, err := tx.ExecInternal(ctx, query, values)
+	if err != nil {
+		return "", fmt.Errorf("reading the name of %q: %w", name, err)
+	}
+	if len(r.Rows) == 0 {
+		return name, nil
+	}
+	return r.Rows[0][0].String(), nil
 }
 
 // userDDLUnits wraps classified user statements as units that execute themselves, parsing each ALTER TABLE against
@@ -357,8 +402,7 @@ func rejectRenameToInMultiStmt(units []domain.DDLUnit) error {
 
 // runDDLUnit performs one unit inside the open transaction with the support work its recorded shape calls for: the
 // per-table _change_log triggers are dropped before an ALTER, _skill_targets cascade on DROP TABLE / RENAME TO, and
-// the tables whose shape changed are tracked in tablesToRegen / dropped. Returns the last statement's result so the
-// caller can preserve AffectedRowCount / LastInsertRowID parity.
+// the tables whose shape changed are tracked in tablesToRegen / dropped.
 func (s *QueryService) runDDLUnit(
 	ctx context.Context,
 	tx Tx,
@@ -366,78 +410,72 @@ func (s *QueryService) runDDLUnit(
 	unit domain.DDLUnit,
 	tablesToRegen map[string]struct{},
 	dropped map[string]struct{},
-) (*domain.QueryResult, error) {
+) error {
 	objectName := ""
 	if len(unit.Shape.Tables) > 0 {
 		objectName = unit.Shape.Tables[0]
 	}
 	// The unit's own statements run on Exec: a user's DDL stays under the authorizer, and a computed inverse unit
 	// runs inside an internal transaction where Exec already bypasses it.
-	execAll := func() (*domain.QueryResult, error) {
-		var last *domain.QueryResult
+	execAll := func() error {
 		for _, st := range unit.Exec {
-			r, e := tx.Exec(ctx, st.SQL, st.Args)
-			if e != nil {
-				return nil, fmt.Errorf("statement %d: %w", stmtIdx+1, explainExecError(e))
+			if _, e := tx.Exec(ctx, st.SQL, st.Args); e != nil {
+				return fmt.Errorf("statement %d: %w", stmtIdx+1, explainExecError(e))
 			}
-			last = r
 		}
-		return last, nil
+		return nil
 	}
 
 	switch unit.Shape.DDLType {
 	case domain.DDLAlterTable:
 		if objectName == "" {
-			return nil, fmt.Errorf("statement %d: ALTER TABLE missing target", stmtIdx+1)
+			return fmt.Errorf("statement %d: ALTER TABLE missing target", stmtIdx+1)
 		}
 		// Pre-drop the per-table _change_log triggers so the ALTER
 		// doesn't fail trigger validation against a stale NEW/OLD
 		// column reference.
 		for _, drop := range dropTriggerSet(objectName) {
 			if _, e := tx.ExecInternal(ctx, drop, nil); e != nil {
-				return nil, fmt.Errorf("statement %d: dropping pre-ALTER triggers: %w", stmtIdx+1, e)
+				return fmt.Errorf("statement %d: dropping pre-ALTER triggers: %w", stmtIdx+1, e)
 			}
 		}
-		r, e := execAll()
-		if e != nil {
-			return nil, e
+		if e := execAll(); e != nil {
+			return e
 		}
 		if unit.Alter.Subtype == domain.AlterTableRenameTo && unit.Alter.NewTableName != "" {
 			cascade := CascadeStatementOnTableRenamed(objectName, unit.Alter.NewTableName)
 			if _, ce := tx.ExecInternal(ctx, cascade.SQL, cascade.Args); ce != nil {
-				return nil, fmt.Errorf("statement %d: _skill_targets rename cascade: %w", stmtIdx+1, ce)
+				return fmt.Errorf("statement %d: _skill_targets rename cascade: %w", stmtIdx+1, ce)
 			}
 			delete(tablesToRegen, objectName)
 			tablesToRegen[unit.Alter.NewTableName] = struct{}{}
 		} else {
 			tablesToRegen[objectName] = struct{}{}
 		}
-		return r, nil
+		return nil
 
 	case domain.DDLDropTable:
-		r, e := execAll()
-		if e != nil {
-			return nil, e
+		if e := execAll(); e != nil {
+			return e
 		}
 		if objectName != "" {
 			cascade := CascadeStatementOnTableDropped(objectName)
 			if _, ce := tx.ExecInternal(ctx, cascade.SQL, cascade.Args); ce != nil {
-				return nil, fmt.Errorf("statement %d: _skill_targets cascade: %w", stmtIdx+1, ce)
+				return fmt.Errorf("statement %d: _skill_targets cascade: %w", stmtIdx+1, ce)
 			}
 			dropped[objectName] = struct{}{}
 			delete(tablesToRegen, objectName)
 		}
-		return r, nil
+		return nil
 
 	case domain.DDLCreateTable:
-		r, e := execAll()
-		if e != nil {
-			return nil, e
+		if e := execAll(); e != nil {
+			return e
 		}
 		if objectName != "" {
 			tablesToRegen[objectName] = struct{}{}
 		}
-		return r, nil
+		return nil
 
 	default:
 		// CREATE/DROP INDEX, CREATE/DROP TRIGGER, CREATE/DROP VIEW.

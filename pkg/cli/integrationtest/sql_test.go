@@ -427,8 +427,10 @@ func TestRun_SQL_Schema_DataLoss(t *testing.T) {
 			t.Errorf("unconfirmed drop = %d %q, want an error with %q", code, stderr, want)
 		}
 	}
-	if code, stderr := run("sql", "schema", "Bakery", "DROP TABLE loaves", "--confirm-data-loss"); code != 0 {
-		t.Errorf("confirmed drop = %d %s, want 0", code, stderr)
+	const lost = `Lost for good: 2 of the 5 rows of table "loaves"`
+	if code, out := run("sql", "schema", "Bakery", "DROP TABLE loaves", "--confirm-data-loss"); code != 0 ||
+		!strings.Contains(out, lost) {
+		t.Errorf("confirmed drop = %d %q, want 0 with %q", code, out, lost)
 	}
 	const missing = `Not restored: 2 of the 5 rows of table "loaves"`
 	if code, out := run("changes", "undo", "Bakery"); code != 0 || !strings.Contains(out, missing) {

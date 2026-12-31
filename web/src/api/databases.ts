@@ -41,14 +41,16 @@ export interface QueryResult {
 }
 
 /**
- * The drop of a table, or of a column, that had more rows than are saved. With a column, the counts are those of the
- * rows that have a value in it.
+ * The drop of a table, or of a column, that had more rows than a drop saves. An undo can restore the saved rows. The
+ * other rows are lost.
+ *
+ * When `column` is set, only the rows that have a value in it are counted.
  */
 export interface DataLoss {
   table_name: string;
   column?: string;
   row_count: number;
-  restorable_rows: number;
+  saved_rows: number;
 }
 
 export interface TableColumn {

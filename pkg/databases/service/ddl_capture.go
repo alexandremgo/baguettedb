@@ -545,7 +545,7 @@ func readFullTableRows(
 	if len(preDropCols) == 0 {
 		return nil, nil
 	}
-	sql := fmt.Sprintf("SELECT rowid, * FROM %s LIMIT ?", domain.QuoteIdentifier(tableName))
+	sql := fmt.Sprintf("SELECT rowid, * FROM %s ORDER BY rowid LIMIT ?", domain.QuoteIdentifier(tableName))
 	r, err := tx.ExecInternal(ctx, sql, []domain.TypedValue{domain.IntegerValue(int64(limit))})
 	if err != nil {
 		return nil, err

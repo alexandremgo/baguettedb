@@ -40,14 +40,14 @@ func setupSmallSnapshots(t *testing.T) (router chi.Router, bdbID, userID, token 
 // TestSchema_DataLoss_NeedsConfirmation checks that a request that drops more rows than an undo restores is refused
 // whole, with every loss it would cause, and goes through once confirmed.
 func TestSchema_DataLoss_NeedsConfirmation(t *testing.T) {
-	const loavesLost = "[map[restorable_rows:3 row_count:5 table_name:loaves]]"
+	const loavesLost = "[map[row_count:5 saved_rows:3 table_name:loaves]]"
 	for _, tc := range []struct {
 		name, sql, want string
 		left            float64 // loaves with a flour once the drop is confirmed and undone
 	}{
 		{"table", "DROP TABLE loaves", loavesLost, 3},
 		{"column", "ALTER TABLE loaves DROP COLUMN flour",
-			"[map[column:flour restorable_rows:3 row_count:5 table_name:loaves]]", 3},
+			"[map[column:flour row_count:5 saved_rows:3 table_name:loaves]]", 3},
 		{"with a drop that loses nothing", "DROP TABLE ovens; DROP TABLE loaves", loavesLost, 3},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -73,8 +73,8 @@ func TestSchema_DataLoss_NeedsConfirmation(t *testing.T) {
 			}
 
 			status, body = schema(map[string]any{"sql": tc.sql, "confirm_data_loss": true})
-			if status != http.StatusOK {
-				t.Fatalf("confirmed = %d %v, want 200", status, body)
+			if got := fmt.Sprint(body["data_loss"]); status != http.StatusOK || got != tc.want {
+				t.Fatalf("confirmed = %d %v, want 200 with the loss %s", status, body, tc.want)
 			}
 			mustReverse(t, router, bdbID, token, "undo")
 			if got := countQuery(t, router, bdbID, token, "SELECT count(flour) FROM loaves"); got != tc.left {
@@ -111,8 +111,12 @@ func TestMCP_ExecuteSchema_DataLoss(t *testing.T) {
 		t.Errorf("confirming with a text = %q, want an error saying what is expected", text)
 	}
 	args["confirm_data_loss"] = true
-	if r := callTool(t, c, "execute_schema", args); r.IsError {
+	r = callTool(t, c, "execute_schema", args)
+	if r.IsError {
 		t.Fatalf("confirmed drop failed: %v", r.Content)
+	}
+	if got, want := fmt.Sprint(parseToolJSON(t, r)["data_loss"]), `[2 of the 5 rows of table "loaves"]`; got != want {
+		t.Errorf("data_loss of the confirmed drop = %s, want %s", got, want)
 	}
 	if got := countQuery(t, router, bdbID, token,
 		"SELECT count(*) FROM sqlite_master WHERE name = 'loaves'"); got != 0 {
@@ -126,10 +130,10 @@ func TestReversal_DataLoss_NeedsConfirmation(t *testing.T) {
 	for _, tc := range []struct{ name, sql, count, lost, missing string }{
 		{"added column", "ALTER TABLE loaves ADD COLUMN grams INTEGER DEFAULT 500", "SELECT count(grams) FROM loaves",
 			`dropping column "grams" of table "loaves" loses 2 of its 5 values`,
-			"[map[column:grams restorable_rows:3 row_count:5 table_name:loaves]]"},
+			"[map[column:grams row_count:5 saved_rows:3 table_name:loaves]]"},
 		{"table created with its rows", "CREATE TABLE copies AS SELECT * FROM loaves", "SELECT count(*) FROM copies",
 			`dropping table "copies" loses 2 of its 5 rows`,
-			"[map[restorable_rows:3 row_count:5 table_name:copies]]"},
+			"[map[row_count:5 saved_rows:3 table_name:copies]]"},
 	} {
 		for _, reverse := range []string{"undo", "revert"} {
 			t.Run(tc.name+", "+reverse, func(t *testing.T) {

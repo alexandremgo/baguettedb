@@ -119,10 +119,10 @@ const (
 	CaptureColumnCountSQL = "SELECT COUNT(%s) FROM %s"
 
 	// CaptureColumnRowsSQL reads the (rowid, value) pairs of a column's
-	// values, capped by LIMIT. The placeholders take the pre-quoted column,
+	// values, in the order of the rowids, capped by LIMIT. The placeholders take the pre-quoted column,
 	// table and column identifiers. NULLs are left out: a restored column
 	// is NULL where nothing was captured.
-	CaptureColumnRowsSQL = "SELECT rowid, %s FROM %s WHERE %s IS NOT NULL LIMIT ?"
+	CaptureColumnRowsSQL = "SELECT rowid, %s FROM %s WHERE %s IS NOT NULL ORDER BY rowid LIMIT ?"
 
 	// CaptureTableRowsSQL reads full rows from a table, capped by LIMIT.
 	// The %s placeholder takes the pre-quoted table identifier.

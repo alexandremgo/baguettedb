@@ -784,8 +784,8 @@ func dataLossErrorResult(failure string, err error) *mcplib.CallToolResult {
 // confirmDataLossOption declares the confirm_data_loss parameter of the tools that can drop a table or a column.
 func confirmDataLossOption() mcplib.ToolOption {
 	return mcplib.WithBoolean("confirm_data_loss",
-		mcplib.Description("Accepts a drop that loses rows for good. Leave it out at first: set it to true "+
-			"only after this tool refused the drop, and the user agreed to lose the rows it names."))
+		mcplib.Description("Accepts a drop that loses rows, or values of a column, for good. Leave it out at first: "+
+			"set it to true only after this tool refused the drop, and the user agreed to lose what it names."))
 }
 
 // parseConfirmDataLoss reads confirm_data_loss from a tool's arguments, false when absent. A value that is not a

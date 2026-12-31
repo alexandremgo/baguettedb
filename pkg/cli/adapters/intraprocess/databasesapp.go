@@ -201,6 +201,9 @@ func toQueryResult(r *dbdomain.QueryResult) domain.QueryResult {
 		AffectedRows:          make([]domain.AffectedRow, len(r.AffectedRows)),
 		AffectedRowsTruncated: r.AffectedRowsTruncated,
 	}
+	for _, l := range r.DataLoss {
+		result.DataLoss = append(result.DataLoss, l.Missing())
+	}
 	for _, l := range r.NotRestored {
 		result.NotRestored = append(result.NotRestored, l.Missing())
 	}

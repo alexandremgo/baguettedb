@@ -5,21 +5,25 @@ import (
 	"strings"
 )
 
-// DataLoss is what the drop of a table or a column takes away for good: only Restorable of its Rows are saved.
+// DataLoss describes the drop of a table, or of a column, that had more rows than a drop saves. An undo can restore
+// the saved rows. The other rows are lost.
 type DataLoss struct {
 	Table string
 
-	// Column is the dropped column, empty when the whole table is dropped. Rows then counts the rows that have a value
-	// in it.
+	// Column is the dropped column. It is empty when the whole table is dropped. When it is set, Rows and Saved only
+	// count the rows that have a value in the column.
 	Column string
 
-	Rows       int
-	Restorable int
+	// Rows is how many rows there were before the drop.
+	Rows int
+
+	// Saved is how many of them were saved: the first ones, in the order of their rowids.
+	Saved int
 }
 
 // String describes the loss, e.g. `dropping table "loaves" loses 2000 of its 12000 rows for good`.
 func (l DataLoss) String() string {
-	lost := l.Rows - l.Restorable
+	lost := l.Rows - l.Saved
 	if l.Column == "" {
 		return fmt.Sprintf("dropping table %q loses %d of its %d rows for good", l.Table, lost, l.Rows)
 	}
@@ -27,9 +31,9 @@ func (l DataLoss) String() string {
 		l.Column, l.Table, lost, l.Rows)
 }
 
-// Missing describes what is missing once the drop is undone, e.g. `2000 of the 12000 rows of table "loaves"`.
+// Missing returns what the drop lost, e.g. `2000 of the 12000 rows of table "loaves"`.
 func (l DataLoss) Missing() string {
-	lost := l.Rows - l.Restorable
+	lost := l.Rows - l.Saved
 	if l.Column == "" {
 		return fmt.Sprintf("%d of the %d rows of table %q", lost, l.Rows, l.Table)
 	}
@@ -49,7 +53,7 @@ func (e *DataLossError) Error() string {
 	for i, l := range e.Losses {
 		losses[i] = l.String()
 	}
-	return fmt.Sprintf("%s: at most %d can be restored", strings.Join(losses, "; "), e.Losses[0].Restorable)
+	return fmt.Sprintf("%s: only the first %d can be restored", strings.Join(losses, "; "), e.Losses[0].Saved)
 }
 
 // Unwrap returns ErrUnconfirmedDataLoss, so errors.Is matches the sentinel.
