@@ -45,7 +45,7 @@ func newSQLRunCmd(name, short string, intent domain.Intent, flags *globalFlags, 
 	takesParams := intent != domain.IntentSchema
 	params := paramFlag{}
 	var file, paramsJSON, paramsFile string
-	var asJSON bool
+	var asJSON, confirmDataLoss bool
 	cmd := &cobra.Command{
 		Use:   name + " <bdb> [<sql> | --file <path>]",
 		Short: short,
@@ -69,10 +69,17 @@ func newSQLRunCmd(name, short string, intent domain.Intent, flags *globalFlags, 
 				var b domain.Bdb
 				var result domain.QueryResult
 				var err error
-				if spec != nil {
+				switch {
+				case intent == domain.IntentSchema:
+					b, result, err = l.sql.RunSchema(cmd.Context(), args[0], sql, confirmDataLoss)
+				case spec != nil:
 					b, result, err = l.sql.RunJSON(cmd.Context(), args[0], sql, intent, spec)
-				} else {
+				default:
 					b, result, err = l.sql.Run(cmd.Context(), args[0], sql, intent, params)
+				}
+				if refused, ok := errors.AsType[*domain.DataLossError](err); ok {
+					return fmt.Errorf("in %s: %s. To go ahead, run it again with --confirm-data-loss. To keep a copy, "+
+						"export the bdb before that with `%s bdbs export`", b.Name, refused.Message, cmd.Root().Name())
 				}
 				if refused, ok := errors.AsType[*domain.StatementKindError](err); ok {
 					return fmt.Errorf("in %s: %s", b.Name, statementKindMessage(cmd.Root().Name(), refused))
@@ -106,6 +113,10 @@ func newSQLRunCmd(name, short string, intent domain.Intent, flags *globalFlags, 
 		cmd.Flags().StringVar(&paramsJSON, "params", "", "the value of every placeholder as one JSON object")
 		cmd.Flags().StringVar(&paramsFile, "params-file", "",
 			"read the value of every placeholder as one JSON object from this file, or from stdin with -")
+	}
+	if intent == domain.IntentSchema {
+		cmd.Flags().BoolVar(&confirmDataLoss, "confirm-data-loss", false,
+			"accept a drop that loses more rows than an undo restores")
 	}
 	jsonHelp := "print the result as a JSON object: the rows changed, reduced to what changed (bdb changes " +
 		"--batch gives their whole values), and any rows RETURNING gives"

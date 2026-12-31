@@ -119,6 +119,7 @@ func manualData(limits quota.Limits, name Namer) map[string]any {
 		"MaxRowsPerRequest":        limits.MaxRowsPerRequest,
 		"MaxQueryResultRows":       limits.MaxQueryResultRows,
 		"MaxConcurrentQueries":     limits.MaxConcurrentQueries,
+		"SnapshotMaxRows":          snapshotMaxRows(limits),
 	}
 }
 

@@ -143,6 +143,9 @@ var (
 	// forbids.
 	ErrBrokenReference = fmt.Errorf("%w: FOREIGN KEY constraint failed", ErrQueryExecution)
 
+	// ErrUnconfirmedDataLoss refuses a schema change that loses data an undo can't restore, until it is confirmed.
+	ErrUnconfirmedDataLoss = errors.New("the change loses data for good")
+
 	// ErrUniqueViolation indicates that a statement failed a UNIQUE constraint.
 	// Returned by errors.Is on a *QueryExecutionError whose Code is
 	// SQLITE_CONSTRAINT_UNIQUE (2067).

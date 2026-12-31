@@ -52,7 +52,7 @@ func TestExecuteDDLRequest_RecordsAndClosesTheBatchInOneTransaction(t *testing.T
 		DDLType: domain.DDLCreateTable, Tables: []string{"items"},
 	}
 
-	result, _, err := s.executeDDLRequest(context.Background(), "ns", userID, []domain.ClassifiedStatement{stmt})
+	result, _, err := s.executeDDLRequest(context.Background(), "ns", userID, []domain.ClassifiedStatement{stmt}, false)
 	if err != nil {
 		t.Fatalf("executeDDLRequest: %v", err)
 	}

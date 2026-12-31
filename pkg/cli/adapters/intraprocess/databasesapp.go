@@ -98,8 +98,21 @@ func (a *DatabasesApp) ExecuteJSON(
 	return a.execute(ctx, bdbID, sql, intent, values)
 }
 
-// execute runs sql in the bdb bdbID with values, the decoded JSON values of its named placeholders. A schema change
-// takes none.
+// ExecuteSchema runs sql, schema changes, in the bdb bdbID and converts the result.
+// confirmDataLoss accepts a drop that loses more rows than an undo restores. Without it,
+// it returns a *domain.DataLossError.
+func (a *DatabasesApp) ExecuteSchema(
+	ctx context.Context, bdbID uuid.UUID, sql string, confirmDataLoss bool,
+) (domain.QueryResult, error) {
+	r, err := a.querySvc.ExecuteSchema(a.account.bind(ctx), a.account.ID, bdbID, sql, confirmDataLoss)
+	if err != nil {
+		return domain.QueryResult{}, executeError(err)
+	}
+	return toQueryResult(r), nil
+}
+
+// execute runs sql, a read or row changes, in the bdb bdbID with values, the decoded JSON values of its named
+// placeholders.
 func (a *DatabasesApp) execute(
 	ctx context.Context, bdbID uuid.UUID, sql string, intent domain.Intent, values map[string]any,
 ) (domain.QueryResult, error) {
@@ -110,18 +123,8 @@ func (a *DatabasesApp) execute(
 		dbIntent = dbdomain.IntentQuery
 	case domain.IntentData:
 		dbIntent = dbdomain.IntentExecute
-	case domain.IntentSchema:
-		dbIntent = dbdomain.IntentSchema
 	default:
 		return domain.QueryResult{}, fmt.Errorf("unknown statement kind %d", intent)
-	}
-
-	if intent == domain.IntentSchema {
-		r, err := a.querySvc.Execute(ctx, a.account.ID, bdbID, sql, nil, dbIntent)
-		if err != nil {
-			return domain.QueryResult{}, executeError(err)
-		}
-		return toQueryResult(r), nil
 	}
 
 	bound, err := appinput.SQLParams(values)
@@ -151,8 +154,8 @@ func decodeSQLParams(params []byte) (map[string]any, error) {
 	return values, nil
 }
 
-// executeError converts the databases app's statement-kind, formula-kind, missing-parameter and parameter value errors
-// into the command line's own; any other error passes through.
+// executeError converts the databases app's statement-kind, data-loss, formula-kind, missing-parameter and parameter
+// value errors into the command line's own; any other error passes through.
 func executeError(err error) error {
 	if refused, ok := errors.AsType[*dbdomain.StatementKindError](err); ok {
 		converted := &domain.StatementKindError{Statement: refused.Statement, Count: refused.Count}
@@ -169,6 +172,9 @@ func executeError(err error) error {
 			}
 		}
 		return converted
+	}
+	if refused, ok := errors.AsType[*dbdomain.DataLossError](err); ok {
+		return &domain.DataLossError{Message: refused.Error()}
 	}
 	if refused, ok := errors.AsType[*dbdomain.FormulaKindError](err); ok {
 		return &domain.FormulaKindError{Name: refused.Name, Kind: string(refused.Kind)}

@@ -14,9 +14,40 @@ import (
 
 // executeRequest holds the JSON body for query/mutation execution. Args carry positional bound
 // values in the same {type, value} wire shape responses use for row cells.
+//
+// ConfirmDataLoss is read by the schema endpoint only: it accepts a drop that loses data an undo can't restore.
 type executeRequest struct {
-	SQL  string         `json:"sql"`
-	Args []valueRequest `json:"args,omitempty"`
+	SQL             string         `json:"sql"`
+	Args            []valueRequest `json:"args,omitempty"`
+	ConfirmDataLoss bool           `json:"confirm_data_loss,omitempty"`
+}
+
+// dataLossResponse is the body of a schema change refused because it loses data for good.
+type dataLossResponse struct {
+	Error  string          `json:"error"`
+	Losses []dataLossEntry `json:"data_loss"`
+}
+
+// dataLossEntry is one drop that loses data. Column is absent when the whole table is dropped.
+type dataLossEntry struct {
+	TableName      string `json:"table_name"`
+	Column         string `json:"column,omitempty"`
+	RowCount       int    `json:"row_count"`
+	RestorableRows int    `json:"restorable_rows"`
+}
+
+func toDataLossResponse(refused *domain.DataLossError) dataLossResponse {
+	losses := make([]dataLossEntry, len(refused.Losses))
+	for i, l := range refused.Losses {
+		losses[i] = dataLossEntry{
+			TableName: l.Table, Column: l.Column, RowCount: l.Rows, RestorableRows: l.Restorable,
+		}
+	}
+	return dataLossResponse{
+		Error: refused.Error() + ". To go ahead, send it again with confirm_data_loss set to true. To keep a copy, " +
+			"export the bdb before that",
+		Losses: losses,
+	}
 }
 
 // valueRequest is a typed bound value in API requests, mirroring valueResponse.

@@ -213,10 +213,15 @@ func registerTools(
 					"Declare JSON-holding columns TEXT with CHECK (json_valid(col)); expression indexes on "+
 					"json_extract(...) are supported. BLOB columns can be declared but cannot hold BLOB values "+
 					"(binary belongs in TEXT as base64 or hex) — engine capabilities and rules in "+
-					mcputil.ToolGetDocs+"(topic: 'sql')."),
+					mcputil.ToolGetDocs+"(topic: 'sql'). "+
+					"Dropping a table or a column with more rows than an undo restores is refused, and the error "+
+					"says how many rows would be lost for good."),
 			mcplib.WithString("bdb_id", mcplib.Required(), mcplib.Description("Bdb ID")),
 			mcplib.WithString("sql", mcplib.Required(),
 				mcplib.Description("DDL statement(s) to execute; multiple separated by ';'")),
+			mcplib.WithBoolean("confirm_data_loss",
+				mcplib.Description("Accepts a drop that loses rows for good. Leave it out at first: set it to true "+
+					"only after this tool refused the drop, and the user agreed to lose the rows it names.")),
 		),
 		executeSchemaHandler(querySvc, opts.AffectedValueMaxChars, logger),
 	)
@@ -373,7 +378,8 @@ func executeSchemaHandler(
 			return mcplib.NewToolResultError("sql is required"), nil
 		}
 
-		result, err := querySvc.Execute(ctx, userID, bdbID, sql, nil, domain.IntentSchema)
+		confirmDataLoss, _ := args["confirm_data_loss"].(bool)
+		result, err := querySvc.ExecuteSchema(ctx, userID, bdbID, sql, confirmDataLoss)
 		if err != nil {
 			logger.Error().Err(err).
 				Str("user_id", userID.String()).Str("bdb_id", bdbID.String()).
@@ -709,6 +715,11 @@ func executeErrorResult(failure string, err error, takesParams bool) *mcplib.Cal
 			advice = "no tool runs it"
 		}
 		return mcplib.NewToolResultError(fmt.Sprintf("%s: %v; %s", failure, refused, advice))
+	}
+	if errors.Is(err, domain.ErrUnconfirmedDataLoss) {
+		return mcplib.NewToolResultError(fmt.Sprintf("%s: %v. Nothing was changed. Tell the user what would be lost, "+
+			"and that they can export the bdb from the web app first; if they agree to lose it, call this tool again "+
+			"with confirm_data_loss: true", failure, err))
 	}
 	if errors.Is(err, domain.ErrMissingParameters) {
 		if !takesParams {

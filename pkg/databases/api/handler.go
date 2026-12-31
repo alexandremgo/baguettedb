@@ -176,6 +176,9 @@ func (h *Handler) ExecuteData(w http.ResponseWriter, r *http.Request) {
 
 // ExecuteSchema handles POST /api/databases/v1/bdbs/{bdbID}/database/schema.
 // Accepts DDL (CREATE/DROP/ALTER) only; rejects DQL and DML.
+//
+// The drop of a table or a column with more rows than an undo restores answers 409 with what would be lost, unless the
+// body has confirm_data_loss set to true.
 func (h *Handler) ExecuteSchema(w http.ResponseWriter, r *http.Request) {
 	h.executeSQL(w, r, domain.IntentSchema)
 }
@@ -418,7 +421,13 @@ func (h *Handler) executeSQL(w http.ResponseWriter, r *http.Request, intent doma
 		return
 	}
 
-	result, err := h.querySvc.Execute(r.Context(), userID, bdbID, req.SQL, args, intent)
+	var result *domain.QueryResult
+	if intent == domain.IntentSchema {
+		// A schema change has no placeholder to bind args to.
+		result, err = h.querySvc.ExecuteSchema(r.Context(), userID, bdbID, req.SQL, req.ConfirmDataLoss)
+	} else {
+		result, err = h.querySvc.Execute(r.Context(), userID, bdbID, req.SQL, args, intent)
+	}
 	if err != nil {
 		h.respondQueryError(w, userID, err)
 		return
@@ -472,6 +481,10 @@ func statementKindAdvice(refused *domain.StatementKindError) string {
 func (h *Handler) respondQueryError(w http.ResponseWriter, userID uuid.UUID, err error) {
 	if conflictErr, ok := errors.AsType[*service.ConflictError](err); ok {
 		httputil.RespondJSON(w, http.StatusConflict, toChangeConflictResponse(conflictErr.Conflict))
+		return
+	}
+	if refused, ok := errors.AsType[*domain.DataLossError](err); ok {
+		httputil.RespondJSON(w, http.StatusConflict, toDataLossResponse(refused))
 		return
 	}
 	if limited, ok := errors.AsType[*domain.QueryRateLimitedError](err); ok {
