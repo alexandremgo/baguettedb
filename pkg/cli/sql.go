@@ -220,7 +220,11 @@ func printQueryResult(cmd *cobra.Command, r domain.QueryResult, intent domain.In
 	if r.BatchID != "" {
 		line += " (batch " + r.BatchID + ")"
 	}
-	_, err := fmt.Fprintln(out, line)
+	lines := []string{line}
+	for _, lost := range r.DataLoss {
+		lines = append(lines, "Lost for good: "+lost)
+	}
+	_, err := fmt.Fprintln(out, strings.Join(lines, "\n"))
 	return err
 }
 

@@ -251,6 +251,9 @@ func printReversal(cmd *cobra.Command, done string, r domain.QueryResult, asJSON
 		line += " (batch " + r.BatchID + ")"
 	}
 	lines := []string{line}
+	for _, lost := range r.DataLoss {
+		lines = append(lines, "Lost for good: "+lost)
+	}
 	for _, missing := range r.NotRestored {
 		lines = append(lines, "Not restored: "+missing+", which the drop did not save")
 	}

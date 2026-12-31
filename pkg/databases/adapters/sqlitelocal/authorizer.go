@@ -391,7 +391,9 @@ var introspectionPragmas = map[string]bool{
 	"table_xinfo":       true,
 	"foreign_key_check": true,
 	"integrity_check":   true,
-	"schema_version":    true,
+	// SQLite runs quick_check itself when a column with a CHECK is added, to check the rows already in the table.
+	"quick_check":    true,
+	"schema_version": true,
 	// table_list classifies every object as table/view/virtual/shadow (the
 	// module itself answers via xShadowName), which is how table listings
 	// exclude virtual-table internals without name heuristics.

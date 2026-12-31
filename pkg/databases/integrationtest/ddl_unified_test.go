@@ -223,7 +223,7 @@ func TestUnifiedDDL_DropColumn_TruncatesAtCap(t *testing.T) {
 	if len(losses) != 1 {
 		t.Fatalf("expected 1 data loss, got %d", len(losses))
 	}
-	if want := (domain.DataLoss{Table: "events", Column: "payload", Rows: 8, Restorable: maxRows}); losses[0] != want {
+	if want := (domain.DataLoss{Table: "events", Column: "payload", Rows: 8, Saved: maxRows}); losses[0] != want {
 		t.Errorf("loss = %+v, want %+v", losses[0], want)
 	}
 

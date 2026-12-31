@@ -63,7 +63,8 @@ type QueryResult struct {
 	BatchID               string        // Set for DML mutations; groups mutation log entries.
 	AffectedRows          []AffectedRow // Previous/new values of rows affected by the mutation.
 	AffectedRowsTruncated bool          // True if more affected rows exist than AffectedRowsMaxInResponse.
-	NotRestored           []DataLoss    // What an undo, redo or revert of a drop could not bring back.
+	DataLoss              []DataLoss    // Rows this change dropped that an undo cannot restore.
+	NotRestored           []DataLoss    // Rows this undo, redo or revert could not restore.
 }
 
 // AffectedRow describes one row changed by a DML mutation, with its before/after values.

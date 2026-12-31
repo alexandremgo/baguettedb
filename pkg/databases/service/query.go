@@ -1026,13 +1026,19 @@ func (s *QueryService) userStackPeek(userID uuid.UUID) stackPeek {
 	}
 }
 
-// reversalOutcome is what a committed reversal transaction hands to the post-commit work: the batch the reversal's
-// rows were written under, how many row changes it reversed (schema changes not counted), and what it could not bring
-// back.
+// reversalOutcome is the result of a committed reversal.
 type reversalOutcome struct {
-	batchID     string
-	rows        int
+	// batchID is the batch that the reversal recorded its changes under.
+	batchID string
+
+	// rows is the number of row changes that were reversed. It does not count schema changes.
+	rows int
+
+	// notRestored lists the rows that the reversal could not restore, because an earlier drop lost them.
 	notRestored []domain.DataLoss
+
+	// losses lists the rows that the reversal itself dropped and that cannot be restored.
+	losses []domain.DataLoss
 }
 
 // reversalTx is the transaction a reversal runs in. foreignKeysOff says whether it can rebuild a table, which drops it,
@@ -1211,7 +1217,9 @@ func recordReversalSpan(ctx context.Context, databaseID, batchID string, entries
 func (s *QueryService) finishReversal(ctx context.Context, databaseID string, o reversalOutcome) *domain.QueryResult {
 	s.cleanupChangeLog(ctx, databaseID)
 	s.dbSvc.RefreshStoredSize(ctx, databaseID)
-	result := &domain.QueryResult{BatchID: o.batchID, AffectedRowCount: int64(o.rows), NotRestored: o.notRestored}
+	result := &domain.QueryResult{
+		BatchID: o.batchID, AffectedRowCount: int64(o.rows), DataLoss: o.losses, NotRestored: o.notRestored,
+	}
 	result.AffectedRows, result.AffectedRowsTruncated = s.readAffectedRows(ctx, databaseID, o.batchID)
 	return result
 }
@@ -1435,7 +1443,6 @@ func (s *QueryService) applyReversalInTx(
 	if !tx.foreignKeysOff && slices.ContainsFunc(entries, (*domain.ChangeLogEntry).RevertRebuildsTable) {
 		return outcome, errRebuildNeedsForeignKeysOff
 	}
-	var losses []domain.DataLoss
 	for run := range domain.KindRuns(entries) {
 		if run[0].Kind.IsDML() {
 			if err := runDMLInverseInTx(ctx, tx, run); err != nil {
@@ -1455,13 +1462,13 @@ func (s *QueryService) applyReversalInTx(
 			if err != nil {
 				return outcome, err
 			}
-			losses = append(losses, lost...)
+			outcome.losses = append(outcome.losses, lost...)
 		}
 	}
-	if len(losses) > 0 && !tx.confirmDataLoss {
-		return outcome, &domain.DataLossError{Losses: losses}
+	if len(outcome.losses) > 0 && !tx.confirmDataLoss {
+		return outcome, &domain.DataLossError{Losses: outcome.losses}
 	}
-	s.logDataLosses(databaseID, targetBatchID, losses)
+	s.logDataLosses(databaseID, targetBatchID, outcome.losses)
 	return outcome, closeChangeBatchInTx(ctx, tx, userID, targetBatchID, origin, stackStmts)
 }
 
@@ -1525,7 +1532,7 @@ func (s *QueryService) reversalUnit(
 		snap = loaded
 		if snap.Truncated {
 			missing := domain.DataLoss{
-				Table: entry.ObjectName, Rows: snap.RowCountTotal, Restorable: len(snap.RowPayload),
+				Table: entry.ObjectName, Rows: snap.RowCountTotal, Saved: len(snap.RowPayload),
 			}
 			if snap.ColumnMetadata != nil {
 				missing.Column = snap.ColumnMetadata.Name

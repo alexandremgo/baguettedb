@@ -79,7 +79,10 @@ type QueryResult struct {
 	AffectedRows          []AffectedRow
 	AffectedRowsTruncated bool
 
-	// NotRestored says what an undo, redo or revert of a drop could not bring back, one text per drop.
+	// DataLoss lists the rows that this change dropped and that an undo cannot restore, one text per drop.
+	DataLoss []string
+
+	// NotRestored lists the rows that this undo, redo or revert could not restore, one text per drop.
 	NotRestored []string
 }
 

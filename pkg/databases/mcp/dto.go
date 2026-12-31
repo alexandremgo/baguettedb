@@ -25,7 +25,10 @@ type queryResult struct {
 	AffectedRows          []affectedRow `json:"affected_rows,omitempty"`
 	AffectedRowsTruncated bool          `json:"affected_rows_truncated,omitempty"`
 
-	// NotRestored says what an undo, redo or revert of a drop could not bring back, one sentence part per drop.
+	// DataLoss lists the rows that this change dropped and that an undo cannot restore, one text per drop.
+	DataLoss []string `json:"data_loss,omitempty"`
+
+	// NotRestored lists the rows that this undo, redo or revert could not restore, one text per drop.
 	NotRestored []string `json:"not_restored,omitempty"`
 }
 
@@ -213,11 +216,6 @@ func toQueryResult(qr *domain.QueryResult, maxValueChars int) queryResult {
 		})
 	}
 
-	var notRestored []string
-	for _, l := range qr.NotRestored {
-		notRestored = append(notRestored, l.Missing())
-	}
-
 	return queryResult{
 		Columns:               columns,
 		Types:                 types,
@@ -227,8 +225,18 @@ func toQueryResult(qr *domain.QueryResult, maxValueChars int) queryResult {
 		BatchID:               qr.BatchID,
 		AffectedRows:          affected,
 		AffectedRowsTruncated: qr.AffectedRowsTruncated,
-		NotRestored:           notRestored,
+		DataLoss:              missingTexts(qr.DataLoss),
+		NotRestored:           missingTexts(qr.NotRestored),
 	}
+}
+
+// missingTexts returns one text for each loss, e.g. `2000 of the 12000 rows of table "loaves"`.
+func missingTexts(losses []domain.DataLoss) []string {
+	var texts []string
+	for _, l := range losses {
+		texts = append(texts, l.Missing())
+	}
+	return texts
 }
 
 func toTableDescription(td *domain.TableDescription, skills []*domain.Skill) tableDescription {

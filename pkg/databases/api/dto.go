@@ -33,20 +33,22 @@ type dataLossResponse struct {
 	Losses []dataLossEntry `json:"data_loss"`
 }
 
-// dataLossEntry is one drop that loses data. Column is absent when the whole table is dropped; with it, the counts are
-// those of the rows that have a value in the column.
+// dataLossEntry describes one drop that lost rows: how many rows there were, and how many of them were saved.
+//
+// Column is absent when the whole table was dropped. When it is present, only the rows that have a value in the column
+// are counted.
 type dataLossEntry struct {
-	TableName      string `json:"table_name"`
-	Column         string `json:"column,omitempty"`
-	RowCount       int    `json:"row_count"`
-	RestorableRows int    `json:"restorable_rows"`
+	TableName string `json:"table_name"`
+	Column    string `json:"column,omitempty"`
+	RowCount  int    `json:"row_count"`
+	SavedRows int    `json:"saved_rows"`
 }
 
 func toDataLossEntries(losses []domain.DataLoss) []dataLossEntry {
 	entries := make([]dataLossEntry, len(losses))
 	for i, l := range losses {
 		entries[i] = dataLossEntry{
-			TableName: l.Table, Column: l.Column, RowCount: l.Rows, RestorableRows: l.Restorable,
+			TableName: l.Table, Column: l.Column, RowCount: l.Rows, SavedRows: l.Saved,
 		}
 	}
 	return entries
@@ -113,7 +115,10 @@ type queryResultResponse struct {
 	AffectedRows          []affectedRowResponse `json:"affected_rows,omitempty"`
 	AffectedRowsTruncated bool                  `json:"affected_rows_truncated,omitempty"`
 
-	// NotRestored has what an undo, redo or revert of a drop could not bring back.
+	// DataLoss lists the rows that this change dropped and that an undo cannot restore.
+	DataLoss []dataLossEntry `json:"data_loss,omitempty"`
+
+	// NotRestored lists the rows that this undo, redo or revert could not restore, because an earlier drop lost them.
 	NotRestored []dataLossEntry `json:"not_restored,omitempty"`
 }
 
@@ -325,6 +330,7 @@ func toQueryResultResponse(qr *domain.QueryResult) queryResultResponse {
 		BatchID:               qr.BatchID,
 		AffectedRows:          toAffectedRowResponses(qr.AffectedRows),
 		AffectedRowsTruncated: qr.AffectedRowsTruncated,
+		DataLoss:              toDataLossEntries(qr.DataLoss),
 		NotRestored:           toDataLossEntries(qr.NotRestored),
 	}
 }

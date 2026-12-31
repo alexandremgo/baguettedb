@@ -239,12 +239,13 @@ brought back by undoing a `DROP COLUMN` is rebuilt behind the scenes and recorde
 that re-adds data (a restored column or table) included: once the bdb is full the write is refused with a clear
 error: delete rows or drop tables first.
 
-Dropping a table or a column saves at most 10000 of its rows for the undo; the others are lost for good.
-An undo, a redo or a revert can drop too: undoing an `ADD COLUMN`, or a `CREATE TABLE … AS SELECT`, does.
+Dropping a table or a column saves its first 10000 rows for the undo, in the order of their rowids; the
+others are lost for good. An undo, a redo or a revert can drop too: undoing an `ADD COLUMN`, or a
+`CREATE TABLE … AS SELECT`, does.
 A drop that would lose rows is refused, with how many, and nothing in the request runs. To go ahead, once the bdb's
 owner agrees to lose them, send the same request again with `confirm_data_loss` set to true (`--confirm-data-loss` on
-the command line). To keep a copy of the rows, export the bdb before that. Once such a drop is undone, the answer says
-what is missing, in `not_restored`.
+the command line). To keep a copy of the rows, export the bdb before that. The answer of the confirmed request says what
+was lost, in `data_loss`, and the one of its undo what is missing, in `not_restored`.
 
 ## Triggers and undo
 
