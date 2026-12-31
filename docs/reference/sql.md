@@ -240,9 +240,11 @@ that re-adds data (a restored column or table) included: once the bdb is full th
 error: delete rows or drop tables first.
 
 Dropping a table or a column saves at most 10000 of its rows for the undo; the others are lost for good.
+An undo, a redo or a revert can drop too: undoing an `ADD COLUMN`, or a `CREATE TABLE … AS SELECT`, does.
 A drop that would lose rows is refused, with how many, and nothing in the request runs. To go ahead, once the bdb's
 owner agrees to lose them, send the same request again with `confirm_data_loss` set to true (`--confirm-data-loss` on
-the command line). To keep a copy of the rows, export the bdb before that.
+the command line). To keep a copy of the rows, export the bdb before that. Once such a drop is undone, the answer says
+what is missing, in `not_restored`.
 
 ## Triggers and undo
 

@@ -78,8 +78,7 @@ func newSQLRunCmd(name, short string, intent domain.Intent, flags *globalFlags, 
 					b, result, err = l.sql.Run(cmd.Context(), args[0], sql, intent, params)
 				}
 				if refused, ok := errors.AsType[*domain.DataLossError](err); ok {
-					return fmt.Errorf("in %s: %s. To go ahead, run it again with --confirm-data-loss. To keep a copy, "+
-						"export the bdb before that with `%s bdbs export`", b.Name, refused.Message, cmd.Root().Name())
+					return dataLossError(cmd, b, refused)
 				}
 				if refused, ok := errors.AsType[*domain.StatementKindError](err); ok {
 					return fmt.Errorf("in %s: %s", b.Name, statementKindMessage(cmd.Root().Name(), refused))
@@ -115,8 +114,7 @@ func newSQLRunCmd(name, short string, intent domain.Intent, flags *globalFlags, 
 			"read the value of every placeholder as one JSON object from this file, or from stdin with -")
 	}
 	if intent == domain.IntentSchema {
-		cmd.Flags().BoolVar(&confirmDataLoss, "confirm-data-loss", false,
-			"accept a drop that loses more rows than an undo restores")
+		addConfirmDataLossFlag(cmd, &confirmDataLoss)
 	}
 	jsonHelp := "print the result as a JSON object: the rows changed, reduced to what changed (bdb changes " +
 		"--batch gives their whole values), and any rows RETURNING gives"
@@ -224,6 +222,17 @@ func printQueryResult(cmd *cobra.Command, r domain.QueryResult, intent domain.In
 	}
 	_, err := fmt.Fprintln(out, line)
 	return err
+}
+
+// addConfirmDataLossFlag gives cmd the --confirm-data-loss flag, read into confirmed.
+func addConfirmDataLossFlag(cmd *cobra.Command, confirmed *bool) {
+	cmd.Flags().BoolVar(confirmed, "confirm-data-loss", false, "accept a drop of more rows than can be restored")
+}
+
+// dataLossError returns the error for a change of the bdb b refused for the data it loses, with how to go ahead.
+func dataLossError(cmd *cobra.Command, b domain.Bdb, refused *domain.DataLossError) error {
+	return fmt.Errorf("in %s: %s. To go ahead, run it again with --confirm-data-loss. To keep a copy, export the bdb "+
+		"before that with `%s bdbs export`", b.Name, refused.Message, cmd.Root().Name())
 }
 
 // statementKindMessage returns what to tell someone whose SQL was refused, naming the subcommand of the binary name

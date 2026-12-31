@@ -829,10 +829,14 @@ func (s *QueryService) ListChanges(
 //
 // The entry fetch, the conflict check, and the inverse run inside one transaction, so no write can land between the
 // check and the apply.
+//
+// A reversal that drops a table or a column with more rows than can be restored after it returns a
+// *domain.DataLossError and changes nothing, unless confirmDataLoss accepts it.
 func (s *QueryService) RevertChange(
 	ctx context.Context,
 	userID, bdbID uuid.UUID,
 	changeLogID int64,
+	confirmDataLoss bool,
 ) (*domain.QueryResult, error) {
 	ctx, span := tracer.Start(ctx, "QueryService.RevertChange",
 		trace.WithAttributes(
@@ -848,7 +852,7 @@ func (s *QueryService) RevertChange(
 		return nil, err
 	}
 
-	return s.revert(ctx, db.ID.String(), userID, func(
+	return s.revert(ctx, db.ID.String(), userID, confirmDataLoss, func(
 		ctx context.Context, exec internalExecutor, databaseID string,
 	) ([]*domain.ChangeLogEntry, error) {
 		entry, err := s.fetchChangeLogEntry(ctx, exec, databaseID, changeLogID)
@@ -862,10 +866,14 @@ func (s *QueryService) RevertChange(
 // RevertChangeBatch reverts all entries in a batch (DML or DDL). The batch fetch, the conflict check, and the inverse
 // statements run inside one transaction and produce a fresh revert batch on the undo stack. Returns a *ConflictError
 // on conflict.
+//
+// A reversal that drops a table or a column with more rows than can be restored after it returns a
+// *domain.DataLossError and changes nothing, unless confirmDataLoss accepts it.
 func (s *QueryService) RevertChangeBatch(
 	ctx context.Context,
 	userID, bdbID uuid.UUID,
 	batchID string,
+	confirmDataLoss bool,
 ) (*domain.QueryResult, error) {
 	ctx, span := tracer.Start(ctx, "QueryService.RevertChangeBatch",
 		trace.WithAttributes(
@@ -881,7 +889,7 @@ func (s *QueryService) RevertChangeBatch(
 		return nil, err
 	}
 
-	return s.revert(ctx, db.ID.String(), userID, func(
+	return s.revert(ctx, db.ID.String(), userID, confirmDataLoss, func(
 		ctx context.Context, exec internalExecutor, databaseID string,
 	) ([]*domain.ChangeLogEntry, error) {
 		entries, err := s.fetchChangeLogBatch(ctx, exec, databaseID, batchID)
@@ -902,8 +910,11 @@ func (s *QueryService) RevertChangeBatch(
 //
 // Returns a *ConflictError when the state has moved since the change was recorded; callers extract the structured
 // payload via errors.AsType[*ConflictError].
+//
+// A reversal that drops a table or a column with more rows than can be restored after it returns a
+// *domain.DataLossError and changes nothing, unless confirmDataLoss accepts it.
 func (s *QueryService) UndoLastChange(
-	ctx context.Context, userID, bdbID uuid.UUID,
+	ctx context.Context, userID, bdbID uuid.UUID, confirmDataLoss bool,
 ) (*domain.QueryResult, error) {
 	ctx, span := tracer.Start(ctx, "QueryService.UndoLastChange",
 		trace.WithAttributes(
@@ -917,7 +928,7 @@ func (s *QueryService) UndoLastChange(
 	if err != nil {
 		return nil, err
 	}
-	return s.undo(ctx, db.ID.String(), userID, s.userStackPeek(userID),
+	return s.undo(ctx, db.ID.String(), userID, confirmDataLoss, s.userStackPeek(userID),
 		"Undo refused: stack pointed at a _change_log batch that no longer has rows (stale stack)")
 }
 
@@ -926,8 +937,11 @@ func (s *QueryService) UndoLastChange(
 // batches, redo re-executes the original DDL statements through the normal DDL flow, which is symmetric: capture
 // pre-image, run, write fresh _change_log + snapshot rows. A new user write clears the redo stack — redo only works
 // immediately after undo.
+//
+// A reversal that drops a table or a column with more rows than can be restored after it returns a
+// *domain.DataLossError and changes nothing, unless confirmDataLoss accepts it.
 func (s *QueryService) RedoLastChange(
-	ctx context.Context, userID, bdbID uuid.UUID,
+	ctx context.Context, userID, bdbID uuid.UUID, confirmDataLoss bool,
 ) (*domain.QueryResult, error) {
 	ctx, span := tracer.Start(ctx, "QueryService.RedoLastChange",
 		trace.WithAttributes(
@@ -941,15 +955,18 @@ func (s *QueryService) RedoLastChange(
 	if err != nil {
 		return nil, err
 	}
-	return s.redo(ctx, db.ID.String(), userID, s.userStackPeek(userID),
+	return s.redo(ctx, db.ID.String(), userID, confirmDataLoss, s.userStackPeek(userID),
 		"Redo refused: stack pointed at a _change_log batch that no longer has rows (stale stack)")
 }
 
 // UndoLastChangeAnyone reverses the most recent change in the bdb regardless of who made it. Requires
 // db:manage_history (owner-only). The reversed batch lands on the *caller's* redo stack — the caller may not be the
 // original author. Same kind-dispatching semantics as UndoLastChange.
+//
+// A reversal that drops a table or a column with more rows than can be restored after it returns a
+// *domain.DataLossError and changes nothing, unless confirmDataLoss accepts it.
 func (s *QueryService) UndoLastChangeAnyone(
-	ctx context.Context, userID, bdbID uuid.UUID,
+	ctx context.Context, userID, bdbID uuid.UUID, confirmDataLoss bool,
 ) (*domain.QueryResult, error) {
 	ctx, span := tracer.Start(ctx, "QueryService.UndoLastChangeAnyone",
 		trace.WithAttributes(
@@ -963,15 +980,18 @@ func (s *QueryService) UndoLastChangeAnyone(
 	if err != nil {
 		return nil, err
 	}
-	return s.undo(ctx, db.ID.String(), userID, s.peekStackAnyone,
+	return s.undo(ctx, db.ID.String(), userID, confirmDataLoss, s.peekStackAnyone,
 		"Undo-anyone refused: stack pointed at a _change_log batch that no longer has rows (stale stack)")
 }
 
 // RedoLastChangeAnyone re-applies the most recently undone change in the bdb regardless of who undid it. Requires
 // db:manage_history (owner-only). The re-applied batch lands on the *caller's* undo stack. Same DML-revert /
 // DDL-re-execute split as RedoLastChange.
+//
+// A reversal that drops a table or a column with more rows than can be restored after it returns a
+// *domain.DataLossError and changes nothing, unless confirmDataLoss accepts it.
 func (s *QueryService) RedoLastChangeAnyone(
-	ctx context.Context, userID, bdbID uuid.UUID,
+	ctx context.Context, userID, bdbID uuid.UUID, confirmDataLoss bool,
 ) (*domain.QueryResult, error) {
 	ctx, span := tracer.Start(ctx, "QueryService.RedoLastChangeAnyone",
 		trace.WithAttributes(
@@ -985,7 +1005,7 @@ func (s *QueryService) RedoLastChangeAnyone(
 	if err != nil {
 		return nil, err
 	}
-	return s.redo(ctx, db.ID.String(), userID, s.peekStackAnyone,
+	return s.redo(ctx, db.ID.String(), userID, confirmDataLoss, s.peekStackAnyone,
 		"Redo-anyone refused: stack pointed at a _change_log batch that no longer has rows (stale stack)")
 }
 
@@ -1007,18 +1027,21 @@ func (s *QueryService) userStackPeek(userID uuid.UUID) stackPeek {
 }
 
 // reversalOutcome is what a committed reversal transaction hands to the post-commit work: the batch the reversal's
-// rows were written under and how many row changes it reversed (schema changes not counted).
+// rows were written under, how many row changes it reversed (schema changes not counted), and what it could not bring
+// back.
 type reversalOutcome struct {
-	batchID string
-	rows    int
+	batchID     string
+	rows        int
+	notRestored []domain.DataLoss
 }
 
 // reversalTx is the transaction a reversal runs in. foreignKeysOff says whether it can rebuild a table, which drops it,
-// without touching the rows that reference it.
+// without touching the rows that reference it, and confirmDataLoss whether it can drop more rows than can be restored.
 type reversalTx struct {
 	Tx
 
-	foreignKeysOff bool
+	foreignKeysOff  bool
+	confirmDataLoss bool
 }
 
 // errRebuildNeedsForeignKeysOff stops a reversal that has a table to rebuild in a transaction that enforces foreign
@@ -1029,16 +1052,17 @@ var errRebuildNeedsForeignKeysOff = errors.New("a table rebuild needs foreign ke
 // can only be turned off before it: a reversal that turns out to rebuild a table is rolled back, before it wrote
 // anything, and starts over with foreign keys off.
 func (s *QueryService) withReversalTx(
-	ctx context.Context, databaseID string, fn func(ctx context.Context, tx reversalTx) error,
+	ctx context.Context, databaseID string, confirmDataLoss bool,
+	fn func(ctx context.Context, tx reversalTx) error,
 ) error {
 	err := s.executor.WithTx(ctx, databaseID, true, func(ctx context.Context, tx Tx) error {
-		return fn(ctx, reversalTx{Tx: tx})
+		return fn(ctx, reversalTx{Tx: tx, confirmDataLoss: confirmDataLoss})
 	})
 	if !errors.Is(err, errRebuildNeedsForeignKeysOff) {
 		return err
 	}
 	return s.executor.WithRebuildTx(ctx, databaseID, func(ctx context.Context, tx Tx) error {
-		return fn(ctx, reversalTx{Tx: tx, foreignKeysOff: true})
+		return fn(ctx, reversalTx{Tx: tx, foreignKeysOff: true, confirmDataLoss: confirmDataLoss})
 	})
 }
 
@@ -1046,12 +1070,12 @@ func (s *QueryService) withReversalTx(
 // the reversal is recorded under a fresh batch with origin revert, which lands on the caller's undo stack — capped
 // after the commit like any other push — while the caller's redo stack is cleared.
 func (s *QueryService) revert(
-	ctx context.Context, databaseID string, userID uuid.UUID, load entryLoader,
+	ctx context.Context, databaseID string, userID uuid.UUID, confirmDataLoss bool, load entryLoader,
 ) (*domain.QueryResult, error) {
 	revertBatchID := uuid.New().String()
 	moves := []domain.SQLStatement{redoStackClearStmt(userID), undoStackPushStmt(revertBatchID, userID)}
 	var outcome reversalOutcome
-	err := s.withReversalTx(ctx, databaseID, func(ctx context.Context, tx reversalTx) error {
+	err := s.withReversalTx(ctx, databaseID, confirmDataLoss, func(ctx context.Context, tx reversalTx) error {
 		exec := txQueryExecutor{tx}
 		entries, err := load(ctx, exec, databaseID)
 		if err != nil {
@@ -1078,11 +1102,11 @@ func (s *QueryService) revert(
 // replaces the consumed entry on the caller's redo stack. refusal is the log line written when the stack points at a
 // batch that has no rows left.
 func (s *QueryService) undo(
-	ctx context.Context, databaseID string, userID uuid.UUID, peek stackPeek, refusal string,
+	ctx context.Context, databaseID string, userID uuid.UUID, confirmDataLoss bool, peek stackPeek, refusal string,
 ) (*domain.QueryResult, error) {
 	undoBatchID := uuid.New().String()
 	var outcome reversalOutcome
-	err := s.withReversalTx(ctx, databaseID, func(ctx context.Context, tx reversalTx) error {
+	err := s.withReversalTx(ctx, databaseID, confirmDataLoss, func(ctx context.Context, tx reversalTx) error {
 		exec := txQueryExecutor{tx}
 		position, batchID, err := peek(ctx, exec, databaseID, domain.UndoStackTable)
 		if err != nil {
@@ -1113,11 +1137,11 @@ func (s *QueryService) undo(
 // the inverse that ran, so reversing them like any other batch lands back at the original direction. The redo batch
 // lands on the caller's undo stack and the rest of the caller's redo stack survives.
 func (s *QueryService) redo(
-	ctx context.Context, databaseID string, userID uuid.UUID, peek stackPeek, refusal string,
+	ctx context.Context, databaseID string, userID uuid.UUID, confirmDataLoss bool, peek stackPeek, refusal string,
 ) (*domain.QueryResult, error) {
 	redoBatchID := uuid.New().String()
 	var outcome reversalOutcome
-	err := s.withReversalTx(ctx, databaseID, func(ctx context.Context, tx reversalTx) error {
+	err := s.withReversalTx(ctx, databaseID, confirmDataLoss, func(ctx context.Context, tx reversalTx) error {
 		exec := txQueryExecutor{tx}
 		position, undoBatchID, err := peek(ctx, exec, databaseID, domain.RedoStackTable)
 		if err != nil {
@@ -1187,7 +1211,7 @@ func recordReversalSpan(ctx context.Context, databaseID, batchID string, entries
 func (s *QueryService) finishReversal(ctx context.Context, databaseID string, o reversalOutcome) *domain.QueryResult {
 	s.cleanupChangeLog(ctx, databaseID)
 	s.dbSvc.RefreshStoredSize(ctx, databaseID)
-	result := &domain.QueryResult{BatchID: o.batchID, AffectedRowCount: int64(o.rows)}
+	result := &domain.QueryResult{BatchID: o.batchID, AffectedRowCount: int64(o.rows), NotRestored: o.notRestored}
 	result.AffectedRows, result.AffectedRowsTruncated = s.readAffectedRows(ctx, databaseID, o.batchID)
 	return result
 }
@@ -1395,7 +1419,8 @@ func (s *QueryService) fetchChangeSnapshot(
 // depend on the schema that one left.
 //
 // Entries whose reversal rebuilds a table are refused with errRebuildNeedsForeignKeysOff, before any write, when tx
-// enforces foreign keys.
+// enforces foreign keys. Drops that lose data for good are refused with a *domain.DataLossError listing them all,
+// unless tx accepts them.
 func (s *QueryService) applyReversalInTx(
 	ctx context.Context,
 	tx reversalTx,
@@ -1410,6 +1435,7 @@ func (s *QueryService) applyReversalInTx(
 	if !tx.foreignKeysOff && slices.ContainsFunc(entries, (*domain.ChangeLogEntry).RevertRebuildsTable) {
 		return outcome, errRebuildNeedsForeignKeysOff
 	}
+	var losses []domain.DataLoss
 	for run := range domain.KindRuns(entries) {
 		if run[0].Kind.IsDML() {
 			if err := runDMLInverseInTx(ctx, tx, run); err != nil {
@@ -1419,18 +1445,23 @@ func (s *QueryService) applyReversalInTx(
 			continue
 		}
 		for _, entry := range run {
-			unit, err := s.reversalUnit(ctx, tx, databaseID, entry)
+			unit, notRestored, err := s.reversalUnit(ctx, tx, databaseID, entry)
 			if err != nil {
 				return outcome, err
 			}
+			outcome.notRestored = append(outcome.notRestored, notRestored...)
 			units := []domain.DDLUnit{unit}
-			_, losses, err := s.runDDLUnitsInTx(ctx, tx, userID, units, targetBatchID, origin)
+			_, lost, err := s.runDDLUnitsInTx(ctx, tx, userID, units, targetBatchID, origin)
 			if err != nil {
 				return outcome, err
 			}
-			s.logDataLosses(zerolog.WarnLevel, databaseID, targetBatchID, losses)
+			losses = append(losses, lost...)
 		}
 	}
+	if len(losses) > 0 && !tx.confirmDataLoss {
+		return outcome, &domain.DataLossError{Losses: losses}
+	}
+	s.logDataLosses(databaseID, targetBatchID, losses)
 	return outcome, closeChangeBatchInTx(ctx, tx, userID, targetBatchID, origin, stackStmts)
 }
 
@@ -1467,16 +1498,18 @@ func explainExecError(err error) error {
 // missing snapshot or an entry the generator rejects surfaces as a query execution error: the batch is not reversible
 // as recorded.
 //
+// notRestored has what the snapshot lacks, when the drop saved fewer rows than it removed.
+//
 // A rebuilt table gets back the indexes and triggers it has now, not those it had when the entry was logged: they can
 // have changed since.
 func (s *QueryService) reversalUnit(
 	ctx context.Context, tx Tx, databaseID string, entry *domain.ChangeLogEntry,
-) (domain.DDLUnit, error) {
+) (unit domain.DDLUnit, notRestored []domain.DataLoss, err error) {
 	var snap *domain.ChangeSnapshot
 	if requiresSnapshotForRevert(entry) {
 		loaded, err := s.fetchChangeSnapshot(ctx, txQueryExecutor{tx}, databaseID, entry.ID)
 		if err != nil {
-			return domain.DDLUnit{}, err
+			return domain.DDLUnit{}, nil, err
 		}
 		if loaded == nil {
 			s.dbSvc.logger.Warn().
@@ -1486,23 +1519,33 @@ func (s *QueryService) reversalUnit(
 				Str("object_name", entry.ObjectName).
 				Str("ddl_subtype", entry.DDLSubtype).
 				Msg("Cannot reverse destructive DDL: _change_snapshots row missing")
-			return domain.DDLUnit{}, fmt.Errorf("%w: missing snapshot for change_log id %d",
+			return domain.DDLUnit{}, nil, fmt.Errorf("%w: missing snapshot for change_log id %d",
 				domain.ErrQueryExecution, entry.ID)
 		}
 		snap = loaded
+		if snap.Truncated {
+			missing := domain.DataLoss{
+				Table: entry.ObjectName, Rows: snap.RowCountTotal, Restorable: len(snap.RowPayload),
+			}
+			if snap.ColumnMetadata != nil {
+				missing.Column = snap.ColumnMetadata.Name
+			}
+			notRestored = append(notRestored, missing)
+		}
 	}
 	if entry.RevertRebuildsTable() {
 		dependents, err := readSchemaDependents(ctx, tx, entry.ObjectName)
 		if err != nil {
-			return domain.DDLUnit{}, fmt.Errorf("reading the indexes and triggers of %q: %w", entry.ObjectName, err)
+			return domain.DDLUnit{}, nil, fmt.Errorf("reading the indexes and triggers of %q: %w",
+				entry.ObjectName, err)
 		}
 		snap.DependentObjects = append(snap.DependentObjects, dependents...)
 	}
-	unit, err := domain.GenerateRevertDDL(entry, snap)
+	unit, err = domain.GenerateRevertDDL(entry, snap)
 	if err != nil {
-		return domain.DDLUnit{}, fmt.Errorf("%w: %w", domain.ErrQueryExecution, err)
+		return domain.DDLUnit{}, nil, fmt.Errorf("%w: %w", domain.ErrQueryExecution, err)
 	}
-	return unit, nil
+	return unit, notRestored, nil
 }
 
 // requiresSnapshotForRevert reports whether reverting the given entry

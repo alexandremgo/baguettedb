@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 	"time"
@@ -266,6 +267,9 @@ func (h *Handler) ListChanges(w http.ResponseWriter, r *http.Request) {
 
 // UndoLastChange handles POST /api/databases/v1/bdbs/{bdbID}/database/changes/undo.
 //
+// An undo, a redo or a revert that would drop more rows than can be restored answers 409 with what would be lost,
+// unless its body has confirm_data_loss set to true. not_restored in the answer has what it could not bring back.
+//
 // Note: virtual tables (e.g. FTS5) are captured only at the DDL level — direct row writes bypass the change log,
 // and undo of DROP returns an empty vtable to be rebuilt from the source.
 func (h *Handler) UndoLastChange(w http.ResponseWriter, r *http.Request) {
@@ -274,7 +278,12 @@ func (h *Handler) UndoLastChange(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result, err := h.querySvc.UndoLastChange(r.Context(), userID, bdbID)
+	confirmDataLoss, ok := parseConfirmDataLoss(w, r)
+	if !ok {
+		return
+	}
+
+	result, err := h.querySvc.UndoLastChange(r.Context(), userID, bdbID, confirmDataLoss)
 	if err != nil {
 		h.respondQueryError(w, userID, err)
 		return
@@ -293,7 +302,12 @@ func (h *Handler) RedoLastChange(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result, err := h.querySvc.RedoLastChange(r.Context(), userID, bdbID)
+	confirmDataLoss, ok := parseConfirmDataLoss(w, r)
+	if !ok {
+		return
+	}
+
+	result, err := h.querySvc.RedoLastChange(r.Context(), userID, bdbID, confirmDataLoss)
 	if err != nil {
 		h.respondQueryError(w, userID, err)
 		return
@@ -313,7 +327,12 @@ func (h *Handler) UndoLastChangeAnyone(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result, err := h.querySvc.UndoLastChangeAnyone(r.Context(), userID, bdbID)
+	confirmDataLoss, ok := parseConfirmDataLoss(w, r)
+	if !ok {
+		return
+	}
+
+	result, err := h.querySvc.UndoLastChangeAnyone(r.Context(), userID, bdbID, confirmDataLoss)
 	if err != nil {
 		h.respondQueryError(w, userID, err)
 		return
@@ -333,7 +352,12 @@ func (h *Handler) RedoLastChangeAnyone(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result, err := h.querySvc.RedoLastChangeAnyone(r.Context(), userID, bdbID)
+	confirmDataLoss, ok := parseConfirmDataLoss(w, r)
+	if !ok {
+		return
+	}
+
+	result, err := h.querySvc.RedoLastChangeAnyone(r.Context(), userID, bdbID, confirmDataLoss)
 	if err != nil {
 		h.respondQueryError(w, userID, err)
 		return
@@ -359,7 +383,12 @@ func (h *Handler) RevertChange(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result, err := h.querySvc.RevertChange(r.Context(), userID, bdbID, changeLogID)
+	confirmDataLoss, ok := parseConfirmDataLoss(w, r)
+	if !ok {
+		return
+	}
+
+	result, err := h.querySvc.RevertChange(r.Context(), userID, bdbID, changeLogID, confirmDataLoss)
 	if err != nil {
 		h.respondQueryError(w, userID, err)
 		return
@@ -384,7 +413,12 @@ func (h *Handler) RevertChangeBatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result, err := h.querySvc.RevertChangeBatch(r.Context(), userID, bdbID, batchID)
+	confirmDataLoss, ok := parseConfirmDataLoss(w, r)
+	if !ok {
+		return
+	}
+
+	result, err := h.querySvc.RevertChangeBatch(r.Context(), userID, bdbID, batchID, confirmDataLoss)
 	if err != nil {
 		h.respondQueryError(w, userID, err)
 		return
@@ -434,6 +468,17 @@ func (h *Handler) executeSQL(w http.ResponseWriter, r *http.Request, intent doma
 	}
 
 	httputil.RespondJSON(w, http.StatusOK, toQueryResultResponse(result))
+}
+
+// parseConfirmDataLoss reads confirm_data_loss from the optional body of an undo, a redo or a revert. ok is false once
+// it answered a body that can't be read.
+func parseConfirmDataLoss(w http.ResponseWriter, r *http.Request) (confirmed, ok bool) {
+	var req reverseRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
+		httputil.RespondJSON(w, http.StatusBadRequest, errorResponse{Error: "invalid request body"})
+		return false, false
+	}
+	return req.ConfirmDataLoss, true
 }
 
 // parseIDs extracts and parses the user ID from JWT context and bdb ID from URL.

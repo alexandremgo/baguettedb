@@ -139,7 +139,7 @@ func changeSummary(b domain.ChangeBatch) string {
 // newChangesUndoCmd builds the changes undo or redo command, named name, which reverses or re-applies the last
 // change in a bdb: the caller's own, or anyone's with --anyone.
 func newChangesUndoCmd(name, short string, flags *globalFlags, open localOpener) *cobra.Command {
-	var anyone, asJSON bool
+	var anyone, confirmDataLoss, asJSON bool
 	cmd := &cobra.Command{
 		Use:   name + " <bdb>",
 		Short: short,
@@ -152,15 +152,16 @@ func newChangesUndoCmd(name, short string, flags *globalFlags, open localOpener)
 				if name == "redo" {
 					reverse, done = l.changes.Redo, "Redid the last undone change"
 				}
-				b, result, err := reverse(cmd.Context(), args[0], anyone)
+				b, result, err := reverse(cmd.Context(), args[0], anyone, confirmDataLoss)
 				if err != nil {
-					return changeConflictError(cmd, b, err)
+					return reversalError(cmd, b, err)
 				}
 				return printReversal(cmd, done, result, asJSON)
 			})
 		},
 	}
 	cmd.Flags().BoolVar(&anyone, "anyone", false, "act on the last change whoever made it, not only yours")
+	addConfirmDataLossFlag(cmd, &confirmDataLoss)
 	cmd.Flags().BoolVar(&asJSON, "json", false,
 		"print the result as JSON, with the rows it changed, reduced to what changed")
 	return cmd
@@ -170,7 +171,7 @@ func newChangesUndoCmd(name, short string, flags *globalFlags, open localOpener)
 // made it.
 func newChangesRevertCmd(flags *globalFlags, open localOpener) *cobra.Command {
 	var entryID int64
-	var asJSON bool
+	var confirmDataLoss, asJSON bool
 	cmd := &cobra.Command{
 		Use:   "revert <bdb> (<batch> | --entry <id>)",
 		Short: "Revert one change in a bdb, whoever made it",
@@ -188,36 +189,40 @@ func newChangesRevertCmd(flags *globalFlags, open localOpener) *cobra.Command {
 			}
 			return runLocal(cmd, flags, open, func(l *local) error {
 				if entryID != 0 {
-					b, result, err := l.changes.RevertEntry(cmd.Context(), args[0], entryID)
+					b, result, err := l.changes.RevertEntry(cmd.Context(), args[0], entryID, confirmDataLoss)
 					if errors.Is(err, domain.ErrChangeNotFound) {
 						return fmt.Errorf("%w with entry ID %d", err, entryID)
 					}
 					if err != nil {
-						return changeConflictError(cmd, b, err)
+						return reversalError(cmd, b, err)
 					}
 					return printReversal(cmd, fmt.Sprintf("Reverted entry %d", entryID), result, asJSON)
 				}
-				b, batchID, result, err := l.changes.RevertBatch(cmd.Context(), args[0], args[1])
+				b, batchID, result, err := l.changes.RevertBatch(cmd.Context(), args[0], args[1], confirmDataLoss)
 				if errors.Is(err, domain.ErrChangeNotFound) {
 					return fmt.Errorf("%w; `%s` lists them", err,
 						shellJoin([]string{cmd.Root().Name(), "changes", cmp.Or(b.Name, args[0])}))
 				}
 				if err != nil {
-					return changeConflictError(cmd, b, err)
+					return reversalError(cmd, b, err)
 				}
 				return printReversal(cmd, "Reverted batch "+batchID, result, asJSON)
 			})
 		},
 	}
 	cmd.Flags().Int64Var(&entryID, "entry", 0, "revert only this change log entry")
+	addConfirmDataLossFlag(cmd, &confirmDataLoss)
 	cmd.Flags().BoolVar(&asJSON, "json", false,
 		"print the result as JSON, with the rows it changed, reduced to what changed")
 	return cmd
 }
 
-// changeConflictError rewords err, when it is a conflict in the bdb b, with the command that reverts a blocking entry;
-// any other error passes through.
-func changeConflictError(cmd *cobra.Command, b domain.Bdb, err error) error {
+// reversalError rewords err, the error of an undo, redo or revert in the bdb b: a conflict with the command that
+// reverts a blocking entry, and data lost for good with the flag that accepts it. Any other error passes through.
+func reversalError(cmd *cobra.Command, b domain.Bdb, err error) error {
+	if refused, ok := errors.AsType[*domain.DataLossError](err); ok {
+		return dataLossError(cmd, b, refused)
+	}
 	conflict, ok := errors.AsType[*domain.ChangeConflictError](err)
 	if !ok {
 		return err
@@ -229,7 +234,7 @@ func changeConflictError(cmd *cobra.Command, b domain.Bdb, err error) error {
 }
 
 // printReversal prints the result of an undo, redo or revert: as JSON under asJSON, otherwise done, the count of rows
-// it changed when there are any, and the batch it recorded.
+// it changed when there are any, and the batch it recorded, then what it could not bring back.
 func printReversal(cmd *cobra.Command, done string, r domain.QueryResult, asJSON bool) error {
 	if asJSON {
 		doc, err := toChangeResultJSON(r)
@@ -245,6 +250,10 @@ func printReversal(cmd *cobra.Command, done string, r domain.QueryResult, asJSON
 	if r.BatchID != "" {
 		line += " (batch " + r.BatchID + ")"
 	}
-	_, err := fmt.Fprintln(cmd.OutOrStdout(), line)
+	lines := []string{line}
+	for _, missing := range r.NotRestored {
+		lines = append(lines, "Not restored: "+missing+", which the drop did not save")
+	}
+	_, err := fmt.Fprintln(cmd.OutOrStdout(), strings.Join(lines, "\n"))
 	return err
 }

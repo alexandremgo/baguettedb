@@ -109,7 +109,7 @@ func TestReadOnly_RejectsWritesAllowsReads(t *testing.T) {
 		}
 	})
 	t.Run("undo rejected", func(t *testing.T) {
-		_, err := s.querySvc.UndoLastChange(ctx, userID, bdbID)
+		_, err := s.querySvc.UndoLastChange(ctx, userID, bdbID, false)
 		if !errors.Is(err, domain.ErrDatabaseReadOnly) {
 			t.Errorf("err = %v, want ErrDatabaseReadOnly", err)
 		}

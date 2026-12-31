@@ -114,9 +114,15 @@ const (
 	// placeholder takes a pre-quoted table identifier.
 	CaptureRowCountSQL = "SELECT COUNT(*) FROM %s"
 
-	// CaptureColumnRowsSQL reads (rowid, value) pairs for a single column,
-	// capped by LIMIT. Both placeholders take pre-quoted identifiers.
-	CaptureColumnRowsSQL = "SELECT rowid, %s FROM %s LIMIT ?"
+	// CaptureColumnCountSQL counts the rows with a value in a column. The
+	// placeholders take the pre-quoted column and table identifiers.
+	CaptureColumnCountSQL = "SELECT COUNT(%s) FROM %s"
+
+	// CaptureColumnRowsSQL reads the (rowid, value) pairs of a column's
+	// values, capped by LIMIT. The placeholders take the pre-quoted column,
+	// table and column identifiers. NULLs are left out: a restored column
+	// is NULL where nothing was captured.
+	CaptureColumnRowsSQL = "SELECT rowid, %s FROM %s WHERE %s IS NOT NULL LIMIT ?"
 
 	// CaptureTableRowsSQL reads full rows from a table, capped by LIMIT.
 	// The %s placeholder takes the pre-quoted table identifier.
@@ -132,7 +138,14 @@ func FormatCaptureRowCountSQL(table string) string {
 // FormatCaptureColumnRowsSQL returns the column-extraction statement
 // bound to pre-quoted column and table identifiers.
 func FormatCaptureColumnRowsSQL(table, column string) string {
-	return fmt.Sprintf(CaptureColumnRowsSQL, QuoteIdentifier(column), QuoteIdentifier(table))
+	quoted := QuoteIdentifier(column)
+	return fmt.Sprintf(CaptureColumnRowsSQL, quoted, QuoteIdentifier(table), quoted)
+}
+
+// FormatCaptureColumnCountSQL returns the statement counting a column's
+// values, bound to pre-quoted column and table identifiers.
+func FormatCaptureColumnCountSQL(table, column string) string {
+	return fmt.Sprintf(CaptureColumnCountSQL, QuoteIdentifier(column), QuoteIdentifier(table))
 }
 
 // FormatCaptureTableRowsSQL returns the SELECT * statement bound to a

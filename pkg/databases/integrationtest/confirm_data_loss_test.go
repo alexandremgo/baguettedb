@@ -104,6 +104,12 @@ func TestMCP_ExecuteSchema_DataLoss(t *testing.T) {
 			t.Errorf("unconfirmed drop = %q (error %v), want an error with %q", text, refused.IsError, want)
 		}
 	}
+	args["confirm_data_loss"] = "true"
+	r := callTool(t, c, "execute_schema", args)
+	if text := r.Content[0].(mcp.TextContent).Text; !r.IsError ||
+		!strings.Contains(text, `must be true or false, got "true"`) {
+		t.Errorf("confirming with a text = %q, want an error saying what is expected", text)
+	}
 	args["confirm_data_loss"] = true
 	if r := callTool(t, c, "execute_schema", args); r.IsError {
 		t.Fatalf("confirmed drop failed: %v", r.Content)
@@ -111,5 +117,114 @@ func TestMCP_ExecuteSchema_DataLoss(t *testing.T) {
 	if got := countQuery(t, router, bdbID, token,
 		"SELECT count(*) FROM sqlite_master WHERE name = 'loaves'"); got != 0 {
 		t.Error("the table is still there after the confirmed drop")
+	}
+}
+
+// TestReversal_DataLoss_NeedsConfirmation checks that an undo or a revert that drops more rows than can be restored is
+// refused until it is confirmed, and that redoing it then says what is missing.
+func TestReversal_DataLoss_NeedsConfirmation(t *testing.T) {
+	for _, tc := range []struct{ name, sql, count, lost, missing string }{
+		{"added column", "ALTER TABLE loaves ADD COLUMN grams INTEGER DEFAULT 500", "SELECT count(grams) FROM loaves",
+			`dropping column "grams" of table "loaves" loses 2 of its 5 values`,
+			"[map[column:grams restorable_rows:3 row_count:5 table_name:loaves]]"},
+		{"table created with its rows", "CREATE TABLE copies AS SELECT * FROM loaves", "SELECT count(*) FROM copies",
+			`dropping table "copies" loses 2 of its 5 rows`,
+			"[map[restorable_rows:3 row_count:5 table_name:copies]]"},
+	} {
+		for _, reverse := range []string{"undo", "revert"} {
+			t.Run(tc.name+", "+reverse, func(t *testing.T) {
+				router, bdbID, _, token := setupSmallSnapshots(t)
+				_, made := testutil.DoRequest(t, router, http.MethodPost, dbPath(bdbID, "schema"), token,
+					map[string]string{"sql": tc.sql})
+				path := dbPath(bdbID, "changes/undo")
+				if reverse == "revert" {
+					path = dbPath(bdbID, fmt.Sprintf("changes/batch/%v/revert", made["batch_id"]))
+				}
+
+				status, body := testutil.DoRequest(t, router, http.MethodPost, path, token, nil)
+				message := fmt.Sprint(body["error"])
+				if status != http.StatusConflict || !strings.Contains(message, tc.lost) {
+					t.Fatalf("unconfirmed %s = %d %s, want 409 with %q", reverse, status, message, tc.lost)
+				}
+				if got := countQuery(t, router, bdbID, token, tc.count); got != 5 {
+					t.Errorf("%s after the refusal = %v, want 5", tc.count, got)
+				}
+
+				status, body = testutil.DoRequest(t, router, http.MethodPost, path, token,
+					map[string]bool{"confirm_data_loss": true})
+				if status != http.StatusOK {
+					t.Fatalf("confirmed %s = %d %v, want 200", reverse, status, body)
+				}
+				back := map[string]string{"undo": "redo", "revert": "undo"}[reverse]
+				if got := fmt.Sprint(mustReverse(t, router, bdbID, token, back)["not_restored"]); got != tc.missing {
+					t.Errorf("not_restored of the %s = %s, want %s", back, got, tc.missing)
+				}
+				if got := countQuery(t, router, bdbID, token, tc.count); got != 3 {
+					t.Errorf("%s after the %s = %v, want 3", tc.count, back, got)
+				}
+			})
+		}
+	}
+}
+
+// TestReversal_DataLoss_EmptyColumn checks that dropping a column only counts the rows with a value in it: the undo of
+// a column added empty asks for nothing, and the few values of a column all come back with its constraints.
+func TestReversal_DataLoss_EmptyColumn(t *testing.T) {
+	router, bdbID, _, token := setupSmallSnapshots(t)
+	schemaOK(t, router, bdbID, token, "ALTER TABLE loaves ADD COLUMN note TEXT")
+	mustReverse(t, router, bdbID, token, "undo")
+
+	schemaOK(t, router, bdbID, token,
+		"CREATE TABLE batches (id INTEGER PRIMARY KEY, note TEXT CHECK (length(note) < 9))")
+	if status, body := testutil.DoRequest(t, router, http.MethodPost, dbPath(bdbID, "data"), token, map[string]string{
+		"sql": "INSERT INTO batches VALUES (1, NULL), (2, NULL), (3, NULL), (4, 'seeds'), (5, 'salt')",
+	}); status != http.StatusOK {
+		t.Fatalf("inserting the batches = %d %v, want 200", status, body)
+	}
+	schemaOK(t, router, bdbID, token, "ALTER TABLE batches DROP COLUMN note")
+	if missing, ok := mustReverse(t, router, bdbID, token, "undo")["not_restored"]; ok {
+		t.Errorf("not_restored = %v, want none", missing)
+	}
+	for sql, want := range map[string]float64{
+		"SELECT count(*) FROM batches WHERE (id = 4 AND note = 'seeds') OR (id = 5 AND note = 'salt')": 2,
+		"SELECT count(*) FROM batches WHERE note IS NULL":                                              3,
+		"SELECT count(*) FROM sqlite_master WHERE name = 'batches' AND sql LIKE '%length(note) < 9%'":  1,
+	} {
+		if got := countQuery(t, router, bdbID, token, sql); got != want {
+			t.Errorf("%s = %v, want %v", sql, got, want)
+		}
+	}
+}
+
+// TestReversal_InvalidBody checks that a reversal refuses a body it can't read rather than ignoring a confirmation.
+func TestReversal_InvalidBody(t *testing.T) {
+	router, bdbID, _, token := setupSmallSnapshots(t)
+	status, body := testutil.DoRequest(t, router, http.MethodPost, dbPath(bdbID, "changes/undo"), token,
+		map[string]string{"confirm_data_loss": "yes"})
+	if status != http.StatusBadRequest {
+		t.Errorf("undo with an invalid body = %d %v, want 400", status, body)
+	}
+}
+
+// TestMCP_UndoRedo_DataLoss checks that the undo tool asks for a confirmation as execute_schema does, and that the redo
+// says in words what is missing.
+func TestMCP_UndoRedo_DataLoss(t *testing.T) {
+	router, bdbID, userID, token := setupSmallSnapshots(t)
+	schemaOK(t, router, bdbID, token, "ALTER TABLE loaves ADD COLUMN grams INTEGER DEFAULT 500")
+	c := startMCPClient(t, router, userID)
+	args := map[string]any{"bdb_id": bdbID}
+
+	refused := callTool(t, c, "undo_last_change", args)
+	if text := refused.Content[0].(mcp.TextContent).Text; !refused.IsError ||
+		!strings.Contains(text, "loses 2 of its 5 values") || !strings.Contains(text, "confirm_data_loss: true") {
+		t.Errorf("unconfirmed undo = %q, want an error with the loss and how to confirm", text)
+	}
+	if r := callTool(t, c, "undo_last_change",
+		map[string]any{"bdb_id": bdbID, "confirm_data_loss": true}); r.IsError {
+		t.Fatalf("confirmed undo failed: %v", r.Content)
+	}
+	want := `[2 of the 5 values of column "grams" of table "loaves"]`
+	if got := fmt.Sprint(parseToolJSON(t, callTool(t, c, "redo_last_change", args))["not_restored"]); got != want {
+		t.Errorf("not_restored of the redo = %s, want %s", got, want)
 	}
 }

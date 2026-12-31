@@ -134,7 +134,7 @@ func (s *QueryService) captureDropColumn(
 		return nil, fmt.Errorf("reading table body: %w", err)
 	}
 
-	policy, err := s.evaluateSnapshotPolicy(ctx, tx, tableName)
+	policy, err := s.evaluateSnapshotPolicy(ctx, tx, domain.FormatCaptureColumnCountSQL(tableName, columnName))
 	if err != nil {
 		return nil, fmt.Errorf("evaluating snapshot policy: %w", err)
 	}
@@ -197,7 +197,7 @@ func (s *QueryService) captureDropTable(
 	}
 	deps = append(deps, skillTargets...)
 
-	policy, err := s.evaluateSnapshotPolicy(ctx, tx, tableName)
+	policy, err := s.evaluateSnapshotPolicy(ctx, tx, domain.FormatCaptureRowCountSQL(tableName))
 	if err != nil {
 		return nil, fmt.Errorf("evaluating snapshot policy: %w", err)
 	}
@@ -266,7 +266,8 @@ func captureSchemaObject(
 	return &snap, nil
 }
 
-// SnapshotPolicy bounds a destructive-DDL pre-image capture: at most Cap of the table's Total rows are saved.
+// SnapshotPolicy bounds a destructive-DDL pre-image capture: at most Cap of the Total rows, or values of a column, are
+// saved.
 type SnapshotPolicy struct {
 	Cap   int
 	Total int
@@ -280,16 +281,16 @@ func snapshotMaxRows(limits quota.Limits) int {
 	return limits.SnapshotMaxRows
 }
 
-// evaluateSnapshotPolicy reads the source table's row count and the per-role snapshot cap.
+// evaluateSnapshotPolicy reads what there is to save with countSQL, and the per-role snapshot cap.
 func (s *QueryService) evaluateSnapshotPolicy(
 	ctx context.Context,
 	tx Tx,
-	tableName string,
+	countSQL string,
 ) (SnapshotPolicy, error) {
 	roles := authz.RolesFromContext(ctx)
 	maxRows := snapshotMaxRows(s.quotaResolver(roles))
 
-	r, err := tx.ExecInternal(ctx, domain.FormatCaptureRowCountSQL(tableName), nil)
+	r, err := tx.ExecInternal(ctx, countSQL, nil)
 	if err != nil {
 		return SnapshotPolicy{}, fmt.Errorf("count rows: %w", err)
 	}

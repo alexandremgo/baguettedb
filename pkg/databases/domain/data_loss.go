@@ -5,11 +5,12 @@ import (
 	"strings"
 )
 
-// DataLoss is what dropping a table or a column takes away for good: only Restorable of its Rows are saved for an undo.
+// DataLoss is what the drop of a table or a column takes away for good: only Restorable of its Rows are saved.
 type DataLoss struct {
 	Table string
 
-	// Column is the dropped column, empty when the whole table is dropped.
+	// Column is the dropped column, empty when the whole table is dropped. Rows then counts the rows that have a value
+	// in it.
 	Column string
 
 	Rows       int
@@ -22,24 +23,33 @@ func (l DataLoss) String() string {
 	if l.Column == "" {
 		return fmt.Sprintf("dropping table %q loses %d of its %d rows for good", l.Table, lost, l.Rows)
 	}
-	return fmt.Sprintf("dropping column %q of table %q loses its value in %d of %d rows for good",
+	return fmt.Sprintf("dropping column %q of table %q loses %d of its %d values for good",
 		l.Column, l.Table, lost, l.Rows)
 }
 
-// DataLossError reports a schema change refused because it loses data for good and nobody confirmed it. The message
-// names no surface: each one adds how to confirm.
+// Missing describes what is missing once the drop is undone, e.g. `2000 of the 12000 rows of table "loaves"`.
+func (l DataLoss) Missing() string {
+	lost := l.Rows - l.Restorable
+	if l.Column == "" {
+		return fmt.Sprintf("%d of the %d rows of table %q", lost, l.Rows, l.Table)
+	}
+	return fmt.Sprintf("%d of the %d values of column %q of table %q", lost, l.Rows, l.Column, l.Table)
+}
+
+// DataLossError reports a change refused because it loses data for good and nobody confirmed it. The message names no
+// surface: each one adds how to confirm.
 type DataLossError struct {
 	// Losses has one entry per drop of the request that loses data, never empty.
 	Losses []DataLoss
 }
 
-// Error lists what would be lost, then says how many rows an undo restores.
+// Error lists what would be lost, then says how much of each drop can be restored.
 func (e *DataLossError) Error() string {
 	losses := make([]string, len(e.Losses))
 	for i, l := range e.Losses {
 		losses[i] = l.String()
 	}
-	return fmt.Sprintf("%s: an undo restores %d rows at most", strings.Join(losses, "; "), e.Losses[0].Restorable)
+	return fmt.Sprintf("%s: at most %d can be restored", strings.Join(losses, "; "), e.Losses[0].Restorable)
 }
 
 // Unwrap returns ErrUnconfirmedDataLoss, so errors.Is matches the sentinel.

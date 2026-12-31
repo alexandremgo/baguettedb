@@ -24,6 +24,9 @@ type queryResult struct {
 	BatchID               string        `json:"batch_id,omitempty"`
 	AffectedRows          []affectedRow `json:"affected_rows,omitempty"`
 	AffectedRowsTruncated bool          `json:"affected_rows_truncated,omitempty"`
+
+	// NotRestored says what an undo, redo or revert of a drop could not bring back, one sentence part per drop.
+	NotRestored []string `json:"not_restored,omitempty"`
 }
 
 type affectedRow struct {
@@ -210,6 +213,11 @@ func toQueryResult(qr *domain.QueryResult, maxValueChars int) queryResult {
 		})
 	}
 
+	var notRestored []string
+	for _, l := range qr.NotRestored {
+		notRestored = append(notRestored, l.Missing())
+	}
+
 	return queryResult{
 		Columns:               columns,
 		Types:                 types,
@@ -219,6 +227,7 @@ func toQueryResult(qr *domain.QueryResult, maxValueChars int) queryResult {
 		BatchID:               qr.BatchID,
 		AffectedRows:          affected,
 		AffectedRowsTruncated: qr.AffectedRowsTruncated,
+		NotRestored:           notRestored,
 	}
 }
 

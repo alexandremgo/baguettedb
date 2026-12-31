@@ -218,6 +218,7 @@ type changeResultJSON struct {
 	BatchID               string            `json:"batch_id,omitempty"`
 	AffectedRows          []affectedRowJSON `json:"affected_rows,omitempty"`
 	AffectedRowsTruncated bool              `json:"affected_rows_truncated,omitempty"`
+	NotRestored           []string          `json:"not_restored,omitempty"`
 }
 
 // affectedRowJSON is a row a change touched as --json prints it.
@@ -241,6 +242,7 @@ func toChangeResultJSON(r domain.QueryResult) (changeResultJSON, error) {
 		LastInsertRowID:       r.LastInsertRowID,
 		BatchID:               r.BatchID,
 		AffectedRowsTruncated: r.AffectedRowsTruncated,
+		NotRestored:           r.NotRestored,
 	}
 	for _, ar := range r.AffectedRows {
 		out.AffectedRows = append(out.AffectedRows, affectedRowJSON{

@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
-	"github.com/rs/zerolog"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
 
@@ -64,7 +63,7 @@ func (s *QueryService) executeDDLRequest(
 	postCommitCtx := context.WithoutCancel(ctx)
 	s.cleanupStack(postCommitCtx, databaseID, domain.UndoStackTable, userID)
 	s.dbSvc.RefreshStoredSize(postCommitCtx, databaseID)
-	s.logDataLosses(zerolog.InfoLevel, databaseID, batchID, losses)
+	s.logDataLosses(databaseID, batchID, losses)
 	return result, losses, nil
 }
 
@@ -94,15 +93,15 @@ func (s *QueryService) executeDDLRequestInTx(
 	return result, losses, nil
 }
 
-// logDataLosses logs each of the losses of a batch at level.
-func (s *QueryService) logDataLosses(level zerolog.Level, databaseID, batchID string, losses []domain.DataLoss) {
+// logDataLosses logs each of the losses accepted with a batch.
+func (s *QueryService) logDataLosses(databaseID, batchID string, losses []domain.DataLoss) {
 	for _, l := range losses {
-		s.dbSvc.logger.WithLevel(level).
+		s.dbSvc.logger.Info().
 			Str("database_id", databaseID).
 			Str("batch_id", batchID).
 			Int("rows", l.Rows).
 			Int("restorable_rows", l.Restorable).
-			Msg("a drop removed more rows than an undo restores")
+			Msg("a confirmed drop removed more rows than can be restored")
 	}
 }
 

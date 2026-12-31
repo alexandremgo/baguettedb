@@ -35,6 +35,12 @@ export function useWholeChange(bdbId: string, batchId: string, enabled: boolean)
   });
 }
 
+/** A change to reverse: the batch to revert, none for an undo or a redo, and whether the data it loses is accepted. */
+export interface Reversal {
+  batchId?: string;
+  confirmDataLoss: boolean;
+}
+
 /**
  * useReverseChange returns the three mutations that reverse a change: undo my last change, redo it, and revert a
  * given batch.
@@ -45,8 +51,17 @@ export function useReverseChange(bdbId: string) {
   const queryClient = useQueryClient();
   const reloadBdb = () => queryClient.invalidateQueries({ predicate: (query) => query.queryKey.includes(bdbId) });
   return {
-    undo: useMutation({ mutationFn: () => undoLastChange(bdbId), onSuccess: reloadBdb }),
-    redo: useMutation({ mutationFn: () => redoLastChange(bdbId), onSuccess: reloadBdb }),
-    revert: useMutation({ mutationFn: (batchId: string) => revertChangeBatch(bdbId, batchId), onSuccess: reloadBdb }),
+    undo: useMutation({
+      mutationFn: ({ confirmDataLoss }: Reversal) => undoLastChange(bdbId, confirmDataLoss),
+      onSuccess: reloadBdb,
+    }),
+    redo: useMutation({
+      mutationFn: ({ confirmDataLoss }: Reversal) => redoLastChange(bdbId, confirmDataLoss),
+      onSuccess: reloadBdb,
+    }),
+    revert: useMutation({
+      mutationFn: ({ batchId = "", confirmDataLoss }: Reversal) => revertChangeBatch(bdbId, batchId, confirmDataLoss),
+      onSuccess: reloadBdb,
+    }),
   };
 }

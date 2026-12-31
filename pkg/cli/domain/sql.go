@@ -40,7 +40,7 @@ func (e *StatementKindError) Error() string {
 	return "the statement is of another kind"
 }
 
-// DataLossError reports a schema change refused because it loses data for good and nobody confirmed it.
+// DataLossError reports a change refused because it loses data for good and nobody confirmed it.
 type DataLossError struct {
 	// Message says what would be lost.
 	Message string
@@ -78,6 +78,9 @@ type QueryResult struct {
 	BatchID               string
 	AffectedRows          []AffectedRow
 	AffectedRowsTruncated bool
+
+	// NotRestored says what an undo, redo or revert of a drop could not bring back, one text per drop.
+	NotRestored []string
 }
 
 // AffectedRow is a row a write changed, with its values before and after (OldValues empty for an insert, NewValues
