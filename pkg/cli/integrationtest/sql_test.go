@@ -402,15 +402,16 @@ func TestRun_SQL_UnopenableFile(t *testing.T) {
 }
 
 // TestRun_SQL_Schema_DataLoss checks that sql schema refuses a drop that loses more rows than an undo restores, naming
-// the flag that accepts it, and runs it with that flag.
+// the flag that accepts it, and runs it with that flag. The undo then says what is missing, and changes undo asks for
+// the same flag when it is the one that drops.
 func TestRun_SQL_Schema_DataLoss(t *testing.T) {
 	clearDataDirEnv(t)
 	t.Setenv("BAGUETTEDB_QUOTA_SNAPSHOT_MAX_ROWS", "3")
 	dataDir := filepath.Join(t.TempDir(), "data")
 	run := func(args ...string) (int, string) {
 		t.Helper()
-		code, _, stderr := runCLI(t, append([]string{"bdb", "--data-dir", dataDir, "--log-level", "error"}, args...)...)
-		return code, stderr
+		code, stdout, stderr := runCLI(t, append([]string{"bdb", "--data-dir", dataDir}, args...)...)
+		return code, stdout + stderr
 	}
 	for _, args := range [][]string{
 		{"bdbs", "create", "Bakery"}, {"sql", "schema", "Bakery", "CREATE TABLE loaves (id INTEGER PRIMARY KEY)"},
@@ -428,5 +429,22 @@ func TestRun_SQL_Schema_DataLoss(t *testing.T) {
 	}
 	if code, stderr := run("sql", "schema", "Bakery", "DROP TABLE loaves", "--confirm-data-loss"); code != 0 {
 		t.Errorf("confirmed drop = %d %s, want 0", code, stderr)
+	}
+	const missing = `Not restored: 2 of the 5 rows of table "loaves"`
+	if code, out := run("changes", "undo", "Bakery"); code != 0 || !strings.Contains(out, missing) {
+		t.Errorf("undo of the drop = %d %q, want 0 with %q", code, out, missing)
+	}
+
+	if code, out := run("sql", "schema", "Bakery", "CREATE TABLE ovens AS SELECT id, id + 5 AS n FROM loaves "+
+		"UNION SELECT id + 3, id FROM loaves"); code != 0 {
+		t.Fatalf("creating the ovens = %d %s, want 0", code, out)
+	}
+	code, stderr = run("changes", "undo", "Bakery")
+	if want := `dropping table "ovens" loses 3 of its 6 rows for good`; code == 0 || !strings.Contains(stderr, want) ||
+		!strings.Contains(stderr, "--confirm-data-loss") {
+		t.Errorf("unconfirmed undo = %d %q, want an error with %q and the flag", code, stderr, want)
+	}
+	if code, out := run("changes", "undo", "Bakery", "--confirm-data-loss"); code != 0 {
+		t.Errorf("confirmed undo = %d %s, want 0", code, out)
 	}
 }

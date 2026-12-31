@@ -22,13 +22,19 @@ type executeRequest struct {
 	ConfirmDataLoss bool           `json:"confirm_data_loss,omitempty"`
 }
 
-// dataLossResponse is the body of a schema change refused because it loses data for good.
+// reverseRequest holds the optional JSON body of an undo, a redo or a revert.
+type reverseRequest struct {
+	ConfirmDataLoss bool `json:"confirm_data_loss,omitempty"`
+}
+
+// dataLossResponse is the body of a change refused because it loses data for good.
 type dataLossResponse struct {
 	Error  string          `json:"error"`
 	Losses []dataLossEntry `json:"data_loss"`
 }
 
-// dataLossEntry is one drop that loses data. Column is absent when the whole table is dropped.
+// dataLossEntry is one drop that loses data. Column is absent when the whole table is dropped; with it, the counts are
+// those of the rows that have a value in the column.
 type dataLossEntry struct {
 	TableName      string `json:"table_name"`
 	Column         string `json:"column,omitempty"`
@@ -36,17 +42,21 @@ type dataLossEntry struct {
 	RestorableRows int    `json:"restorable_rows"`
 }
 
-func toDataLossResponse(refused *domain.DataLossError) dataLossResponse {
-	losses := make([]dataLossEntry, len(refused.Losses))
-	for i, l := range refused.Losses {
-		losses[i] = dataLossEntry{
+func toDataLossEntries(losses []domain.DataLoss) []dataLossEntry {
+	entries := make([]dataLossEntry, len(losses))
+	for i, l := range losses {
+		entries[i] = dataLossEntry{
 			TableName: l.Table, Column: l.Column, RowCount: l.Rows, RestorableRows: l.Restorable,
 		}
 	}
+	return entries
+}
+
+func toDataLossResponse(refused *domain.DataLossError) dataLossResponse {
 	return dataLossResponse{
 		Error: refused.Error() + ". To go ahead, send it again with confirm_data_loss set to true. To keep a copy, " +
 			"export the bdb before that",
-		Losses: losses,
+		Losses: toDataLossEntries(refused.Losses),
 	}
 }
 
@@ -102,6 +112,9 @@ type queryResultResponse struct {
 	BatchID               string                `json:"batch_id,omitempty"`
 	AffectedRows          []affectedRowResponse `json:"affected_rows,omitempty"`
 	AffectedRowsTruncated bool                  `json:"affected_rows_truncated,omitempty"`
+
+	// NotRestored has what an undo, redo or revert of a drop could not bring back.
+	NotRestored []dataLossEntry `json:"not_restored,omitempty"`
 }
 
 // columnResponse represents a column in API responses.
@@ -312,6 +325,7 @@ func toQueryResultResponse(qr *domain.QueryResult) queryResultResponse {
 		BatchID:               qr.BatchID,
 		AffectedRows:          toAffectedRowResponses(qr.AffectedRows),
 		AffectedRowsTruncated: qr.AffectedRowsTruncated,
+		NotRestored:           toDataLossEntries(qr.NotRestored),
 	}
 }
 

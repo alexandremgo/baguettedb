@@ -51,7 +51,7 @@ func TestUndo_ReadsAndAppliesInsideOneTransaction(t *testing.T) {
 	s := newTestQueryService(exec)
 	s.quotaResolver = quota.Fixed(quota.Limits{UndoStackMaxSize: 50})
 
-	result, err := s.undo(context.Background(), "ns", userID, s.userStackPeek(userID), "stale stack")
+	result, err := s.undo(context.Background(), "ns", userID, false, s.userStackPeek(userID), "stale stack")
 	if err != nil {
 		t.Fatalf("undo: %v", err)
 	}
@@ -107,7 +107,7 @@ func TestRevert_PrunesRetentionAndCapsTheUndoStackAfterCommit(t *testing.T) {
 		return []*domain.ChangeLogEntry{entry}, nil
 	}
 
-	if _, err := s.revert(context.Background(), "ns", userID, load); err != nil {
+	if _, err := s.revert(context.Background(), "ns", userID, false, load); err != nil {
 		t.Fatalf("revert: %v", err)
 	}
 

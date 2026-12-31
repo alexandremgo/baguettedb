@@ -36,6 +36,19 @@ export interface QueryResult {
   batch_id?: string;
   affected_rows?: AffectedRow[];
   affected_rows_truncated?: boolean;
+  /** What an undo, a redo or a revert of a drop could not bring back. */
+  not_restored?: DataLoss[];
+}
+
+/**
+ * The drop of a table, or of a column, that had more rows than are saved. With a column, the counts are those of the
+ * rows that have a value in it.
+ */
+export interface DataLoss {
+  table_name: string;
+  column?: string;
+  row_count: number;
+  restorable_rows: number;
 }
 
 export interface TableColumn {

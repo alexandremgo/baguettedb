@@ -1,7 +1,7 @@
 /** Changes API: a bdb's change log, page by page, and the calls that reverse a change. */
 
 import { ApiError, get, post } from "./client";
-import type { QueryResult } from "./databases";
+import type { DataLoss, QueryResult } from "./databases";
 
 /**
  * A text that the list does not send whole. It always has the length of the text. It has an excerpt too, except
@@ -150,19 +150,26 @@ export async function getWholeChange(bdbId: string, batchId: string): Promise<Ch
   return entries;
 }
 
-/** Reverts every entry of the given batch (for example one formula run). The revert is itself a new batch. */
-export function revertChangeBatch(bdbId: string, batchId: string): Promise<QueryResult> {
-  return post<QueryResult>(`${base(bdbId)}/batch/${encodeURIComponent(batchId)}/revert`);
+/**
+ * Reverts every entry of the given batch (for example one formula run). The revert is itself a new batch.
+ *
+ * The server refuses a revert, an undo or a redo that drops more rows than can be restored (see `dataLossOf`), unless
+ * `confirmDataLoss` accepts it.
+ */
+export function revertChangeBatch(bdbId: string, batchId: string, confirmDataLoss = false): Promise<QueryResult> {
+  return post<QueryResult>(`${base(bdbId)}/batch/${encodeURIComponent(batchId)}/revert`, {
+    confirm_data_loss: confirmDataLoss,
+  });
 }
 
 /** Undoes the caller's own last change. */
-export function undoLastChange(bdbId: string): Promise<QueryResult> {
-  return post<QueryResult>(`${base(bdbId)}/undo`);
+export function undoLastChange(bdbId: string, confirmDataLoss: boolean): Promise<QueryResult> {
+  return post<QueryResult>(`${base(bdbId)}/undo`, { confirm_data_loss: confirmDataLoss });
 }
 
 /** Redoes the change the caller last undid. */
-export function redoLastChange(bdbId: string): Promise<QueryResult> {
-  return post<QueryResult>(`${base(bdbId)}/redo`);
+export function redoLastChange(bdbId: string, confirmDataLoss: boolean): Promise<QueryResult> {
+  return post<QueryResult>(`${base(bdbId)}/redo`, { confirm_data_loss: confirmDataLoss });
 }
 
 /** Returns the conflict that a refused undo, redo or revert reports. It returns null for any other error. */
@@ -170,4 +177,11 @@ export function conflictOf(error: unknown): ChangeConflict | null {
   if (!(error instanceof ApiError) || error.status !== 409) return null;
   const body = error.body as Partial<ChangeConflict> | undefined;
   return typeof body?.reason === "string" ? (body as ChangeConflict) : null;
+}
+
+/** Returns what a refused undo, redo or revert would lose for good. It returns null for any other error. */
+export function dataLossOf(error: unknown): DataLoss[] | null {
+  if (!(error instanceof ApiError) || error.status !== 409) return null;
+  const losses = (error.body as { data_loss?: DataLoss[] } | undefined)?.data_loss;
+  return Array.isArray(losses) ? losses : null;
 }

@@ -109,6 +109,7 @@ Reverses your most recent change in this bdb, data or schema; other members' his
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `bdb_id` | string | yes | Bdb ID |
+| `confirm_data_loss` | boolean | no | Accepts a drop that loses rows for good. Leave it out at first: set it to true only after this tool refused the drop, and the user agreed to lose the rows it names. |
 
 ### redo_last_change
 
@@ -117,6 +118,7 @@ Re-applies your most recently undone change in this bdb (data or schema). Any ne
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `bdb_id` | string | yes | Bdb ID |
+| `confirm_data_loss` | boolean | no | Accepts a drop that loses rows for good. Leave it out at first: set it to true only after this tool refused the drop, and the user agreed to lose the rows it names. |
 
 ### revert_change
 
@@ -127,6 +129,7 @@ Reverts a specific change (data or schema) by executing its inverse. Targets any
 | `bdb_id` | string | yes | Bdb ID |
 | `batch_id` | string | no | Batch ID to revert all entries from a single change (provide this OR change_log_id) |
 | `change_log_id` | string | no | Change log entry ID to revert (provide this OR batch_id) |
+| `confirm_data_loss` | boolean | no | Accepts a drop that loses rows for good. Leave it out at first: set it to true only after this tool refused the drop, and the user agreed to lose the rows it names. |
 
 ### undo_last_change_anyone
 
@@ -135,6 +138,7 @@ Owner-only: reverses the most recent change in this bdb regardless of who made i
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `bdb_id` | string | yes | Bdb ID |
+| `confirm_data_loss` | boolean | no | Accepts a drop that loses rows for good. Leave it out at first: set it to true only after this tool refused the drop, and the user agreed to lose the rows it names. |
 
 ### redo_last_change_anyone
 
@@ -143,6 +147,7 @@ Owner-only: re-applies the most recently undone change in this bdb regardless of
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `bdb_id` | string | yes | Bdb ID |
+| `confirm_data_loss` | boolean | no | Accepts a drop that loses rows for good. Leave it out at first: set it to true only after this tool refused the drop, and the user agreed to lose the rows it names. |
 
 ## Formulas
 

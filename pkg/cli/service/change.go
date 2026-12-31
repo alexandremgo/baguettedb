@@ -22,18 +22,25 @@ type changeLog interface {
 	// Undo reverses the account's most recent change in the bdb bdbID, or anyone's when anyone is set, and returns
 	// the change that reversed it. An empty undo stack returns domain.ErrNothingToUndo; data or schema that moved on
 	// since returns a *domain.ChangeConflictError.
-	Undo(ctx context.Context, bdbID uuid.UUID, anyone bool) (domain.QueryResult, error)
+	//
+	// An undo, redo or revert that drops more rows than can be restored returns a *domain.DataLossError unless
+	// confirmDataLoss accepts it.
+	Undo(ctx context.Context, bdbID uuid.UUID, anyone, confirmDataLoss bool) (domain.QueryResult, error)
 
 	// Redo re-applies the account's most recently undone change in the bdb bdbID, or anyone's when anyone is set. An
 	// empty redo stack returns domain.ErrNothingToRedo; a conflict a *domain.ChangeConflictError.
-	Redo(ctx context.Context, bdbID uuid.UUID, anyone bool) (domain.QueryResult, error)
+	Redo(ctx context.Context, bdbID uuid.UUID, anyone, confirmDataLoss bool) (domain.QueryResult, error)
 
 	// RevertBatch reverses every entry of the batch batchID in the bdb bdbID, whoever made it. An unknown batch wraps
 	// domain.ErrChangeNotFound; a conflict returns a *domain.ChangeConflictError.
-	RevertBatch(ctx context.Context, bdbID uuid.UUID, batchID string) (domain.QueryResult, error)
+	RevertBatch(
+		ctx context.Context, bdbID uuid.UUID, batchID string, confirmDataLoss bool,
+	) (domain.QueryResult, error)
 
 	// RevertEntry reverses the single change log entry entryID in the bdb bdbID, failing as RevertBatch does.
-	RevertEntry(ctx context.Context, bdbID uuid.UUID, entryID int64) (domain.QueryResult, error)
+	RevertEntry(
+		ctx context.Context, bdbID uuid.UUID, entryID int64, confirmDataLoss bool,
+	) (domain.QueryResult, error)
 }
 
 // ChangeService runs the change history use cases: listing, undo, redo and revert.
@@ -74,23 +81,27 @@ func (s *ChangeService) List(
 }
 
 // Undo reverses the account's most recent change in the bdb ref names, or anyone's when anyone is set.
-func (s *ChangeService) Undo(ctx context.Context, ref string, anyone bool) (domain.Bdb, domain.QueryResult, error) {
+func (s *ChangeService) Undo(
+	ctx context.Context, ref string, anyone, confirmDataLoss bool,
+) (domain.Bdb, domain.QueryResult, error) {
 	return s.reverse(ctx, ref, func(id uuid.UUID) (domain.QueryResult, error) {
-		return s.changes.Undo(ctx, id, anyone)
+		return s.changes.Undo(ctx, id, anyone, confirmDataLoss)
 	})
 }
 
 // Redo re-applies the account's most recently undone change in the bdb ref names, or anyone's when anyone is set.
-func (s *ChangeService) Redo(ctx context.Context, ref string, anyone bool) (domain.Bdb, domain.QueryResult, error) {
+func (s *ChangeService) Redo(
+	ctx context.Context, ref string, anyone, confirmDataLoss bool,
+) (domain.Bdb, domain.QueryResult, error) {
 	return s.reverse(ctx, ref, func(id uuid.UUID) (domain.QueryResult, error) {
-		return s.changes.Redo(ctx, id, anyone)
+		return s.changes.Redo(ctx, id, anyone, confirmDataLoss)
 	})
 }
 
 // RevertBatch reverses the batch batchRef names in the bdb ref names: its full ID, or a prefix of it matching one of
 // the bdb's recent changes. It returns the full batch ID with the result.
 func (s *ChangeService) RevertBatch(
-	ctx context.Context, ref, batchRef string,
+	ctx context.Context, ref, batchRef string, confirmDataLoss bool,
 ) (domain.Bdb, string, domain.QueryResult, error) {
 	b, err := s.bdbs.Resolve(ctx, ref)
 	if err != nil {
@@ -100,7 +111,7 @@ func (s *ChangeService) RevertBatch(
 	if err != nil {
 		return b, "", domain.QueryResult{}, err
 	}
-	result, err := s.changes.RevertBatch(ctx, b.ID, batchID)
+	result, err := s.changes.RevertBatch(ctx, b.ID, batchID, confirmDataLoss)
 	if errors.Is(err, domain.ErrChangeNotFound) {
 		return b, batchID, domain.QueryResult{}, fmt.Errorf("in %s: %w with batch ID %s", b.Name, err, batchID)
 	}
@@ -132,10 +143,10 @@ func (s *ChangeService) resolveBatch(ctx context.Context, b domain.Bdb, batchRef
 
 // RevertEntry reverses the single change log entry entryID in the bdb ref names.
 func (s *ChangeService) RevertEntry(
-	ctx context.Context, ref string, entryID int64,
+	ctx context.Context, ref string, entryID int64, confirmDataLoss bool,
 ) (domain.Bdb, domain.QueryResult, error) {
 	return s.reverse(ctx, ref, func(id uuid.UUID) (domain.QueryResult, error) {
-		return s.changes.RevertEntry(ctx, id, entryID)
+		return s.changes.RevertEntry(ctx, id, entryID, confirmDataLoss)
 	})
 }
 

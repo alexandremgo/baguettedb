@@ -135,6 +135,7 @@ func registerTools(
 					"("+mcputil.ToolRedoLastChange+"). To reverse a specific entry by anyone, use "+
 					mcputil.ToolRevertChange+"."),
 			mcplib.WithString("bdb_id", mcplib.Required(), mcplib.Description("Bdb ID")),
+			confirmDataLossOption(),
 		),
 		undoLastChangeHandler(querySvc, opts.AffectedValueMaxChars, logger),
 	)
@@ -146,6 +147,7 @@ func registerTools(
 				"Re-applies your most recently undone change in this bdb (data or schema). Any new change "+
 					"you make clears your redo stack; other members' activity does not."),
 			mcplib.WithString("bdb_id", mcplib.Required(), mcplib.Description("Bdb ID")),
+			confirmDataLossOption(),
 		),
 		redoLastChangeHandler(querySvc, opts.AffectedValueMaxChars, logger),
 	)
@@ -165,6 +167,7 @@ func registerTools(
 			mcplib.WithString("batch_id",
 				mcplib.Description("Batch ID to revert all entries from a single change (provide this OR "+
 					"change_log_id)")),
+			confirmDataLossOption(),
 		),
 		revertChangeHandler(querySvc, opts.AffectedValueMaxChars, logger),
 	)
@@ -178,6 +181,7 @@ func registerTools(
 					"("+mcputil.ToolRedoLastChangeAnyone+"). Inspect "+
 					"the timeline with "+mcputil.ToolListChanges+" first."),
 			mcplib.WithString("bdb_id", mcplib.Required(), mcplib.Description("Bdb ID")),
+			confirmDataLossOption(),
 		),
 		undoLastChangeAnyoneHandler(querySvc, opts.AffectedValueMaxChars, logger),
 	)
@@ -189,6 +193,7 @@ func registerTools(
 				"Owner-only: re-applies the most recently undone change in this bdb regardless of who undid "+
 					"it. The re-applied batch lands on YOUR undo stack."),
 			mcplib.WithString("bdb_id", mcplib.Required(), mcplib.Description("Bdb ID")),
+			confirmDataLossOption(),
 		),
 		redoLastChangeAnyoneHandler(querySvc, opts.AffectedValueMaxChars, logger),
 	)
@@ -219,9 +224,7 @@ func registerTools(
 			mcplib.WithString("bdb_id", mcplib.Required(), mcplib.Description("Bdb ID")),
 			mcplib.WithString("sql", mcplib.Required(),
 				mcplib.Description("DDL statement(s) to execute; multiple separated by ';'")),
-			mcplib.WithBoolean("confirm_data_loss",
-				mcplib.Description("Accepts a drop that loses rows for good. Leave it out at first: set it to true "+
-					"only after this tool refused the drop, and the user agreed to lose the rows it names.")),
+			confirmDataLossOption(),
 		),
 		executeSchemaHandler(querySvc, opts.AffectedValueMaxChars, logger),
 	)
@@ -378,7 +381,10 @@ func executeSchemaHandler(
 			return mcplib.NewToolResultError("sql is required"), nil
 		}
 
-		confirmDataLoss, _ := args["confirm_data_loss"].(bool)
+		confirmDataLoss, err := parseConfirmDataLoss(args)
+		if err != nil {
+			return mcplib.NewToolResultError(err.Error()), nil
+		}
 		result, err := querySvc.ExecuteSchema(ctx, userID, bdbID, sql, confirmDataLoss)
 		if err != nil {
 			logger.Error().Err(err).
@@ -473,7 +479,12 @@ func undoLastChangeHandler(
 			return mcplib.NewToolResultError(err.Error()), nil
 		}
 
-		result, err := querySvc.UndoLastChange(ctx, userID, bdbID)
+		confirmDataLoss, err := parseConfirmDataLoss(request.GetArguments())
+		if err != nil {
+			return mcplib.NewToolResultError(err.Error()), nil
+		}
+
+		result, err := querySvc.UndoLastChange(ctx, userID, bdbID, confirmDataLoss)
 		if err != nil {
 			if conflictErr, ok := errors.AsType[*service.ConflictError](err); ok {
 				return conflictToolResult(conflictErr.Conflict), nil
@@ -481,7 +492,7 @@ func undoLastChangeHandler(
 			logger.Error().Err(err).
 				Str("user_id", userID.String()).Str("bdb_id", bdbID.String()).
 				Msg("MCP undo_last_mutation failed")
-			return mcplib.NewToolResultError(fmt.Sprintf("undo failed: %v", err)), nil
+			return reversalErrorResult("undo failed", err), nil
 		}
 
 		return marshalToJSON(toQueryResult(result, maxValueChars))
@@ -505,7 +516,12 @@ func redoLastChangeHandler(
 			return mcplib.NewToolResultError(err.Error()), nil
 		}
 
-		result, err := querySvc.RedoLastChange(ctx, userID, bdbID)
+		confirmDataLoss, err := parseConfirmDataLoss(request.GetArguments())
+		if err != nil {
+			return mcplib.NewToolResultError(err.Error()), nil
+		}
+
+		result, err := querySvc.RedoLastChange(ctx, userID, bdbID, confirmDataLoss)
 		if err != nil {
 			if conflictErr, ok := errors.AsType[*service.ConflictError](err); ok {
 				return conflictToolResult(conflictErr.Conflict), nil
@@ -513,7 +529,7 @@ func redoLastChangeHandler(
 			logger.Error().Err(err).
 				Str("user_id", userID.String()).Str("bdb_id", bdbID.String()).
 				Msg("MCP redo_last_mutation failed")
-			return mcplib.NewToolResultError(fmt.Sprintf("redo failed: %v", err)), nil
+			return reversalErrorResult("redo failed", err), nil
 		}
 
 		return marshalToJSON(toQueryResult(result, maxValueChars))
@@ -537,7 +553,12 @@ func undoLastChangeAnyoneHandler(
 			return mcplib.NewToolResultError(err.Error()), nil
 		}
 
-		result, err := querySvc.UndoLastChangeAnyone(ctx, userID, bdbID)
+		confirmDataLoss, err := parseConfirmDataLoss(request.GetArguments())
+		if err != nil {
+			return mcplib.NewToolResultError(err.Error()), nil
+		}
+
+		result, err := querySvc.UndoLastChangeAnyone(ctx, userID, bdbID, confirmDataLoss)
 		if err != nil {
 			if conflictErr, ok := errors.AsType[*service.ConflictError](err); ok {
 				return conflictToolResult(conflictErr.Conflict), nil
@@ -545,7 +566,7 @@ func undoLastChangeAnyoneHandler(
 			logger.Error().Err(err).
 				Str("user_id", userID.String()).Str("bdb_id", bdbID.String()).
 				Msg("MCP undo_last_change_anyone failed")
-			return mcplib.NewToolResultError(fmt.Sprintf("undo-anyone failed: %v", err)), nil
+			return reversalErrorResult("undo-anyone failed", err), nil
 		}
 
 		return marshalToJSON(toQueryResult(result, maxValueChars))
@@ -569,7 +590,12 @@ func redoLastChangeAnyoneHandler(
 			return mcplib.NewToolResultError(err.Error()), nil
 		}
 
-		result, err := querySvc.RedoLastChangeAnyone(ctx, userID, bdbID)
+		confirmDataLoss, err := parseConfirmDataLoss(request.GetArguments())
+		if err != nil {
+			return mcplib.NewToolResultError(err.Error()), nil
+		}
+
+		result, err := querySvc.RedoLastChangeAnyone(ctx, userID, bdbID, confirmDataLoss)
 		if err != nil {
 			if conflictErr, ok := errors.AsType[*service.ConflictError](err); ok {
 				return conflictToolResult(conflictErr.Conflict), nil
@@ -577,7 +603,7 @@ func redoLastChangeAnyoneHandler(
 			logger.Error().Err(err).
 				Str("user_id", userID.String()).Str("bdb_id", bdbID.String()).
 				Msg("MCP redo_last_change_anyone failed")
-			return mcplib.NewToolResultError(fmt.Sprintf("redo-anyone failed: %v", err)), nil
+			return reversalErrorResult("redo-anyone failed", err), nil
 		}
 
 		return marshalToJSON(toQueryResult(result, maxValueChars))
@@ -604,6 +630,10 @@ func revertChangeHandler(
 		args := request.GetArguments()
 		changeLogIDStr, _ := args["change_log_id"].(string)
 		batchID, _ := args["batch_id"].(string)
+		confirmDataLoss, err := parseConfirmDataLoss(args)
+		if err != nil {
+			return mcplib.NewToolResultError(err.Error()), nil
+		}
 
 		// Routes to single-entry or batch revert based on which parameter is provided.
 		switch {
@@ -615,7 +645,7 @@ func revertChangeHandler(
 			if parseErr != nil {
 				return mcplib.NewToolResultError("invalid change_log_id"), nil
 			}
-			result, revertErr := querySvc.RevertChange(ctx, userID, bdbID, changeLogID)
+			result, revertErr := querySvc.RevertChange(ctx, userID, bdbID, changeLogID, confirmDataLoss)
 			if revertErr != nil {
 				if conflictErr, ok := errors.AsType[*service.ConflictError](revertErr); ok {
 					return conflictToolResult(conflictErr.Conflict), nil
@@ -623,12 +653,12 @@ func revertChangeHandler(
 				logger.Error().Err(revertErr).
 					Str("user_id", userID.String()).Str("bdb_id", bdbID.String()).
 					Int64("change_log_id", changeLogID).Msg("MCP revert_change failed")
-				return mcplib.NewToolResultError(fmt.Sprintf("revert failed: %v", revertErr)), nil
+				return reversalErrorResult("revert failed", revertErr), nil
 			}
 			return marshalToJSON(toQueryResult(result, maxValueChars))
 
 		case batchID != "":
-			result, revertErr := querySvc.RevertChangeBatch(ctx, userID, bdbID, batchID)
+			result, revertErr := querySvc.RevertChangeBatch(ctx, userID, bdbID, batchID, confirmDataLoss)
 			if revertErr != nil {
 				if conflictErr, ok := errors.AsType[*service.ConflictError](revertErr); ok {
 					return conflictToolResult(conflictErr.Conflict), nil
@@ -636,7 +666,7 @@ func revertChangeHandler(
 				logger.Error().Err(revertErr).
 					Str("user_id", userID.String()).Str("bdb_id", bdbID.String()).
 					Str("batch_id", batchID).Msg("MCP revert_change (batch) failed")
-				return mcplib.NewToolResultError(fmt.Sprintf("revert failed: %v", revertErr)), nil
+				return reversalErrorResult("revert failed", revertErr), nil
 			}
 			return marshalToJSON(toQueryResult(result, maxValueChars))
 
@@ -717,9 +747,7 @@ func executeErrorResult(failure string, err error, takesParams bool) *mcplib.Cal
 		return mcplib.NewToolResultError(fmt.Sprintf("%s: %v; %s", failure, refused, advice))
 	}
 	if errors.Is(err, domain.ErrUnconfirmedDataLoss) {
-		return mcplib.NewToolResultError(fmt.Sprintf("%s: %v. Nothing was changed. Tell the user what would be lost, "+
-			"and that they can export the bdb from the web app first; if they agree to lose it, call this tool again "+
-			"with confirm_data_loss: true", failure, err))
+		return dataLossErrorResult(failure, err)
 	}
 	if errors.Is(err, domain.ErrMissingParameters) {
 		if !takesParams {
@@ -734,6 +762,44 @@ func executeErrorResult(failure string, err error, takesParams bool) *mcplib.Cal
 			"params", failure, err))
 	}
 	return mcplib.NewToolResultError(fmt.Sprintf("%s: %v", failure, err))
+}
+
+// reversalErrorResult returns the tool error for a failed undo, redo or revert: failure (e.g. "undo failed") and its
+// cause, with how to confirm when it was refused for the data it loses.
+func reversalErrorResult(failure string, err error) *mcplib.CallToolResult {
+	if errors.Is(err, domain.ErrUnconfirmedDataLoss) {
+		return dataLossErrorResult(failure, err)
+	}
+	return mcplib.NewToolResultError(fmt.Sprintf("%s: %v", failure, err))
+}
+
+// dataLossErrorResult returns the tool error for a change refused for the data it loses, telling the agent to ask the
+// user before it confirms.
+func dataLossErrorResult(failure string, err error) *mcplib.CallToolResult {
+	return mcplib.NewToolResultError(fmt.Sprintf("%s: %v. Nothing was changed. Tell the user what would be lost, "+
+		"and that they can export the bdb from the web app first; if they agree to lose it, call this tool again "+
+		"with confirm_data_loss: true", failure, err))
+}
+
+// confirmDataLossOption declares the confirm_data_loss parameter of the tools that can drop a table or a column.
+func confirmDataLossOption() mcplib.ToolOption {
+	return mcplib.WithBoolean("confirm_data_loss",
+		mcplib.Description("Accepts a drop that loses rows for good. Leave it out at first: set it to true "+
+			"only after this tool refused the drop, and the user agreed to lose the rows it names."))
+}
+
+// parseConfirmDataLoss reads confirm_data_loss from a tool's arguments, false when absent. A value that is not a
+// boolean is an error: ignoring it would refuse the drop again without saying why.
+func parseConfirmDataLoss(args map[string]any) (bool, error) {
+	value, given := args["confirm_data_loss"]
+	if !given || value == nil {
+		return false, nil
+	}
+	confirmed, ok := value.(bool)
+	if !ok {
+		return false, fmt.Errorf("confirm_data_loss must be true or false, got %#v", value)
+	}
+	return confirmed, nil
 }
 
 // parseBdbID extracts and parses the bdb ID from the MCP tool request.

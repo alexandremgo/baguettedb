@@ -2,15 +2,16 @@
 
 import { useState } from "react";
 import {
-  type ChangeBatch,
   type ChangeConflict,
   type ChangedValue,
   type ChangeEntry,
   conflictOf,
+  dataLossOf,
   type DiffLine,
   type TextDiff,
 } from "../../api/changes";
 import type { Member } from "../../api/bdbs";
+import type { DataLoss, QueryResult } from "../../api/databases";
 import { useAuth } from "../../auth";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
@@ -29,8 +30,10 @@ import { SkeletonRows } from "../../components/Skeleton";
 import { useToast } from "../../components/Toast";
 import { useChanges, useReverseChange, useWholeChange } from "../../hooks/useChanges";
 import { changedColumns, changeValueText, joinBatches, summarizeBatch } from "../../utils/changeSummary";
+import { missingSentence } from "../../utils/dataLoss";
 import { diffParts, foldLines, isCutValue } from "../../utils/textDiff";
 import styles from "./ChangesTab.module.css";
+import { DataLossDialog } from "./DataLossDialog";
 
 interface ChangesTabProps {
   bdbId: string;
@@ -365,6 +368,13 @@ function ChangedValueDetail({ value }: { value: ChangedValue }) {
   );
 }
 
+/** The three ways to reverse a change: the message of a success, of a failure, and the button that accepts a loss. */
+const reversals = {
+  undo: { done: "Undone", failed: "Couldn't undo", anyway: "Undo anyway" },
+  redo: { done: "Redone", failed: "Couldn't redo", anyway: "Redo anyway" },
+  revert: { done: "Change reverted", failed: "Couldn't revert the change", anyway: "Revert anyway" },
+} as const;
+
 /** The number of rows that an opened change shows at first. A button then shows the others. */
 const entriesShown = 20;
 
@@ -372,11 +382,18 @@ export function ChangesTab({ bdbId, members }: ChangesTabProps) {
   const { user } = useAuth();
   const { toast } = useToast();
   const changes = useChanges(bdbId);
-  const { undo, redo, revert } = useReverseChange(bdbId);
+  const mutations = useReverseChange(bdbId);
+  const { undo, redo, revert } = mutations;
   const [openBatch, setOpenBatch] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
   // The last revert that the server refused, with its conflict. It is shown under the change that was to revert.
   const [refused, setRefused] = useState<{ batchId: string; conflict: ChangeConflict } | null>(null);
+  // The reversal that the server refused because it loses rows for good, until the reader accepts it or gives up.
+  const [losing, setLosing] = useState<{
+    action: keyof typeof reversals;
+    batchId?: string;
+    losses: DataLoss[];
+  } | null>(null);
 
   const batches = joinBatches((changes.data?.pages ?? []).map((page) => page.batches));
   const inTheWay = new Set((refused?.conflict.blocked_by ?? []).map((blocker) => blocker.batch_id));
@@ -388,28 +405,35 @@ export function ChangesTab({ bdbId, members }: ChangesTabProps) {
     return name || member?.email || "A former member";
   }
 
-  /** Runs an undo or a redo, then shows a toast with the result. */
-  function reverseMine(action: typeof undo, done: string, failed: string) {
+  /**
+   * Runs an undo, a redo, or the revert of `batchId`, then shows a toast with the result. When it would lose rows for
+   * good, it opens the dialog that asks first.
+   */
+  function reverse(action: keyof typeof reversals, batchId?: string, confirmDataLoss = false) {
+    const { done, failed } = reversals[action];
     setRefused(null);
-    action.mutate(undefined, {
-      onSuccess: () => toast(done, "success"),
-      onError: (error) => {
-        const reason = conflictOf(error)?.reason;
-        toast(reason ? asSentence(reason) : messageOf(error, failed), "error");
+    mutations[action].mutate(
+      { batchId, confirmDataLoss },
+      {
+        onSuccess: (result: QueryResult) => {
+          setLosing(null);
+          const missing = missingSentence(result.not_restored);
+          if (missing) toast(`${done}. ${missing}`, "default", 10_000);
+          else toast(done, "success");
+        },
+        onError: (error) => {
+          const losses = dataLossOf(error);
+          if (losses) {
+            setLosing({ action, batchId, losses });
+            return;
+          }
+          setLosing(null);
+          const conflict = conflictOf(error);
+          if (conflict && batchId) setRefused({ batchId, conflict });
+          else toast(conflict ? asSentence(conflict.reason) : messageOf(error, failed), "error");
+        },
       },
-    });
-  }
-
-  function revertBatch(batch: ChangeBatch) {
-    setRefused(null);
-    revert.mutate(batch.batch_id, {
-      onSuccess: () => toast("Change reverted", "success"),
-      onError: (error) => {
-        const conflict = conflictOf(error);
-        if (conflict) setRefused({ batchId: batch.batch_id, conflict });
-        else toast(messageOf(error, "Couldn't revert the change"), "error");
-      },
-    });
+    );
   }
 
   function toggle(batchId: string) {
@@ -439,7 +463,7 @@ export function ChangesTab({ bdbId, members }: ChangesTabProps) {
             size="sm"
             variant="secondary"
             loading={undo.isPending}
-            onClick={() => reverseMine(undo, "Undone", "Couldn't undo")}
+            onClick={() => reverse("undo")}
           >
             <span className={styles.withIcon}>
               <Undo2 size={14} aria-hidden="true" />
@@ -450,7 +474,7 @@ export function ChangesTab({ bdbId, members }: ChangesTabProps) {
             size="sm"
             variant="secondary"
             loading={redo.isPending}
-            onClick={() => reverseMine(redo, "Redone", "Couldn't redo")}
+            onClick={() => reverse("redo")}
           >
             <span className={styles.withIcon}>
               <Redo2 size={14} aria-hidden="true" />
@@ -509,8 +533,8 @@ export function ChangesTab({ bdbId, members }: ChangesTabProps) {
                     <Button
                       size="sm"
                       variant="ghost"
-                      loading={revert.isPending && revert.variables === batch.batch_id}
-                      onClick={() => revertBatch(batch)}
+                      loading={revert.isPending && revert.variables.batchId === batch.batch_id}
+                      onClick={() => reverse("revert", batch.batch_id)}
                     >
                       Revert
                     </Button>
@@ -564,6 +588,14 @@ export function ChangesTab({ bdbId, members }: ChangesTabProps) {
       ) : (
         batches.length > 0 && <p className={styles.end}>Older changes are not kept.</p>
       )}
+
+      <DataLossDialog
+        losses={losing?.losses ?? null}
+        confirmLabel={losing ? reversals[losing.action].anyway : ""}
+        loading={losing !== null && mutations[losing.action].isPending}
+        onConfirm={() => losing && reverse(losing.action, losing.batchId, true)}
+        onClose={() => setLosing(null)}
+      />
     </section>
   );
 }

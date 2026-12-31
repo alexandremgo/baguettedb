@@ -201,6 +201,9 @@ func toQueryResult(r *dbdomain.QueryResult) domain.QueryResult {
 		AffectedRows:          make([]domain.AffectedRow, len(r.AffectedRows)),
 		AffectedRowsTruncated: r.AffectedRowsTruncated,
 	}
+	for _, l := range r.NotRestored {
+		result.NotRestored = append(result.NotRestored, l.Missing())
+	}
 	for i, c := range r.Columns {
 		result.Columns[i] = domain.Column{Name: c.Name, DeclaredType: c.DeclaredType}
 	}
@@ -289,23 +292,27 @@ func changeKind(kind dbdomain.ChangeKind) string {
 }
 
 // Undo reverses the account's most recent change in the bdb bdbID, or anyone's when anyone is set.
-func (a *DatabasesApp) Undo(ctx context.Context, bdbID uuid.UUID, anyone bool) (domain.QueryResult, error) {
+func (a *DatabasesApp) Undo(
+	ctx context.Context, bdbID uuid.UUID, anyone, confirmDataLoss bool,
+) (domain.QueryResult, error) {
 	ctx = a.account.bind(ctx)
 	undo := a.querySvc.UndoLastChange
 	if anyone {
 		undo = a.querySvc.UndoLastChangeAnyone
 	}
-	return reversal(undo(ctx, a.account.ID, bdbID))
+	return reversal(undo(ctx, a.account.ID, bdbID, confirmDataLoss))
 }
 
 // Redo re-applies the account's most recently undone change in the bdb bdbID, or anyone's when anyone is set.
-func (a *DatabasesApp) Redo(ctx context.Context, bdbID uuid.UUID, anyone bool) (domain.QueryResult, error) {
+func (a *DatabasesApp) Redo(
+	ctx context.Context, bdbID uuid.UUID, anyone, confirmDataLoss bool,
+) (domain.QueryResult, error) {
 	ctx = a.account.bind(ctx)
 	redo := a.querySvc.RedoLastChange
 	if anyone {
 		redo = a.querySvc.RedoLastChangeAnyone
 	}
-	return reversal(redo(ctx, a.account.ID, bdbID))
+	return reversal(redo(ctx, a.account.ID, bdbID, confirmDataLoss))
 }
 
 // reduceChangeValues reduces the old and new values of a row's change to what changed, as the databases app defines
@@ -340,19 +347,23 @@ func toCutTexts(values map[string]any) map[string]any {
 }
 
 // RevertBatch reverses every entry of the batch batchID in the bdb bdbID.
-func (a *DatabasesApp) RevertBatch(ctx context.Context, bdbID uuid.UUID, batchID string) (domain.QueryResult, error) {
+func (a *DatabasesApp) RevertBatch(
+	ctx context.Context, bdbID uuid.UUID, batchID string, confirmDataLoss bool,
+) (domain.QueryResult, error) {
 	ctx = a.account.bind(ctx)
-	return reversal(a.querySvc.RevertChangeBatch(ctx, a.account.ID, bdbID, batchID))
+	return reversal(a.querySvc.RevertChangeBatch(ctx, a.account.ID, bdbID, batchID, confirmDataLoss))
 }
 
 // RevertEntry reverses the single change log entry entryID in the bdb bdbID.
-func (a *DatabasesApp) RevertEntry(ctx context.Context, bdbID uuid.UUID, entryID int64) (domain.QueryResult, error) {
+func (a *DatabasesApp) RevertEntry(
+	ctx context.Context, bdbID uuid.UUID, entryID int64, confirmDataLoss bool,
+) (domain.QueryResult, error) {
 	ctx = a.account.bind(ctx)
-	return reversal(a.querySvc.RevertChange(ctx, a.account.ID, bdbID, entryID))
+	return reversal(a.querySvc.RevertChange(ctx, a.account.ID, bdbID, entryID, confirmDataLoss))
 }
 
 // reversal converts the result of an undo, redo or revert, and its errors into the command line's own: empty stacks,
-// an unknown change, and a conflict.
+// an unknown change, a conflict, and data lost for good.
 func reversal(r *dbdomain.QueryResult, err error) (domain.QueryResult, error) {
 	if conflict, ok := errors.AsType[*dbservice.ConflictError](err); ok && conflict.Conflict != nil {
 		converted := &domain.ChangeConflictError{
@@ -362,6 +373,9 @@ func reversal(r *dbdomain.QueryResult, err error) (domain.QueryResult, error) {
 			converted.BlockedBy = append(converted.BlockedBy, b.ID)
 		}
 		return domain.QueryResult{}, converted
+	}
+	if refused, ok := errors.AsType[*dbdomain.DataLossError](err); ok {
+		return domain.QueryResult{}, &domain.DataLossError{Message: refused.Error()}
 	}
 	switch {
 	case errors.Is(err, dbdomain.ErrNothingToUndo):
