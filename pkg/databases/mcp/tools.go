@@ -72,7 +72,8 @@ func registerTools(
 			mcplib.WithDescription(
 				"Writes data: executes one or more DML statements (INSERT, UPDATE, DELETE) atomically. Multiple "+
 					"statements separated by ';' run in a single transaction; if any fails the whole request is "+
-					"rolled back. All statements share one batch_id and produce a single undo entry. "+rowsShape+
+					"rolled back. All statements share one batch_id and produce a single undo entry. A request that "+
+					"changes no row answers without batch_id and affected_rows. "+rowsShape+
 					" The answer's "+
 					"affected_rows give each changed row's old and new values: for an update, of the columns that "+
 					"changed only. A text of several lines that an update changed comes as an object {truncated, "+
