@@ -1710,15 +1710,15 @@ func (s *QueryService) executeDMLWithChangeLog(
 	postCommitCtx := context.WithoutCancel(ctx)
 	s.dbSvc.RefreshStoredSize(postCommitCtx, databaseID)
 
-	result := &domain.QueryResult{
-		BatchID:          batchID,
-		AffectedRowCount: totalAffected,
-		LastInsertRowID:  lastInsertID,
-	}
+	result := &domain.QueryResult{AffectedRowCount: totalAffected, LastInsertRowID: lastInsertID}
 	if returned != nil {
 		result.Columns, result.Rows = returned.Columns, returned.Rows
 	}
-	result.AffectedRows, result.AffectedRowsTruncated = s.readAffectedRows(postCommitCtx, databaseID, batchID)
+	// A request that changed no row has no batch in the change log.
+	if logged > 0 {
+		result.BatchID = batchID
+		result.AffectedRows, result.AffectedRowsTruncated = s.readAffectedRows(postCommitCtx, databaseID, batchID)
+	}
 	return result, nil
 }
 
