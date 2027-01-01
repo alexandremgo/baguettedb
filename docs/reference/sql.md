@@ -245,7 +245,8 @@ others are lost for good. An undo, a redo or a revert can drop too: undoing an `
 A drop that would lose rows is refused, with how many, and nothing in the request runs. To go ahead, once the bdb's
 owner agrees to lose them, send the same request again with `confirm_data_loss` set to true (`--confirm-data-loss` on
 the command line). To keep a copy of the rows, export the bdb before that. The answer of the confirmed request says what
-was lost, in `data_loss`, and the one of its undo what is missing, in `not_restored`.
+was lost, in `data_loss`, and the one of its undo what is missing, in `not_restored`. The drop keeps its `data_loss`
+in `list_changes`.
 
 ## Triggers and undo
 

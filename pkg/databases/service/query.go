@@ -820,7 +820,45 @@ func (s *QueryService) ListChanges(
 	if len(entries) > limit {
 		overflow, entries = entries[limit], entries[:limit]
 	}
+	if err := s.readDataLosses(ctx, databaseID, entries); err != nil {
+		return nil, err
+	}
 	return domain.PageChangeBatches(entries, overflow), nil
+}
+
+// readDataLosses sets DataLoss on each entry that dropped more rows than were saved. The entries must be sorted newest
+// first.
+func (s *QueryService) readDataLosses(ctx context.Context, databaseID string, entries []*domain.ChangeLogEntry) error {
+	drops := make(map[int64]*domain.ChangeLogEntry)
+	for _, e := range entries {
+		if requiresSnapshotForRevert(e) {
+			drops[e.ID] = e
+		}
+	}
+	if len(drops) == 0 {
+		return nil
+	}
+
+	oldest, newest := entries[len(entries)-1].ID, entries[0].ID
+	result, err := s.executor.Execute(ctx, databaseID,
+		"SELECT change_log_id, row_count_total, json_array_length(row_payload) FROM "+domain.ChangeSnapshotsTable+
+			" WHERE truncated = 1 AND change_log_id BETWEEN ? AND ?",
+		[]domain.TypedValue{domain.IntegerValue(oldest), domain.IntegerValue(newest)})
+	if err != nil {
+		return fmt.Errorf("reading the rows lost by drops: %w", err)
+	}
+	for _, row := range result.Rows {
+		// A filtered listing skips entries, so the range can have drops that are not listed.
+		e, ok := drops[toInt64(row[0])]
+		if !ok {
+			continue
+		}
+		e.DataLoss = &domain.DataLoss{Table: e.ObjectName, Rows: int(toInt64(row[1])), Saved: int(toInt64(row[2]))}
+		if e.DDLMetadata != nil {
+			e.DataLoss.Column = e.DDLMetadata.ColumnName
+		}
+	}
+	return nil
 }
 
 // RevertChange undoes a single _change_log entry — DML or DDL — by executing its inverse and recording it as

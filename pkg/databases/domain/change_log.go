@@ -146,6 +146,10 @@ type ChangeLogEntry struct {
 	DDLSubtype   string
 	DDLStatement string
 	DDLMetadata  *DDLAlterMetadata // populated for ALTER TABLE subtypes only; nil otherwise
+
+	// DataLoss is set when the entry dropped a table or a column that had more rows than were saved. Only the entries
+	// of a listing have it.
+	DataLoss *DataLoss
 }
 
 // IsDML returns true if this entry records a DML row touch.

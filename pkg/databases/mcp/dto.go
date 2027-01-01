@@ -79,6 +79,10 @@ type changeLogEntry struct {
 	DDLSubtype   string         `json:"ddl_subtype,omitempty"`
 	DDLStatement string         `json:"ddl_statement,omitempty"`
 	DDLMetadata  any            `json:"ddl_metadata,omitempty"`
+
+	// DataLoss says which rows the entry dropped and an undo cannot restore, e.g. `2000 of the 12000 rows of table
+	// "loaves"`.
+	DataLoss string `json:"data_loss,omitempty"`
 }
 
 type changeBatch struct {
@@ -579,6 +583,9 @@ func toListChanges(r *domain.ListChangesResult, whole bool, maxValueChars int) l
 			}
 			if e.DDLMetadata != nil {
 				entries[j].DDLMetadata = e.DDLMetadata
+			}
+			if e.DataLoss != nil {
+				entries[j].DataLoss = e.DataLoss.Missing()
 			}
 		}
 		batches[i] = changeBatch{

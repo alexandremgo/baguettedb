@@ -60,6 +60,10 @@ type ChangeEntry struct {
 
 	// Statement is the SQL of a schema change.
 	Statement string
+
+	// DataLoss says which rows a schema change dropped and an undo cannot restore, e.g. `2000 of the 12000 rows of
+	// table "loaves"`. It is empty when an undo can restore them all.
+	DataLoss string
 }
 
 // CutText replaces, in the values of a listed change, a text that is not given whole. It always has the length of

@@ -4,6 +4,7 @@ package integrationtest
 
 import (
 	"fmt"
+	"maps"
 	"net/http"
 	"strings"
 	"testing"
@@ -197,6 +198,65 @@ func TestReversal_DataLoss_EmptyColumn(t *testing.T) {
 		if got := countQuery(t, router, bdbID, token, sql); got != want {
 			t.Errorf("%s = %v, want %v", sql, got, want)
 		}
+	}
+}
+
+// TestListChanges_DataLoss checks that the change history shows the rows that each drop lost, still after an undo, and
+// shows nothing on a drop that lost none.
+func TestListChanges_DataLoss(t *testing.T) {
+	router, bdbID, userID, token := setupSmallSnapshots(t)
+	confirmed := func(sql string) {
+		t.Helper()
+		if status, body := testutil.DoRequest(t, router, http.MethodPost, dbPath(bdbID, "schema"), token,
+			map[string]any{"sql": sql, "confirm_data_loss": true}); status != http.StatusOK {
+			t.Fatalf("%s = %d %v, want 200", sql, status, body)
+		}
+	}
+	confirmed("ALTER TABLE loaves DROP COLUMN flour")
+	confirmed("DROP TABLE ovens")
+	confirmed("DROP TABLE loaves")
+	mustReverse(t, router, bdbID, token, "undo")
+
+	// losses returns the data_loss of each drop in a page of the history, by the statement of the drop.
+	losses := func(page map[string]any) map[string]string {
+		found := make(map[string]string)
+		for _, b := range page["batches"].([]any) {
+			for _, e := range b.(map[string]any)["entries"].([]any) {
+				entry := e.(map[string]any)
+				if loss, ok := entry["data_loss"]; ok {
+					found[fmt.Sprint(entry["ddl_statement"])] = fmt.Sprint(loss)
+				}
+			}
+		}
+		return found
+	}
+	list := func(query string) map[string]any {
+		t.Helper()
+		status, page := testutil.DoRequest(t, router, http.MethodGet, dbPath(bdbID, "changes"+query), token, nil)
+		if status != http.StatusOK {
+			t.Fatalf("listing the changes = %d %v, want 200", status, page)
+		}
+		return page
+	}
+	want := map[string]string{
+		"ALTER TABLE loaves DROP COLUMN flour": "map[column:flour row_count:5 saved_rows:3 table_name:loaves]",
+		"DROP TABLE loaves":                    "map[row_count:5 saved_rows:3 table_name:loaves]",
+	}
+	if got := losses(list("")); !maps.Equal(got, want) {
+		t.Errorf("losses = %v, want %v", got, want)
+	}
+	if got := losses(list("?table_name=ovens")); len(got) != 0 {
+		t.Errorf("losses of the changes to the ovens = %v, want none", got)
+	}
+
+	c := startMCPClient(t, router, userID)
+	want = map[string]string{
+		"ALTER TABLE loaves DROP COLUMN flour": `2 of the 5 values of column "flour" of table "loaves"`,
+		"DROP TABLE loaves":                    `2 of the 5 rows of table "loaves"`,
+	}
+	listed := parseToolJSON(t, callTool(t, c, "list_changes", map[string]any{"bdb_id": bdbID}))
+	if got := losses(listed); !maps.Equal(got, want) {
+		t.Errorf("losses in list_changes = %v, want %v", got, want)
 	}
 }
 

@@ -75,6 +75,8 @@ export interface ChangeEntry {
   ddl_subtype?: string;
   ddl_statement?: string;
   ddl_metadata?: { ColumnName?: string; NewColumnName?: string; NewTableName?: string } | null;
+  /** What a drop lost for good. It is absent when an undo can restore every row. */
+  data_loss?: DataLoss;
 }
 
 /** The entries that one request wrote: one save, one run of an action, or one statement. */

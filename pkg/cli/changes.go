@@ -103,12 +103,16 @@ func writeChangesTable(w io.Writer, batches []domain.ChangeBatch, emails map[str
 // changeSummary describes what a batch touched, its entries grouped by operation and target in order of first
 // appearance ("UPDATE places ×3, INSERT notes", "CREATE TABLE notes"), prefixed with the origin of a batch that
 // reversed or re-applied another ("undo: DELETE places ×2"), and marked when only part of it was read.
+//
+// It ends with the rows that an undo cannot restore, when there are some: `DROP TABLE loaves (lost 2000 of the 12000
+// rows of table "loaves")`.
 func changeSummary(b domain.ChangeBatch) string {
 	type group struct {
 		label string
 		count int
 	}
 	var groups []*group
+	var lost []string
 	for _, e := range b.Entries {
 		label := strings.TrimSpace(strings.Join([]string{e.Operation, e.ObjectType, e.Table}, " "))
 		label = strings.Join(strings.Fields(label), " ")
@@ -118,6 +122,9 @@ func changeSummary(b domain.ChangeBatch) string {
 			i = len(groups) - 1
 		}
 		groups[i].count++
+		if e.DataLoss != "" {
+			lost = append(lost, e.DataLoss)
+		}
 	}
 	parts := make([]string, len(groups))
 	for i, g := range groups {
@@ -129,6 +136,9 @@ func changeSummary(b domain.ChangeBatch) string {
 	summary := strings.Join(parts, ", ")
 	if b.Origin != "" && b.Origin != "change" {
 		summary = b.Origin + ": " + summary
+	}
+	if len(lost) > 0 {
+		summary += " (lost " + strings.Join(lost, ", ") + ")"
 	}
 	if b.Partial {
 		summary += " (more not shown)"

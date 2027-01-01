@@ -44,12 +44,14 @@ type dataLossEntry struct {
 	SavedRows int    `json:"saved_rows"`
 }
 
+func toDataLossEntry(l domain.DataLoss) dataLossEntry {
+	return dataLossEntry{TableName: l.Table, Column: l.Column, RowCount: l.Rows, SavedRows: l.Saved}
+}
+
 func toDataLossEntries(losses []domain.DataLoss) []dataLossEntry {
 	entries := make([]dataLossEntry, len(losses))
 	for i, l := range losses {
-		entries[i] = dataLossEntry{
-			TableName: l.Table, Column: l.Column, RowCount: l.Rows, SavedRows: l.Saved,
-		}
+		entries[i] = toDataLossEntry(l)
 	}
 	return entries
 }
@@ -220,6 +222,9 @@ type changeLogEntryResponse struct {
 	DDLSubtype   string                      `json:"ddl_subtype,omitempty"`
 	DDLStatement string                      `json:"ddl_statement,omitempty"`
 	DDLMetadata  any                         `json:"ddl_metadata,omitempty"`
+
+	// DataLoss is present when the entry dropped more rows than were saved. An undo cannot restore the others.
+	DataLoss *dataLossEntry `json:"data_loss,omitempty"`
 }
 
 // changeBatchResponse groups change-log entries that share a batch_id.
@@ -529,6 +534,10 @@ func toListChangesResponse(r *domain.ListChangesResult, whole bool) listChangesR
 			}
 			if e.DDLMetadata != nil {
 				entries[j].DDLMetadata = e.DDLMetadata
+			}
+			if e.DataLoss != nil {
+				loss := toDataLossEntry(*e.DataLoss)
+				entries[j].DataLoss = &loss
 			}
 		}
 		batches[i] = changeBatchResponse{

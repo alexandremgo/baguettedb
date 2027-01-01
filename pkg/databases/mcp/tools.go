@@ -109,6 +109,7 @@ func registerTools(
 					"diff, another long text as an excerpt. Pass batch_id to get one change with the whole old "+
 					"and new values of its rows. Entries written by undo, redo, or revert "+
 					"record the statement that ran (a column restored by undo appears as its ADD COLUMN). "+
+					"A drop that lost rows for good says how many in data_loss. "+
 					"Note: virtual tables (e.g. FTS5) are captured only at the DDL level — direct row writes bypass "+
 					"the change log, and undo of DROP returns an empty vtable to be rebuilt from the source."),
 			mcplib.WithString("bdb_id", mcplib.Required(), mcplib.Description("Bdb ID")),

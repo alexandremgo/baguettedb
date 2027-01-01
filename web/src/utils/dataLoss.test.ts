@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lossSentence, missingSentence } from "./dataLoss";
+import { lossSentence, lostSentence, missingSentence } from "./dataLoss";
 
 const table = { table_name: "loaves", row_count: 12000, saved_rows: 10000 };
 const column = { table_name: "ovens", column: "heat", row_count: 10001, saved_rows: 10000 };
@@ -15,6 +15,14 @@ describe("lossSentence", () => {
     expect(lossSentence(column)).toBe(
       "This removes the column heat of ovens. 1 of its 10,001 values would be lost for good: " +
         "only the first 10,000 can be restored.",
+    );
+  });
+});
+
+describe("lostSentence", () => {
+  it("says what a drop has lost", () => {
+    expect(lostSentence(table)).toBe(
+      "Lost for good: 2,000 of the 12,000 rows of loaves. Reverting this drop only brings back the others.",
     );
   });
 });
