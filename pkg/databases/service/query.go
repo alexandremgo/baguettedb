@@ -1619,7 +1619,7 @@ func requiresSnapshotForRevert(entry *domain.ChangeLogEntry) bool {
 //  3. One correction stamps changed_by, batch_id, and origin on every
 //     __pending__ row (all stmts share one batch_id → one undo entry).
 //  4. The batch is pushed to the undo stack; the calling user's redo
-//     entries are cleared.
+//     entries are cleared. A request that changed no row skips this.
 //
 // A request run under a Data API key skips step 4: its batch is an app's change, logged as userID's like any other,
 // yet it is neither userID's last change to undo nor the end of their redo timeline. It stays revertable by ID.
@@ -1645,7 +1645,7 @@ func (s *QueryService) executeDMLWithChangeLog(
 
 	var (
 		totalAffected int64
-		logged        int64 // rows in the change log after the previous statement
+		logged        int64 // rows that the statements run so far added to the change log
 		lastInsertID  *int64
 		returned      *domain.QueryResult
 	)
@@ -1690,7 +1690,8 @@ func (s *QueryService) executeDMLWithChangeLog(
 		if _, err := tx.ExecInternal(ctx, correction.SQL, correction.Args); err != nil {
 			return fmt.Errorf("change log correction: %w", err)
 		}
-		if underDataAPIKey {
+		// A request that changed no row adds nothing to undo, and keeps what can be redone.
+		if underDataAPIKey || logged == 0 {
 			return nil
 		}
 		for _, push := range undoStackPushAndRedoClearStmts(batchID, userID) {
