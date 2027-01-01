@@ -311,7 +311,8 @@ type SnapshotRow struct {
 // Field population by subtype:
 //   - DROP COLUMN: ColumnMetadata + RowPayload (RowID, Values{colName: value})
 //   - DROP TABLE: DependentObjects (table SQL + indexes + triggers + views + skill targets) + RowPayload (full rows)
-//   - DROP INDEX/VIEW/TRIGGER: DependentObjects (single entry with the CREATE text)
+//   - DROP INDEX/TRIGGER: DependentObjects (single entry with the CREATE text)
+//   - DROP VIEW: DependentObjects (the CREATE text of the view, then those of its triggers)
 type ChangeSnapshot struct {
 	ChangeLogID      int64
 	ColumnMetadata   *ColumnSnapshot

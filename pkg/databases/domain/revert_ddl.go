@@ -117,12 +117,23 @@ func revertDrop(entry *ChangeLogEntry, snapshot *ChangeSnapshot) (DDLUnit, error
 
 // revertDropSchemaObject replays the captured CREATE statement for a dropped INDEX / VIEW / TRIGGER, recorded under
 // ddlType. The snapshot's first DependentObject of the matching kind carries the CREATE text from sqlite_master.
+//
+// The triggers of a dropped view are created again after it.
 func revertDropSchemaObject(
 	entry *ChangeLogEntry, snapshot *ChangeSnapshot, kind DependentObjectKind, ddlType DDLType, label string,
 ) (DDLUnit, error) {
 	for _, dep := range snapshot.DependentObjects {
 		if dep.Kind == kind {
-			return inverseUnit(ddlType, entry.ObjectName, dep.SQL), nil
+			stmts := []SQLStatement{{SQL: dep.SQL}}
+
+			if kind == DependentKindView {
+				for _, otherDeps := range snapshot.DependentObjects {
+					if otherDeps.Kind == DependentKindTrigger {
+						stmts = append(stmts, SQLStatement{SQL: otherDeps.SQL})
+					}
+				}
+			}
+			return inverseUnit(ddlType, entry.ObjectName, dep.SQL, stmts...), nil
 		}
 	}
 	return DDLUnit{}, fmt.Errorf("%w: DROP %s snapshot missing %s entry", ErrMissingSnapshot, label, kind)
