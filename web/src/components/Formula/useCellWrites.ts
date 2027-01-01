@@ -70,7 +70,8 @@ export function useCellWrites({
 
   /**
    * Saves `raw` as the row's value of the target's param, through the target's action. The action's other params
-   * take the row's own values. Shows the Saved toast with its undo.
+   * take the row's own values. Shows the Saved toast with its undo, or says that nothing changed when the action
+   * changed no row.
    *
    * Rejects with the reason when a required value ends up empty, or when the server refuses the save.
    */
@@ -82,15 +83,16 @@ export function useCellWrites({
     // A promise per save, where the mutation's own callbacks would only answer the latest of several in flight.
     const res = await run.mutateAsync({ ref: action.id, data: { params } });
     const batchId = res.batch_id;
+    if (!batchId) {
+      toast("Nothing changed");
+      return;
+    }
     toast("Saved", "success", 6000, {
       label: "Undo",
-      onClick: () => {
-        if (batchId) {
-          revert.mutate(batchId, {
-            onError: (err) => toast(err instanceof Error ? err.message : "Undo failed", "error"),
-          });
-        }
-      },
+      onClick: () =>
+        revert.mutate(batchId, {
+          onError: (err) => toast(err instanceof Error ? err.message : "Undo failed", "error"),
+        }),
     });
   }
 

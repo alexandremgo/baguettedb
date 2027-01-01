@@ -224,8 +224,8 @@ changed:
   text for an insert or a delete.
 
 To read the whole old and new values of one change, ask `list_changes` for that change by its batch id
-(`batch_id`, or `--batch` on the command line). A write's answer carries the batch id. On the command line, the
-values are printed with `--json`.
+(`batch_id`, or `--batch` on the command line). A write's answer carries the batch id, unless it changed no row.
+On the command line, the values are printed with `--json`.
 
 BLOB values cannot be stored: the change log records each row's values as JSON, which has no binary type, so any
 write carrying a non-NULL BLOB, whatever the column's declared type, is refused with a clear error. Keep binary in

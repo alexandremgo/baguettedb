@@ -60,7 +60,7 @@ type QueryResult struct {
 	Rows                  [][]TypedValue
 	AffectedRowCount      int64
 	LastInsertRowID       *int64
-	BatchID               string        // Set for DML mutations; groups mutation log entries.
+	BatchID               string        // Groups the change log entries of a write. Empty when it changed no row.
 	AffectedRows          []AffectedRow // Previous/new values of rows affected by the mutation.
 	AffectedRowsTruncated bool          // True if more affected rows exist than AffectedRowsMaxInResponse.
 	DataLoss              []DataLoss    // Rows this change dropped that an undo cannot restore.

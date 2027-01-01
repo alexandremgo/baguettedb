@@ -52,3 +52,28 @@ func TestChange_UndoRedo_AfterEmptyWrites(t *testing.T) {
 		})
 	}
 }
+
+// TestData_BatchID_OnlyWhenRowsChanged checks that a write answers with a batch_id when it changed a row, and without
+// one when it changed none: there is then no change to list or to revert.
+func TestData_BatchID_OnlyWhenRowsChanged(t *testing.T) {
+	truncateAll(t)
+	router := setupRouter(t)
+	bdbID, token := uuid.New().String(), userToken(t, uuid.New().String())
+	schemaOK(t, router, bdbID, token, "CREATE TABLE loaves (id INTEGER PRIMARY KEY, name TEXT)")
+	for _, tc := range []struct {
+		sql  string
+		want bool
+	}{
+		{"INSERT INTO loaves (name) VALUES ('rye')", true},
+		{"UPDATE loaves SET name = 'oat' WHERE id = 9999", false},
+		{"DELETE FROM loaves WHERE id = 9999", false},
+		{"INSERT INTO loaves (name) SELECT 'corn' WHERE false", false},
+		{"DELETE FROM loaves WHERE id = 9999; UPDATE loaves SET name = 'spelt'", true},
+	} {
+		status, body := testutil.DoRequest(t, router, http.MethodPost, dbPath(bdbID, "data"), token,
+			map[string]string{"sql": tc.sql})
+		if _, got := body["batch_id"]; status != http.StatusOK || got != tc.want {
+			t.Errorf("%s = %d %v, want 200 and a batch_id: %v", tc.sql, status, body, tc.want)
+		}
+	}
+}
