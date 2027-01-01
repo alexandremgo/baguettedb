@@ -591,6 +591,14 @@ func (c *Conn) Exec(ctx context.Context, sql string, args ...any) (Result, error
 	}, nil
 }
 
+// ResetLastInsertID sets to 0 the id that last_insert_rowid() returns, until the next insert.
+//
+// SQLite keeps the id of the last insert for as long as the connection is open. Without a reset, a statement that
+// inserts nothing still sees the id of an earlier one.
+func (c *Conn) ResetLastInsertID() {
+	C.sqlite3_set_last_insert_rowid(c.db, 0)
+}
+
 // Query runs a statement that returns rows. The caller must Close the
 // returned Rows even if Next returns false.
 func (c *Conn) Query(ctx context.Context, sql string, args ...any) (*Rows, error) {
