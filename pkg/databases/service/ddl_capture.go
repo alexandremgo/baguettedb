@@ -197,6 +197,17 @@ func (s *QueryService) captureDropTable(
 	}
 	deps = append(deps, skillTargets...)
 
+	counter, err := tx.ExecInternal(ctx, "SELECT seq FROM sqlite_sequence WHERE name = ?",
+		[]domain.TypedValue{domain.TextValue(tableName)})
+	if err != nil {
+		return nil, fmt.Errorf("reading the AUTOINCREMENT counter: %w", err)
+	}
+	if len(counter.Rows) > 0 {
+		deps = append(deps, domain.DependentObject{
+			Kind: domain.DependentKindSequence, Name: tableName, SQL: counter.Rows[0][0].String(),
+		})
+	}
+
 	policy, err := s.evaluateSnapshotPolicy(ctx, tx, domain.FormatCaptureRowCountSQL(tableName))
 	if err != nil {
 		return nil, fmt.Errorf("evaluating snapshot policy: %w", err)
