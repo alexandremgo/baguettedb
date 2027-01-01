@@ -1645,6 +1645,7 @@ func (s *QueryService) executeDMLWithChangeLog(
 
 	var (
 		totalAffected int64
+		logged        int64 // rows in the change log after the previous statement
 		lastInsertID  *int64
 		returned      *domain.QueryResult
 	)
@@ -1672,15 +1673,19 @@ func (s *QueryService) executeDMLWithChangeLog(
 					returned = r
 				}
 			}
-			if maxRows > 0 {
-				cumulative, cerr := readPendingChangeLogCount(ctx, tx, pendingCountSQL)
-				if cerr != nil {
-					return fmt.Errorf("row-count check after statement %d: %w", i+1, cerr)
-				}
-				if cumulative > int64(maxRows) {
-					return fmt.Errorf("%w: exceeded max rows (%d) at statement %d", domain.ErrTooManyRows, maxRows, i+1)
-				}
+			cumulative, cerr := readPendingChangeLogCount(ctx, tx, pendingCountSQL)
+			if cerr != nil {
+				return fmt.Errorf("row-count check after statement %d: %w", i+1, cerr)
 			}
+			if maxRows > 0 && cumulative > int64(maxRows) {
+				return fmt.Errorf("%w: exceeded max rows (%d) at statement %d", domain.ErrTooManyRows, maxRows, i+1)
+			}
+			// SQLite counts 0 rows when a trigger writes in place of the statement, as for an insert into a view. The
+			// rows that the statement added to the change log are counted instead.
+			if r != nil && r.AffectedRowCount == 0 {
+				totalAffected += cumulative - logged
+			}
+			logged = cumulative
 		}
 		if _, err := tx.ExecInternal(ctx, correction.SQL, correction.Args); err != nil {
 			return fmt.Errorf("change log correction: %w", err)
