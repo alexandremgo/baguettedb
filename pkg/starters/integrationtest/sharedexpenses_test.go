@@ -4,6 +4,7 @@ package integrationtest
 
 import (
 	"encoding/json"
+	"fmt"
 	"maps"
 	"math"
 	"strconv"
@@ -320,13 +321,14 @@ func TestSharedExpensesListSearch(t *testing.T) {
 func TestSharedExpensesListPeriodFilter(t *testing.T) {
 	deps, userID, bdbID := applySharedExpenses(t)
 
+	year := time.Now().UTC().Year()
 	runFormula(t, deps, userID, bdbID, "add-member", map[string]any{"name": "Alice"})
 	for _, e := range []struct {
 		description, date string
 	}{
-		{"August groceries", "2026-08-05"},
-		{"September groceries", "2026-09-05"},
-		{"Old September", "2025-09-05"},
+		{"August groceries", fmt.Sprintf("%d-08-05", year)},
+		{"September groceries", fmt.Sprintf("%d-09-05", year)},
+		{"Old September", fmt.Sprintf("%d-09-05", year-1)},
 	} {
 		runFormula(t, deps, userID, bdbID, "add-expense",
 			map[string]any{"description": e.description, "amount": 10.0, "paid_by": 1.0, "date": e.date})
@@ -339,13 +341,13 @@ func TestSharedExpensesListPeriodFilter(t *testing.T) {
 	if got := len(byMonth.Result.Rows); got != 1 || cell(t, byMonth.Result, 0, "description") != "September groceries" {
 		t.Fatalf("month=9 rows = %d, want only the current year's September", got)
 	}
-	byYear := runFormula(t, deps, userID, bdbID, "expenses-list", map[string]any{"year": 2025.0})
+	byYear := runFormula(t, deps, userID, bdbID, "expenses-list", map[string]any{"year": float64(year - 1)})
 	if got := len(byYear.Result.Rows); got != 1 || cell(t, byYear.Result, 0, "description") != "Old September" {
-		t.Fatalf("year=2025 rows = %d, want only the old expense", got)
+		t.Fatalf("year=%d rows = %d, want only the old expense", year-1, got)
 	}
-	past := runFormula(t, deps, userID, bdbID, "expenses-list", map[string]any{"month": 9.0, "year": 2025.0})
+	past := runFormula(t, deps, userID, bdbID, "expenses-list", map[string]any{"month": 9.0, "year": float64(year - 1)})
 	if got := len(past.Result.Rows); got != 1 || cell(t, past.Result, 0, "description") != "Old September" {
-		t.Fatalf("month=9 year=2025 rows = %d, want only the old September", got)
+		t.Fatalf("month=9 year=%d rows = %d, want only the old September", year-1, got)
 	}
 }
 
