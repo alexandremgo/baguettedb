@@ -3,6 +3,7 @@ package domain
 import (
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -150,6 +151,44 @@ func TestGenerateRevertDDL_DropIndex_MissingSnapshotEntry(t *testing.T) {
 	_, err := GenerateRevertDDL(entry, snap)
 	if !errors.Is(err, ErrMissingSnapshot) {
 		t.Errorf("expected ErrMissingSnapshot, got %v", err)
+	}
+}
+
+// TestGenerateRevertDDL_DropView_CreatesItsTriggers checks that the undo of a dropped view creates the view, then each
+// of its triggers in the order of the snapshot, and that the undo of a dropped trigger creates it only once.
+func TestGenerateRevertDDL_DropView_CreatesItsTriggers(t *testing.T) {
+	const (
+		view   = "CREATE VIEW names AS SELECT name FROM loaves"
+		add    = "CREATE TRIGGER names_add INSTEAD OF INSERT ON names BEGIN SELECT 1; END"
+		remove = "CREATE TRIGGER names_remove INSTEAD OF DELETE ON names BEGIN SELECT 1; END"
+	)
+	for _, tc := range []struct {
+		objectType, objectName string
+		snapshot               []DependentObject
+		want                   []string
+	}{
+		{ChangeObjectView, "names", []DependentObject{
+			{Kind: DependentKindView, Name: "names", SQL: view},
+			{Kind: DependentKindTrigger, Name: "names_add", SQL: add},
+			{Kind: DependentKindTrigger, Name: "names_remove", SQL: remove},
+		}, []string{view, add, remove}},
+		{ChangeObjectTrigger, "names_add", []DependentObject{
+			{Kind: DependentKindTrigger, Name: "names_add", SQL: add},
+		}, []string{add}},
+	} {
+		unit, err := GenerateRevertDDL(&ChangeLogEntry{
+			Kind: ChangeKindDDL, Operation: ChangeOpDrop, ObjectType: tc.objectType, ObjectName: tc.objectName,
+		}, &ChangeSnapshot{DependentObjects: tc.snapshot})
+		if err != nil {
+			t.Fatalf("undo of the dropped %s: %v", tc.objectType, err)
+		}
+		var got []string
+		for _, stmt := range unit.Exec {
+			got = append(got, stmt.SQL)
+		}
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("undo of the dropped %s runs\n%q\nwant\n%q", tc.objectType, got, tc.want)
+		}
 	}
 }
 
@@ -496,6 +535,8 @@ func TestGenerateRevertDDL_DropColumn_RebuildSequenceOrder(t *testing.T) {
 		`INSERT INTO "_captured_qty"`,
 		`CREATE TABLE "_revert_rebuild_items"`,
 		`INSERT INTO "_revert_rebuild_items" (rowid, "id", "name", "qty")`,
+		`DELETE FROM sqlite_sequence WHERE name = ?`,
+		`INSERT INTO sqlite_sequence (name, seq) SELECT ?, seq FROM sqlite_sequence WHERE name = ?`,
 		`DROP TABLE "items"`,
 		`PRAGMA legacy_alter_table = ON`,
 		`ALTER TABLE "_revert_rebuild_items" RENAME TO "items"`,

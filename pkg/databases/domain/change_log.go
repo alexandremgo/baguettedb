@@ -146,6 +146,10 @@ type ChangeLogEntry struct {
 	DDLSubtype   string
 	DDLStatement string
 	DDLMetadata  *DDLAlterMetadata // populated for ALTER TABLE subtypes only; nil otherwise
+
+	// DataLoss is set when the entry dropped a table or a column that had more rows than were saved. Only the entries
+	// of a listing have it.
+	DataLoss *DataLoss
 }
 
 // IsDML returns true if this entry records a DML row touch.
@@ -248,6 +252,7 @@ const (
 	DependentKindTrigger      DependentObjectKind = "TRIGGER"
 	DependentKindView         DependentObjectKind = "VIEW"
 	DependentKindSkillTarget  DependentObjectKind = "SKILL_TARGET"
+	DependentKindSequence     DependentObjectKind = "SEQUENCE"
 )
 
 // ColumnSnapshot captures the metadata needed to recreate a single column
@@ -288,6 +293,8 @@ type ColumnSnapshot struct {
 //     full CREATE statement text from sqlite_master.
 //     Replayed verbatim.
 //   - DependentKindSkillTarget:  JSON payload {"skill_id":..., "table_name":...}.
+//   - DependentKindSequence:     the AUTOINCREMENT counter of a dropped table, written as a number. It is the highest
+//     rowid that the table gave.
 //     Parsed and re-INSERTed by the revert helper.
 type DependentObject struct {
 	Kind    DependentObjectKind
@@ -310,8 +317,10 @@ type SnapshotRow struct {
 //
 // Field population by subtype:
 //   - DROP COLUMN: ColumnMetadata + RowPayload (RowID, Values{colName: value})
-//   - DROP TABLE: DependentObjects (table SQL + indexes + triggers + views + skill targets) + RowPayload (full rows)
-//   - DROP INDEX/VIEW/TRIGGER: DependentObjects (single entry with the CREATE text)
+//   - DROP TABLE: DependentObjects (table SQL + indexes + triggers + views + skill targets + AUTOINCREMENT
+//     counter) + RowPayload (full rows)
+//   - DROP INDEX/TRIGGER: DependentObjects (single entry with the CREATE text)
+//   - DROP VIEW: DependentObjects (the CREATE text of the view, then those of its triggers)
 type ChangeSnapshot struct {
 	ChangeLogID      int64
 	ColumnMetadata   *ColumnSnapshot

@@ -276,6 +276,9 @@ func (a *DatabasesApp) ListChanges(
 			if e.Kind == dbdomain.ChangeKindDDL {
 				entry.Table, entry.ObjectType, entry.Statement = e.ObjectName, e.ObjectType, e.DDLStatement
 			}
+			if e.DataLoss != nil {
+				entry.DataLoss = e.DataLoss.Missing()
+			}
 			batches[i].Entries[j] = entry
 		}
 		entries += len(b.Entries)

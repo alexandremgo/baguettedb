@@ -74,7 +74,7 @@ func (s *QueryService) captureDDLPreImage(
 		if len(stmt.Tables) == 0 {
 			return nil, nil, errors.New("DROP VIEW missing target")
 		}
-		snap, err := captureSchemaObject(ctx, tx, "view", stmt.Tables[0], domain.DependentKindView)
+		snap, err := captureDropView(ctx, tx, stmt.Tables[0])
 		return snap, nil, err
 	case domain.DDLDropTrigger:
 		if len(stmt.Tables) == 0 {
@@ -197,6 +197,17 @@ func (s *QueryService) captureDropTable(
 	}
 	deps = append(deps, skillTargets...)
 
+	counter, err := tx.ExecInternal(ctx, "SELECT seq FROM sqlite_sequence WHERE name = ?",
+		[]domain.TypedValue{domain.TextValue(tableName)})
+	if err != nil {
+		return nil, fmt.Errorf("reading the AUTOINCREMENT counter: %w", err)
+	}
+	if len(counter.Rows) > 0 {
+		deps = append(deps, domain.DependentObject{
+			Kind: domain.DependentKindSequence, Name: tableName, SQL: counter.Rows[0][0].String(),
+		})
+	}
+
 	policy, err := s.evaluateSnapshotPolicy(ctx, tx, domain.FormatCaptureRowCountSQL(tableName))
 	if err != nil {
 		return nil, fmt.Errorf("evaluating snapshot policy: %w", err)
@@ -236,6 +247,24 @@ func captureDropVirtualTable(
 
 	snap := domain.BuildDropTableSnapshot(deps, nil, 0)
 	return &snap, nil
+}
+
+// captureDropView reads the CREATE statement of the view, and those of its triggers. SQLite drops them with the view.
+func captureDropView(ctx context.Context, tx Tx, viewName string) (*domain.ChangeSnapshot, error) {
+	snap, err := captureSchemaObject(ctx, tx, "view", viewName, domain.DependentKindView)
+	if err != nil {
+		return nil, err
+	}
+	dependents, err := readSchemaDependents(ctx, tx, viewName)
+	if err != nil {
+		return nil, fmt.Errorf("reading the triggers of view %q: %w", viewName, err)
+	}
+	for _, dep := range dependents {
+		if dep.Kind == domain.DependentKindTrigger {
+			snap.DependentObjects = append(snap.DependentObjects, dep)
+		}
+	}
+	return snap, nil
 }
 
 // captureSchemaObject reads the CREATE statement for a DROP INDEX / VIEW /

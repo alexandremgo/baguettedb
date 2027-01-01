@@ -30,7 +30,7 @@ import { SkeletonRows } from "../../components/Skeleton";
 import { useToast } from "../../components/Toast";
 import { useChanges, useReverseChange, useWholeChange } from "../../hooks/useChanges";
 import { changedColumns, changeValueText, joinBatches, summarizeBatch } from "../../utils/changeSummary";
-import { missingSentence } from "../../utils/dataLoss";
+import { lostSentence, missingSentence } from "../../utils/dataLoss";
 import { diffParts, foldLines, isCutValue } from "../../utils/textDiff";
 import styles from "./ChangesTab.module.css";
 import { DataLossDialog } from "./DataLossDialog";
@@ -253,6 +253,7 @@ function EntryDetail({ entry, whole }: { entry: ChangeEntry; whole: WholeValues 
           {entry.object_name}
         </div>
         {entry.ddl_statement && <pre className={styles.statement}>{entry.ddl_statement}</pre>}
+        {entry.data_loss && <p className={styles.lost}>{lostSentence(entry.data_loss)}</p>}
       </div>
     );
   }
@@ -518,6 +519,11 @@ export function ChangesTab({ bdbId, members }: ChangesTabProps) {
                           {summarizeBatch(batch)}
                           {batch.origin !== "change" && (
                             <Badge className={styles.badge}>{originLabels[batch.origin]}</Badge>
+                          )}
+                          {batch.entries.some((entry) => entry.data_loss) && (
+                            <Badge variant="destructive" className={styles.badge}>
+                              Data lost
+                            </Badge>
                           )}
                           {inTheWay.has(batch.batch_id) && (
                             <Badge variant="destructive" className={styles.badge}>

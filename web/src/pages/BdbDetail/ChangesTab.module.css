@@ -315,6 +315,13 @@
   overflow-wrap: anywhere;
 }
 
+/* The line under a drop that says which rows it lost. */
+.lost {
+  margin: var(--space-1) 0 0;
+  color: var(--color-destructive-text);
+  font-size: var(--text-xs);
+}
+
 .more {
   display: flex;
   justify-content: center;

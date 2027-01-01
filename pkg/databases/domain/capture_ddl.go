@@ -98,13 +98,14 @@ const (
 	// internal auto-indexes SQLite creates for PRIMARY KEY / UNIQUE
 	// constraints (those auto-regenerate when the table is recreated)
 	// and the platform's _change_log_<table>_* triggers (the
-	// post-DDL hook regenerates them).
+	// post-DDL hook regenerates them). The oldest object comes first.
 	CaptureDependentObjectsQuery = `SELECT type, name, sql FROM sqlite_master
 		WHERE tbl_name = ?
 		AND name NOT LIKE 'sqlite_autoindex_%'
 		AND name NOT LIKE '\_change\_log\_%' ESCAPE '\'
 		AND type IN ('index', 'trigger', 'view')
-		AND sql IS NOT NULL`
+		AND sql IS NOT NULL
+		ORDER BY rowid`
 
 	// CaptureSkillTargetsQuery returns _skill_targets rows pointing at
 	// the given table name.

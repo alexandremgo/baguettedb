@@ -28,7 +28,7 @@ func (t sqlToken) isWord(w string) bool {
 	return t.kind == tokenWord && strings.EqualFold(t.text, w)
 }
 
-// isName reports whether the token can name a table: a word or a quoted identifier.
+// isName reports whether the token can be the name of a table or a column: a word or a quoted identifier.
 func (t sqlToken) isName() bool {
 	return t.kind == tokenWord || t.kind == tokenQuotedName
 }

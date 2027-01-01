@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -117,12 +118,23 @@ func revertDrop(entry *ChangeLogEntry, snapshot *ChangeSnapshot) (DDLUnit, error
 
 // revertDropSchemaObject replays the captured CREATE statement for a dropped INDEX / VIEW / TRIGGER, recorded under
 // ddlType. The snapshot's first DependentObject of the matching kind carries the CREATE text from sqlite_master.
+//
+// The triggers of a dropped view are created again after it.
 func revertDropSchemaObject(
 	entry *ChangeLogEntry, snapshot *ChangeSnapshot, kind DependentObjectKind, ddlType DDLType, label string,
 ) (DDLUnit, error) {
 	for _, dep := range snapshot.DependentObjects {
 		if dep.Kind == kind {
-			return inverseUnit(ddlType, entry.ObjectName, dep.SQL), nil
+			stmts := []SQLStatement{{SQL: dep.SQL}}
+
+			if kind == DependentKindView {
+				for _, otherDeps := range snapshot.DependentObjects {
+					if otherDeps.Kind == DependentKindTrigger {
+						stmts = append(stmts, SQLStatement{SQL: otherDeps.SQL})
+					}
+				}
+			}
+			return inverseUnit(ddlType, entry.ObjectName, dep.SQL, stmts...), nil
 		}
 	}
 	return DDLUnit{}, fmt.Errorf("%w: DROP %s snapshot missing %s entry", ErrMissingSnapshot, label, kind)
@@ -133,8 +145,8 @@ func revertDropSchemaObject(
 // CREATE INDEX / VIEW / TRIGGER, and INSERTs into _skill_targets for
 // any skills that targeted the table.
 //
-// Statement ordering: CREATE TABLE → bulk INSERT rows → CREATE INDEX → CREATE
-// VIEW → CREATE TRIGGER → INSERT _skill_targets. The platform's per-table
+// Statement ordering: CREATE TABLE → bulk INSERT rows → AUTOINCREMENT counter →
+// CREATE INDEX → CREATE VIEW → CREATE TRIGGER → INSERT _skill_targets. The platform's per-table
 // _change_log triggers regenerate via the service-layer post-DDL pass and
 // are NOT included in DependentObjects.
 //
@@ -148,6 +160,7 @@ func revertDropSchemaObject(
 func revertDropTable(entry *ChangeLogEntry, snapshot *ChangeSnapshot) (DDLUnit, error) {
 	var tableDep, vtableDep *DependentObject
 	var indexes, views, triggers, skillTargets []DependentObject
+	var counter []SQLStatement
 	for i, dep := range snapshot.DependentObjects {
 		switch dep.Kind {
 		case DependentKindTable:
@@ -162,6 +175,15 @@ func revertDropTable(entry *ChangeLogEntry, snapshot *ChangeSnapshot) (DDLUnit, 
 			triggers = append(triggers, dep)
 		case DependentKindSkillTarget:
 			skillTargets = append(skillTargets, dep)
+		case DependentKindSequence:
+			highest, err := strconv.ParseInt(dep.SQL, 10, 64)
+			if err != nil {
+				return DDLUnit{}, fmt.Errorf("%w: AUTOINCREMENT counter: %w", ErrInvalidRevertEntry, err)
+			}
+			counter = []SQLStatement{deleteCounter(entry.ObjectName), {
+				SQL:  "INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)",
+				Args: []TypedValue{TextValue(entry.ObjectName), IntegerValue(highest)},
+			}}
 		}
 	}
 
@@ -191,6 +213,7 @@ func revertDropTable(entry *ChangeLogEntry, snapshot *ChangeSnapshot) (DDLUnit, 
 		}
 		stmts = append(stmts, inserts...)
 	}
+	stmts = append(stmts, counter...)
 
 	for _, dep := range indexes {
 		stmts = append(stmts, SQLStatement{SQL: dep.SQL})
@@ -316,7 +339,7 @@ func revertDropColumn(entry *ChangeLogEntry, snapshot *ChangeSnapshot) (DDLUnit,
 //  3. CREATE TABLE _revert_rebuild_<table> <captured-body>
 //  4. INSERT INTO _revert_rebuild_<table> (cols...)
 //     SELECT t.col1, captured.value, t.col3 FROM t LEFT JOIN _captured_<col>
-//  5. DROP TABLE t
+//  5. Copy the AUTOINCREMENT counter of t, when it has one, then DROP TABLE t
 //  6. ALTER TABLE _revert_rebuild_<table> RENAME TO t, between a
 //     PRAGMA legacy_alter_table = ON and OFF
 //  7. Replay the INDEX / TRIGGER CREATE statements of the snapshot
@@ -387,6 +410,11 @@ func revertDropColumnRebuild(entry *ChangeLogEntry, snapshot *ChangeSnapshot) (D
 	})
 
 	stmts = append(stmts,
+		deleteCounter(shadowTable),
+		SQLStatement{
+			SQL:  "INSERT INTO sqlite_sequence (name, seq) SELECT ?, seq FROM sqlite_sequence WHERE name = ?",
+			Args: []TypedValue{TextValue(shadowTable), TextValue(table)},
+		},
 		SQLStatement{SQL: "DROP TABLE " + QuoteIdentifier(table)},
 		SQLStatement{SQL: "PRAGMA legacy_alter_table = ON"},
 		SQLStatement{SQL: fmt.Sprintf("ALTER TABLE %s RENAME TO %s",
@@ -400,7 +428,20 @@ func revertDropColumnRebuild(entry *ChangeLogEntry, snapshot *ChangeSnapshot) (D
 
 	stmts = append(stmts, SQLStatement{SQL: "DROP TABLE " + QuoteIdentifier(tempTable)})
 
-	return addColumnUnit(table, *col, stmts), nil
+	unit := addColumnUnit(table, *col, stmts)
+	if definition, ok := columnDefinition(tableDep.SQL, col.Name); ok {
+		unit.Shape.SQL = strings.TrimSpace(fmt.Sprintf("ALTER TABLE %s ADD COLUMN %s %s",
+			QuoteIdentifier(table), QuoteIdentifier(col.Name), definition))
+	}
+	return unit, nil
+}
+
+// deleteCounter returns the statement that deletes the AUTOINCREMENT counter of table.
+//
+// SQLite creates a counter when the restored rows are inserted, and sets it to the highest rowid among them. It must be
+// deleted before the real counter is put back.
+func deleteCounter(table string) SQLStatement {
+	return SQLStatement{SQL: "DELETE FROM sqlite_sequence WHERE name = ?", Args: []TypedValue{TextValue(table)}}
 }
 
 // addColumnUnit records a restored column as the ADD COLUMN declaring col on table, performed by exec.

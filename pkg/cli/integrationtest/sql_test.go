@@ -402,8 +402,8 @@ func TestRun_SQL_UnopenableFile(t *testing.T) {
 }
 
 // TestRun_SQL_Schema_DataLoss checks that sql schema refuses a drop that loses more rows than an undo restores, naming
-// the flag that accepts it, and runs it with that flag. The undo then says what is missing, and changes undo asks for
-// the same flag when it is the one that drops.
+// the flag that accepts it, and runs it with that flag. The list of changes then shows what was lost, and the undo says
+// what is missing. Changes undo asks for the same flag when it is the one that drops.
 func TestRun_SQL_Schema_DataLoss(t *testing.T) {
 	clearDataDirEnv(t)
 	t.Setenv("BAGUETTEDB_QUOTA_SNAPSHOT_MAX_ROWS", "3")
@@ -431,6 +431,14 @@ func TestRun_SQL_Schema_DataLoss(t *testing.T) {
 	if code, out := run("sql", "schema", "Bakery", "DROP TABLE loaves", "--confirm-data-loss"); code != 0 ||
 		!strings.Contains(out, lost) {
 		t.Errorf("confirmed drop = %d %q, want 0 with %q", code, out, lost)
+	}
+	if code, out := run("changes", "list", "Bakery"); code != 0 ||
+		!strings.Contains(out, `DROP TABLE loaves (lost 2 of the 5 rows of table "loaves")`) {
+		t.Errorf("changes list = %d %q, want 0 with the rows that the drop lost", code, out)
+	}
+	if code, out := run("changes", "list", "Bakery", "--json"); code != 0 ||
+		!strings.Contains(out, `"data_loss": "2 of the 5 rows of table \"loaves\""`) {
+		t.Errorf("changes list --json = %d %q, want 0 with the data_loss of the drop", code, out)
 	}
 	const missing = `Not restored: 2 of the 5 rows of table "loaves"`
 	if code, out := run("changes", "undo", "Bakery"); code != 0 || !strings.Contains(out, missing) {

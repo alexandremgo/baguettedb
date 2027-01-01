@@ -311,6 +311,7 @@ type changeEntryJSON struct {
 	OldValues  map[string]any `json:"old_values,omitempty"`
 	NewValues  map[string]any `json:"new_values,omitempty"`
 	Statement  string         `json:"statement,omitempty"`
+	DataLoss   string         `json:"data_loss,omitempty"`
 }
 
 // toChangeBatchesJSON converts batches to their JSON shape, an empty array rather than null when there are none, with
@@ -327,6 +328,7 @@ func toChangeBatchesJSON(batches []domain.ChangeBatch) []changeBatchJSON {
 			out[i].Entries[j] = changeEntryJSON{
 				ID: e.ID, Operation: e.Operation, Table: e.Table, ObjectType: e.ObjectType, RowID: e.RowID,
 				OldValues: toValuesJSON(e.OldValues), NewValues: toValuesJSON(e.NewValues), Statement: e.Statement,
+				DataLoss: e.DataLoss,
 			}
 		}
 	}
