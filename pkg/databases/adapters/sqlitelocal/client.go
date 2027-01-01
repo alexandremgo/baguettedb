@@ -488,6 +488,8 @@ func (c *Client) runTx(
 	if err := txnExec(ctx, beginWrite); err != nil {
 		return false, fmt.Errorf("begin: %w", err)
 	}
+	// An id read inside the transaction is then always the one of a row that this transaction inserted.
+	conn.ResetLastInsertID()
 	runFn := func() error {
 		return fn(ctx, &connTx{conn: conn})
 	}
@@ -777,7 +779,7 @@ func scanStatement(
 // readChangesAndLastID returns AffectedRowCount and LastInsertRowID for the
 // most recent statement on conn. Uses scalar SQL functions rather than cgo
 // helpers to keep the binding minimal. last_insert_rowid is returned as nil
-// when zero (no INSERT has happened on this connection yet).
+// when zero (no INSERT has happened since the last ResetLastInsertID).
 func readChangesAndLastID(ctx context.Context, conn *Conn) (int64, *int64, error) {
 	rows, err := conn.Query(ctx, "SELECT changes(), last_insert_rowid()")
 	if err != nil {
