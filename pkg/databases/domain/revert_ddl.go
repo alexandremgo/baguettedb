@@ -428,7 +428,12 @@ func revertDropColumnRebuild(entry *ChangeLogEntry, snapshot *ChangeSnapshot) (D
 
 	stmts = append(stmts, SQLStatement{SQL: "DROP TABLE " + QuoteIdentifier(tempTable)})
 
-	return addColumnUnit(table, *col, stmts), nil
+	unit := addColumnUnit(table, *col, stmts)
+	if definition, ok := columnDefinition(tableDep.SQL, col.Name); ok {
+		unit.Shape.SQL = strings.TrimSpace(fmt.Sprintf("ALTER TABLE %s ADD COLUMN %s %s",
+			QuoteIdentifier(table), QuoteIdentifier(col.Name), definition))
+	}
+	return unit, nil
 }
 
 // deleteCounter returns the statement that deletes the AUTOINCREMENT counter of table.
